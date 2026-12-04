@@ -24,6 +24,8 @@
 
 // options_menu_hook.cpp (or its translation for another edition).
 void NfsCarbonLoadOptions();
+// achievement_names.cpp: achievements/names.toml for store apps (PortZone).
+void NfsCarbonWriteAchievementNames(rex::Runtime* runtime);
 
 class NfsCarbonApp : public rex::ReXApp {
  public:
@@ -116,6 +118,12 @@ class NfsCarbonApp : public rex::ReXApp {
   void OnPostSetup() override {
     // Registered by the Xenos plugin; harmless (unregistered) with the native renderer.
     SetIfDefault("gpu_allow_invalid_fetch_constants", "true");
+  }
+
+  void OnPostLaunchModule(rex::system::XThread* thread) override {
+    (void)thread;
+    // The title's XDBF is loaded and the user data folder is known by now.
+    NfsCarbonWriteAchievementNames(runtime());
   }
 
  private:

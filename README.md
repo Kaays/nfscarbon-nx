@@ -101,7 +101,9 @@ the Switch with this game:
    **39-bit address space**. Album (applet) mode does not give enough memory.
 
 Any folder works: the game, saves (`nfscarbon/`), logs (`logs/`) and the pipeline cache are all found next to
-the NRO. To keep several editions, use one folder each (for example `nfscarbon-nx-usa/`, `nfscarbon-nx-pal2/`, `nfscarbon-nx-fr/`,
+the NRO. Achievements are kept in `nfscarbon/achievements/`; at each start the port also writes
+`names.toml` there (names, texts and gamerscore read from your `default.xex`), so store apps such as PortZone can
+list them (`nfscarbon_achievement_names = false` turns it off). To keep several editions, use one folder each (for example `nfscarbon-nx-usa/`, `nfscarbon-nx-pal2/`, `nfscarbon-nx-fr/`,
 each with its NRO, toml and `game_root/`) and one forwarder each.
 
 ## Build from source
