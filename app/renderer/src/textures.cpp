@@ -23,6 +23,10 @@ REXCVAR_DEFINE_BOOL(carbon_gpu_texture_bind_carry, true, "CarbonGPU",
                     "Reuse a draw's texture lookups (textures, views, samplers) from an earlier "
                     "frame when its shader and fetch constants are the same; only the descriptor "
                     "set is written again");
+REXCVAR_DEFINE_BOOL(carbon_gpu_texture_probe, true, "CarbonGPU",
+                    "Between full re-checks, look at a few small pieces of each texture's guest "
+                    "memory every frame, so a picture loaded into the same place (menu track "
+                    "pictures, crew logos) shows at once instead of up to 32 frames later");
 REXCVAR_DEFINE_BOOL(carbon_gpu_cube_from_faces, true, "CarbonGPU",
                     "Car reflection cube put together from the faces the game draws (false: the "
                     "paint reflects only the disc's static cube, as before v0.4.7)");
@@ -70,6 +74,34 @@ uint64_t HashExtent(const uint8_t* mem, const GuestTextureExtent& e) {
   if (e.mip_size) {
     h = HashBytes(mem + (e.mip_start & 0x1FFFFFFF),
                   std::min<uint32_t>(e.mip_size, 0x20000000 - (e.mip_start & 0x1FFFFFFF)), h);
+  }
+  return h;
+}
+
+// A cheap fingerprint of a few 64-byte pieces of the texture (start, thirds, end of the base level,
+// start of the mips). A new picture written into the same memory changes them almost always; the
+// full hash still runs on its own schedule for anything the pieces miss.
+uint64_t ProbeExtent(const uint8_t* mem, const GuestTextureExtent& e) {
+  constexpr uint32_t kPiece = 64;
+  uint64_t h = 0;
+  auto piece = [&](uint32_t start, uint32_t size, uint32_t at) {
+    const uint32_t base = start & 0x1FFFFFFF;
+    size = std::min<uint32_t>(size, 0x20000000 - base);
+    if (size == 0) {
+      return;
+    }
+    const uint32_t length = std::min(kPiece, size);
+    at = std::min(at, size - length);
+    h = HashBytes(mem + base + at, length, h);
+  };
+  if (e.base_size) {
+    piece(e.base_start, e.base_size, 0);
+    piece(e.base_start, e.base_size, e.base_size / 3);
+    piece(e.base_start, e.base_size, e.base_size / 3 * 2);
+    piece(e.base_start, e.base_size, e.base_size);
+  }
+  if (e.mip_size) {
+    piece(e.mip_start, e.mip_size, 0);
   }
   return h;
 }
@@ -543,6 +575,7 @@ Texture* Renderer::GetTexture(const GuestTexture& guest, bool allow_upload) {
     }
     created->extent = GetGuestTextureExtent(guest);
     created->content_hash = HashExtent(physical_base_, created->extent);
+    created->probe_hash = ProbeExtent(physical_base_, created->extent);
     stats_.hash_bytes[4] += created->extent.base_size + created->extent.mip_size;
     created->last_hash_frame = frame_number_;
     UploadTexture(*created);
@@ -556,12 +589,19 @@ Texture* Renderer::GetTexture(const GuestTexture& guest, bool allow_upload) {
 }
 
 void Renderer::RecheckTexture(Texture& t) {
-  if (frame_number_ - t.last_hash_frame >= t.hash_interval && t.last_used_frame != frame_number_) {
+  bool due = frame_number_ - t.last_hash_frame >= t.hash_interval;
+  if (!due && t.last_used_frame != frame_number_ && REXCVAR_GET(carbon_gpu_texture_probe)) {
+    // Not due for a full check: a few pieces show whether the game wrote a new picture here.
+    stats_.hash_bytes[4] += 320;
+    due = ProbeExtent(physical_base_, t.extent) != t.probe_hash;
+  }
+  if (due && t.last_used_frame != frame_number_) {
     // Re-check the guest memory: textures that stay the same are checked
     // less and less often.
     uint64_t hash = HashExtent(physical_base_, t.extent);
     stats_.hash_bytes[4] += t.extent.base_size + t.extent.mip_size;
     t.last_hash_frame = frame_number_;
+    t.probe_hash = ProbeExtent(physical_base_, t.extent);
     if (hash != t.content_hash) {
       t.content_hash = hash;
       t.hash_interval = 1;

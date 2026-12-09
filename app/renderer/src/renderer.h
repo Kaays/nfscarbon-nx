@@ -131,6 +131,7 @@ struct Texture {
   // Guest memory tracking.
   GuestTextureExtent extent;
   uint64_t content_hash = 0;
+  uint64_t probe_hash = 0;          // ProbeExtent: a few pieces, checked between full hashes
   uint64_t last_hash_frame = 0;
   uint32_t hash_interval = 1;
   bool resolved = false;            // Contents come from GPU resolves.
