@@ -1,0 +1,151 @@
+// Interface texts. Works in the page and in the worker (no DOM here). Static texts in index.html name their key
+// with data-i18n (plain text) or data-i18n-html (text with markup).
+
+export const LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'tr', name: 'Türkçe' },
+];
+
+const TEXTS = {
+  en: {
+    title: 'Need for Speed: Carbon for Nintendo Switch',
+    lead:
+      'Makes the <strong>Nintendo Switch</strong> package of <strong>Need for Speed: Carbon</strong> from your own ' +
+      '<strong>Xbox 360</strong> copy. Everything runs in <strong>this browser</strong>: your game files are never uploaded.',
+    step1: '1. Choose your game',
+    chooseIso: 'Disc image (.iso)',
+    chooseFolder: 'Extracted disc (folder)',
+    folderHint: 'For a folder, choose the one that holds <code>default.xex</code> and the <code>NFS</code> folder.',
+    nothingChosen: 'Nothing chosen yet.',
+    chosenFile: '{name} ({size})',
+    chosenFolder: '{name}: {count} files ({size})',
+    checking: 'Checking the game…',
+    supported: 'Supported: {edition}',
+    notSupported: 'This default.xex (SHA-1 {hash}) is not one of the supported editions.',
+    executableOnly: '{edition}: choose the whole disc (the NFS folder too), not default.xex alone.',
+    incomplete: 'default.xex or the NFS folder is missing: choose the whole disc.',
+    notIso: 'Not an Xbox 360 disc image',
+    step2: '2. Make the package',
+    create: 'Full package',
+    createHint: 'First installation: the program, its settings, the shaders and your game files.',
+    update: 'Update only',
+    updateHint:
+      'The game is already on the SD card: only the new program, nfscarbon.toml and the shaders. ' +
+      'nfscarbon.toml goes back to the default settings.',
+    step3: '3. Put it on the SD card',
+    install:
+      'Extract the zip into <code>sdmc:/switch/</code> (it makes <code>nfscarbon-nx/</code>). Start ' +
+      '<code>nfscarbon.nro</code> with <strong>title takeover</strong> (hold R while starting a game) or a forwarder ' +
+      'with a <strong>39-bit</strong> address space; four CPU cores and an overclock give the best frame rate (see the README).',
+    sourceCode: 'Source code and README',
+    legal:
+      'Need for Speed and Need for Speed: Carbon are trademarks of Electronic Arts Inc. nfscarbon-nx is an unofficial ' +
+      'fan project, not affiliated with Electronic Arts, Nintendo or Microsoft. This site does not host or distribute ' +
+      'disc images or game data: your disc image or folder is read only inside your browser and its files go straight ' +
+      'into the zip saved on your computer. You need your own legally obtained copy of the game.',
+    readingFiles: 'Reading the game files…',
+    downloadingBuild: 'Downloading the build for {edition}…',
+    downloadingShaders: 'Downloading the shader pack…',
+    buildMismatch: 'The downloaded file is not the expected version ({file}). Reload the page and try again.',
+    downloadFailed: 'Download failed: {url} (HTTP {status})',
+    logEdition: 'Edition: {edition}',
+    logUpdate: 'Update package: program, settings and shaders only',
+    logShaders: 'Shader pack: {count} files',
+    copied: 'Copied: {path}',
+    done: 'Package complete.',
+    downloadStarted: 'Saving the zip ({size}).',
+    finished: 'Finished in {seconds} s.',
+    error: 'Error: {message}',
+    cancelled: 'cancelled',
+    noStreaming: 'this browser cannot save large files from a page (use a recent Chrome, Edge or Firefox)',
+    language: 'Language',
+  },
+  tr: {
+    title: 'Need for Speed: Carbon, Nintendo Switch için',
+    lead:
+      '<strong>Need for Speed: Carbon</strong> oyununun <strong>Nintendo Switch</strong> paketini kendi ' +
+      '<strong>Xbox 360</strong> kopyandan hazırlar. Her şey <strong>bu tarayıcıda</strong> çalışır: oyun dosyaların hiçbir yere yüklenmez.',
+    step1: '1. Oyununu seç',
+    chooseIso: 'Disk kalıbı (.iso)',
+    chooseFolder: 'Çıkarılmış disk (klasör)',
+    folderHint: 'Klasör seçiyorsan <code>default.xex</code> dosyasını ve <code>NFS</code> klasörünü içeren klasörü seç.',
+    nothingChosen: 'Henüz bir şey seçilmedi.',
+    chosenFile: '{name} ({size})',
+    chosenFolder: '{name}: {count} dosya ({size})',
+    checking: 'Oyun kontrol ediliyor…',
+    supported: 'Destekleniyor: {edition}',
+    notSupported: 'Bu default.xex (SHA-1 {hash}) desteklenen sürümlerden biri değil.',
+    executableOnly: '{edition}: sadece default.xex değil, diskin tamamını (NFS klasörüyle birlikte) seç.',
+    incomplete: 'default.xex ya da NFS klasörü eksik: diskin tamamını seç.',
+    notIso: 'Xbox 360 disk kalıbı değil',
+    step2: '2. Paketi hazırla',
+    create: 'Tam paket',
+    createHint: 'İlk kurulum: program, ayarları, shader\'lar ve oyun dosyaların.',
+    update: 'Sadece güncelleme',
+    updateHint:
+      'Oyun zaten SD kartta: sadece yeni program, nfscarbon.toml ve shader\'lar. ' +
+      'nfscarbon.toml varsayılan ayarlara döner.',
+    step3: '3. SD karta koy',
+    install:
+      'Zip\'i <code>sdmc:/switch/</code> içine çıkar (<code>nfscarbon-nx/</code> klasörü oluşur). ' +
+      '<code>nfscarbon.nro</code>\'yu <strong>title takeover</strong> ile (bir oyunu açarken R\'ye basılı tut) ya da ' +
+      '<strong>39-bit</strong> adres alanlı bir forwarder ile başlat; en iyi FPS için dört çekirdek ve overclock (README\'ye bak).',
+    sourceCode: 'Kaynak kodu ve README',
+    legal:
+      'Need for Speed ve Need for Speed: Carbon, Electronic Arts Inc.\'in ticari markalarıdır. nfscarbon-nx resmi olmayan ' +
+      'bir hayran projesidir; Electronic Arts, Nintendo ya da Microsoft ile bağlantısı yoktur. Bu site disk kalıbı ya da ' +
+      'oyun verisi barındırmaz ve dağıtmaz: disk kalıbın ya da klasörün sadece tarayıcında okunur ve dosyaları doğrudan ' +
+      'bilgisayarına kaydedilen zip\'e gider. Oyunun yasal olarak edinilmiş kendi kopyan gerekir.',
+    readingFiles: 'Oyun dosyaları okunuyor…',
+    downloadingBuild: '{edition} için build indiriliyor…',
+    downloadingShaders: 'Shader paketi indiriliyor…',
+    buildMismatch: 'İndirilen dosya beklenen sürüm değil ({file}). Sayfayı yenileyip tekrar dene.',
+    downloadFailed: 'İndirme başarısız: {url} (HTTP {status})',
+    logEdition: 'Sürüm: {edition}',
+    logUpdate: 'Güncelleme paketi: sadece program, ayarlar ve shader\'lar',
+    logShaders: 'Shader paketi: {count} dosya',
+    copied: 'Kopyalandı: {path}',
+    done: 'Paket tamamlandı.',
+    downloadStarted: 'Zip kaydediliyor ({size}).',
+    finished: '{seconds} saniyede bitti.',
+    error: 'Hata: {message}',
+    cancelled: 'iptal edildi',
+    noStreaming: 'bu tarayıcı bir sayfadan büyük dosya kaydedemiyor (güncel Chrome, Edge ya da Firefox kullan)',
+    language: 'Dil',
+  },
+};
+
+let current = 'en';
+
+export function setLanguage(code) {
+  current = TEXTS[code] ? code : 'en';
+}
+
+export function getLanguage() {
+  return current;
+}
+
+export function preferredLanguage(saved) {
+  if (saved && TEXTS[saved]) {
+    return saved;
+  }
+  const wanted = (globalThis.navigator?.languages || [globalThis.navigator?.language || 'en'])
+    .map((l) => String(l).toLowerCase().split('-')[0]);
+  return wanted.find((l) => TEXTS[l]) || 'en';
+}
+
+export function t(key, values = {}) {
+  const text = TEXTS[current][key] ?? TEXTS.en[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (_, name) => (name in values ? String(values[name]) : `{${name}}`));
+}
+
+export function formatSize(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
+}

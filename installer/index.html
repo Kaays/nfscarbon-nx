@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nfscarbon-nx installer</title>
+<link rel="icon" href="icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { color-scheme: dark; --bg: #0d0f12; --panel: #161a20; --line: #2a313b; --text: #e7eaee; --dim: #9aa4b1;
+          --accent: #f29b1d; --good: #4cc38a; --bad: #ef6461; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 18px 40px; }
+  header { text-align: center; }
+  header img { width: min(520px, 90%); height: auto; }
+  h1 { font-size: 1.35rem; margin: 10px 0 4px; }
+  .lead { color: var(--dim); margin: 0 0 18px; }
+  #languages { display: flex; gap: 6px; justify-content: center; margin-bottom: 18px; }
+  #languages button { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+  #languages button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  label.button, button.main { display: inline-block; background: var(--accent); color: #111; font-weight: 600; border: 0; border-radius: 7px;
+                              padding: 9px 16px; cursor: pointer; }
+  label.button.secondary, button.main.secondary { background: none; color: var(--text); border: 1px solid var(--line); }
+  button.main:disabled { opacity: .4; cursor: default; }
+  input[type=file] { display: none; }
+  .hint { color: var(--dim); font-size: .9rem; margin: 8px 0 0; }
+  #chosen { margin: 10px 0 0; }
+  .detected { margin-top: 10px; padding: 8px 12px; border-radius: 7px; background: #1d232b; }
+  .detected.good { color: var(--good); }
+  .detected.bad { color: var(--bad); }
+  .choice { flex: 1 1 260px; }
+  progress { width: 100%; margin-top: 12px; accent-color: var(--accent); }
+  #log { margin-top: 10px; max-height: 220px; overflow: auto; font: 12px/1.45 ui-monospace, Consolas, monospace; color: var(--dim);
+         background: #0f1216; border-radius: 7px; padding: 8px 10px; }
+  #log .error { color: var(--bad); }
+  code { background: #0f1216; padding: 1px 5px; border-radius: 4px; }
+  footer { color: var(--dim); font-size: .8rem; margin-top: 18px; }
+  footer a, section a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="banner.png" alt="nfscarbon-nx">
+    <h1 data-i18n="title"></h1>
+    <p class="lead" data-i18n-html="lead"></p>
+    <div id="languages" role="group"></div>
+  </header>
+
+  <section>
+    <h2 data-i18n="step1"></h2>
+    <div class="row">
+      <label class="button"><input type="file" id="iso" accept=".iso"><span data-i18n="chooseIso"></span></label>
+      <label class="button secondary"><input type="file" id="folder" webkitdirectory><span data-i18n="chooseFolder"></span></label>
+    </div>
+    <p class="hint" data-i18n-html="folderHint"></p>
+    <p id="chosen"></p>
+    <div id="detected" class="detected" hidden></div>
+  </section>
+
+  <section>
+    <h2 data-i18n="step2"></h2>
+    <div class="row">
+      <div class="choice">
+        <button class="main" id="create" disabled data-i18n="create"></button>
+        <p class="hint" data-i18n="createHint"></p>
+      </div>
+      <div class="choice">
+        <button class="main secondary" id="update" disabled data-i18n="update"></button>
+        <p class="hint" data-i18n="updateHint"></p>
+      </div>
+    </div>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <div id="log" hidden></div>
+  </section>
+
+  <section>
+    <h2 data-i18n="step3"></h2>
+    <p data-i18n-html="install"></p>
+    <a href="https://github.com/Kaays/nfscarbon-nx" target="_blank" rel="noopener" data-i18n="sourceCode"></a>
+  </section>
+
+  <footer data-i18n="legal"></footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

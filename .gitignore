@@ -43,3 +43,6 @@ pgo_*/
 # here need `git add -f`.
 sdk/thirdparty/*
 !sdk/thirdparty/CMakeLists.txt
+
+# Installer page: release files and the manifest made from them at deployment (.github/workflows/installer-pages.yml)
+installer/release/

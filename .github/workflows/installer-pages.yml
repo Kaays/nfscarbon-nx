@@ -1,0 +1,66 @@
+name: Installer page
+
+# Publishes installer/ on GitHub Pages with the release files it hands out. The edition zips (and the shader pack,
+# when there is one) are not stored in the repository: each deployment downloads them from a release of this
+# repository, writes their SHA-256 into release/manifest.json and publishes the page with them.
+# Runs when a release is published, when installer/ changes, and by hand (Actions > Installer page > Run workflow).
+# Settings > Pages > Source must be "GitHub Actions".
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: ['installer/**', '.github/workflows/installer-pages.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to take the files from (empty for the latest)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName); fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir installer/release --clobber \
+            --pattern 'nfscarbon-nx-*.zip' --pattern 'nfscarbon-shaders.zip'
+
+      - name: Write the manifest
+        run: node installer/tools/make_manifest.mjs "$TAG"
+
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -r installer/index.html installer/app.js installer/worker.js installer/sw.js installer/banner.png \
+            installer/icon-32.png installer/icon-192.png installer/lib installer/release _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

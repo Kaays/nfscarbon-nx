@@ -1,0 +1,58 @@
+{
+  "editions": [
+    {
+      "region": "usa",
+      "edition": "USA",
+      "xex_sha1": "75ed29cfde2af689fb4f0615d743c07cab31b9da",
+      "zip": "nfscarbon-nx-usa.zip"
+    },
+    {
+      "region": "pal2",
+      "edition": "Europe",
+      "xex_sha1": "1092188030919ba25994094dad0dfc8c15a14dc8",
+      "zip": "nfscarbon-nx-pal2.zip"
+    },
+    {
+      "region": "pal",
+      "edition": "Europe (Nordic)",
+      "xex_sha1": "90c2181d9f67612b017da1ce23b07d735e2d3f58",
+      "zip": "nfscarbon-nx-pal.zip"
+    },
+    {
+      "region": "fr",
+      "edition": "France",
+      "xex_sha1": "3c7ff8665b503c544da65f1a01d84b155e822d53",
+      "zip": "nfscarbon-nx-fr.zip"
+    },
+    {
+      "region": "it",
+      "edition": "Italy",
+      "xex_sha1": "1f0cc79777b0cb6f332ea61f363ea93e86349dd3",
+      "zip": "nfscarbon-nx-it.zip"
+    },
+    {
+      "region": "de",
+      "edition": "Germany",
+      "xex_sha1": "e68337df51b659eb86ad565b3a4c430fa6c7e0f0",
+      "zip": "nfscarbon-nx-de.zip"
+    },
+    {
+      "region": "es",
+      "edition": "Spain",
+      "xex_sha1": "ac5be143c59452c8d52e3da8150a6a14da254db8",
+      "zip": "nfscarbon-nx-es.zip"
+    },
+    {
+      "region": "collector_usa",
+      "edition": "Collector's Edition (USA)",
+      "xex_sha1": "0f685c38fc972972be36f3ce63e85e2e77f84a59",
+      "zip": "nfscarbon-nx-collector_usa.zip"
+    },
+    {
+      "region": "collector_pal",
+      "edition": "Collector's Edition (Europe)",
+      "xex_sha1": "2020cfe3f0df44ded6cdd7c164542ab18d886ee2",
+      "zip": "nfscarbon-nx-collector_pal.zip"
+    }
+  ]
+}
