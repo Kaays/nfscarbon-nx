@@ -17,6 +17,9 @@ class ShaderCompiler {
   ~ShaderCompiler();
 
   void SetCacheDirectory(const std::filesystem::path& dir);
+  // Read-only SPIR-V shipped with the release (shaders/spirv next to the NRO): looked up when the
+  // cache directory does not have a key. Nothing is ever written there.
+  void SetShippedDirectory(const std::filesystem::path& dir);
   // Cache key of a GLSL source (also the name of its SPIR-V file).
   static uint64_t KeyFor(const std::string& glsl);
   // Reads the SPIR-V cached under `key`, if any.
@@ -29,6 +32,7 @@ class ShaderCompiler {
  private:
   std::mutex mutex_;
   std::filesystem::path cache_dir_;
+  std::filesystem::path shipped_dir_;
 };
 
 }  // namespace carbon::gpu

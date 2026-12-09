@@ -20,6 +20,7 @@
 #endif
 
 #include <rex/cvar.h>
+#include <rex/filesystem.h>
 #include <rex/system/gpu_plugin.h>
 #include <rex/kernel/xboxkrnl/video.h>
 #include <rex/system/xmemory.h>
@@ -618,8 +619,12 @@ void Renderer::InitializeShaderStorage(const std::filesystem::path& cache_root,
     char warm_name[32];
     std::snprintf(warm_name, sizeof(warm_name), "%08X.pipelines", title_id);
     warm_path_ = dir / warm_name;
-    std::ifstream warm(warm_path_, std::ios::binary | std::ios::ate);
-    if (warm) {
+    // Appends the records of one list that are not known yet; returns how many it added.
+    auto load_list = [&](const std::filesystem::path& path) -> size_t {
+      std::ifstream warm(path, std::ios::binary | std::ios::ate);
+      if (!warm) {
+        return 0;
+      }
       std::vector<uint8_t> data(size_t(warm.tellg()));
       warm.seekg(0);
       warm.read(reinterpret_cast<char*>(data.data()), std::streamsize(data.size()));
@@ -627,16 +632,41 @@ void Renderer::InitializeShaderStorage(const std::filesystem::path& cache_root,
       if (data.size() >= sizeof(header)) {
         std::memcpy(header, data.data(), sizeof(header));
       }
-      if (header[0] == kWarmMagic && header[1] == kWarmVersion &&
-          header[2] == sizeof(PipelineKey) &&
-          (data.size() - sizeof(header)) % sizeof(PipelineKey) == 0) {
-        std::lock_guard<std::mutex> lock(warm_mutex_);
-        warm_records_.assign(data.begin() + sizeof(header), data.end());
-        for (size_t i = 0; i < warm_records_.size(); i += sizeof(PipelineKey)) {
-          warm_seen_.insert(HashBytes(warm_records_.data() + i, sizeof(PipelineKey)));
-        }
-        warmup_pending_ = true;
+      if (header[0] != kWarmMagic || header[1] != kWarmVersion ||
+          header[2] != sizeof(PipelineKey) ||
+          (data.size() - sizeof(header)) % sizeof(PipelineKey) != 0) {
+        REXGPU_WARN("[carbon-gpu] {}: not a pipeline list of this version, ignored", path.string());
+        return 0;
       }
+      size_t added = 0;
+      std::lock_guard<std::mutex> lock(warm_mutex_);
+      for (size_t i = sizeof(header); i < data.size(); i += sizeof(PipelineKey)) {
+        if (warm_seen_.insert(HashBytes(data.data() + i, sizeof(PipelineKey))).second) {
+          warm_records_.insert(warm_records_.end(), data.begin() + i,
+                               data.begin() + i + sizeof(PipelineKey));
+          ++added;
+        }
+      }
+      return added;
+    };
+    const size_t own = load_list(warm_path_);
+    // The shader pack of the release (shaders/ next to the NRO, made by the installer page): its list
+    // joins this console's own, and its SPIR-V is read when the cache does not have a shader yet, so
+    // the pipelines of scenes never seen here are built at start too.
+    const std::filesystem::path shipped = rex::filesystem::GetExecutableFolder() / "shaders";
+    size_t from_pack = 0;
+    if (std::filesystem::exists(shipped / warm_name)) {
+      compiler_->SetShippedDirectory(shipped / "spirv");
+      from_pack = load_list(shipped / warm_name);
+      if (from_pack) {
+        std::lock_guard<std::mutex> lock(warm_mutex_);
+        warm_dirty_ = true;  // the joined list is saved, the pack itself is never written
+      }
+      REXGPU_INFO("[carbon-gpu] shader pack: {} pipelines not yet in this console's list ({})",
+                  from_pack, shipped.string());
+    }
+    if (own + from_pack) {
+      warmup_pending_ = true;
     }
   }
   std::ifstream in(pipeline_cache_path_, std::ios::binary | std::ios::ate);
@@ -1441,10 +1471,17 @@ void Renderer::RunPipelineWarmup() {
       pipelines_.emplace(hash, BuildPipeline(key, layout));
     } else {
       pipelines_.emplace(hash, VK_NULL_HANDLE);
-      pipeline_jobs_.push_back({std::make_shared<PipelineKey>(key), layout, hash});
+      warm_remaining_.fetch_add(1, std::memory_order_relaxed);
+      pipeline_jobs_.push_back({std::make_shared<PipelineKey>(key), layout, hash, true});
       pipeline_cv_.notify_one();
     }
     ++queued;
+  }
+  warm_started_ = start;
+  warm_queued_ = queued;
+  if (pipeline_workers_.empty() && queued) {
+    REXGPU_INFO("[carbon-gpu] pipeline warm-up finished: {} pipelines in {:.1f} s", queued,
+                NowSeconds() - start);
   }
   REXGPU_INFO("[carbon-gpu] pipeline warm-up: {} pipelines queued from earlier sessions "
               "({} without cached shaders), {:.0f} ms",
@@ -1540,9 +1577,11 @@ VkPipeline Renderer::GetPipeline(const PipelineKey& key) {
       RecordWarmPipeline(key);
       // Built off the command thread: the draws that need it are skipped for
       // the few frames it takes, instead of the whole frame stalling.
+      // At the front: a draw on screen waits for it, ahead of the warm-up's list (a shader pack can
+      // queue many hundreds at the first start).
       pipelines_.emplace(hash, VK_NULL_HANDLE);
-      pipeline_jobs_.push_back({std::make_shared<PipelineKey>(key),
-                                GetPipelineLayout(key.vs_textures, key.ps_textures), hash});
+      pipeline_jobs_.push_front({std::make_shared<PipelineKey>(key),
+                                 GetPipelineLayout(key.vs_textures, key.ps_textures), hash});
       pipeline_cv_.notify_one();
       ++stats_.pipelines_created;
       return VK_NULL_HANDLE;
@@ -1574,6 +1613,10 @@ void Renderer::PipelineWorker() {
       pipeline_jobs_.pop_front();
     }
     VkPipeline pipeline = BuildPipeline(*job.key, job.layout);
+    if (job.warm && warm_remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+      REXGPU_INFO("[carbon-gpu] pipeline warm-up finished: {} pipelines in {:.1f} s",
+                  warm_queued_.load(), NowSeconds() - warm_started_.load());
+    }
     bool idle;
     {
       std::lock_guard<std::mutex> lock(pipeline_mutex_);

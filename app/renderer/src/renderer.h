@@ -337,7 +337,11 @@ class Renderer {
     std::shared_ptr<PipelineKey> key;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     uint64_t hash = 0;
+    bool warm = false;  // queued by RunPipelineWarmup (counted for its "finished" line)
   };
+  std::atomic<uint32_t> warm_remaining_{0};
+  std::atomic<uint32_t> warm_queued_{0};
+  std::atomic<double> warm_started_{0.0};
   std::mutex pipeline_mutex_;
   std::condition_variable pipeline_cv_;
   std::deque<PipelineJob> pipeline_jobs_;

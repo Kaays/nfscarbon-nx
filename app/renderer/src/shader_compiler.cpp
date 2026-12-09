@@ -135,18 +135,21 @@ void ShaderCompiler::SetCacheDirectory(const std::filesystem::path& dir) {
   std::filesystem::create_directories(cache_dir_, ec);
 }
 
-uint64_t ShaderCompiler::KeyFor(const std::string& glsl) {
-  return HashBytes(glsl.data(), glsl.size(), kCacheVersion);
+void ShaderCompiler::SetShippedDirectory(const std::filesystem::path& dir) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  shipped_dir_ = dir;
 }
 
-bool ShaderCompiler::LoadCached(uint64_t key, std::vector<uint32_t>& spirv) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  if (cache_dir_.empty()) {
+namespace {
+
+// Reads <dir>/<key>.spv into `spirv`; false when it is missing or not SPIR-V.
+bool ReadSpirv(const std::filesystem::path& dir, uint64_t key, std::vector<uint32_t>& spirv) {
+  if (dir.empty()) {
     return false;
   }
   char name[40];
   std::snprintf(name, sizeof(name), "%016llx.spv", static_cast<unsigned long long>(key));
-  std::ifstream in(cache_dir_ / name, std::ios::binary | std::ios::ate);
+  std::ifstream in(dir / name, std::ios::binary | std::ios::ate);
   if (!in) {
     return false;
   }
@@ -160,27 +163,29 @@ bool ShaderCompiler::LoadCached(uint64_t key, std::vector<uint32_t>& spirv) {
   return in && spirv[0] == 0x07230203u;
 }
 
+}  // namespace
+
+uint64_t ShaderCompiler::KeyFor(const std::string& glsl) {
+  return HashBytes(glsl.data(), glsl.size(), kCacheVersion);
+}
+
+bool ShaderCompiler::LoadCached(uint64_t key, std::vector<uint32_t>& spirv) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return ReadSpirv(cache_dir_, key, spirv) || ReadSpirv(shipped_dir_, key, spirv);
+}
+
 bool ShaderCompiler::Compile(const std::string& glsl, bool vertex, std::vector<uint32_t>& spirv,
                              std::string& error) {
   std::lock_guard<std::mutex> lock(mutex_);
   uint64_t hash = HashBytes(glsl.data(), glsl.size(), kCacheVersion);
+  if (ReadSpirv(cache_dir_, hash, spirv) || ReadSpirv(shipped_dir_, hash, spirv)) {
+    return true;
+  }
   std::filesystem::path cache_file;
   if (!cache_dir_.empty()) {
     char name[40];
     std::snprintf(name, sizeof(name), "%016llx.spv", static_cast<unsigned long long>(hash));
     cache_file = cache_dir_ / name;
-    std::ifstream in(cache_file, std::ios::binary | std::ios::ate);
-    if (in) {
-      auto size = in.tellg();
-      if (size > 0 && size % 4 == 0) {
-        spirv.resize(size_t(size) / 4);
-        in.seekg(0);
-        in.read(reinterpret_cast<char*>(spirv.data()), size);
-        if (in && spirv[0] == 0x07230203u) {
-          return true;
-        }
-      }
-    }
   }
 
   static const TBuiltInResource kResources = MakeResources();
