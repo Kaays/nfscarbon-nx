@@ -352,5 +352,8 @@ async function makePackage(onlyUpdate, mode = 'stream') {
   }
 }
 
-create.addEventListener('click', () => makePackage(false));
-update.addEventListener('click', () => makePackage(true));
+// Firefox asks for a streamed download a second time after its save dialog (with "always ask where to save"), and
+// a streamed zip can only be given once: there the zip is made in the browser first and saved from a blob: address.
+const defaultMode = /firefox|fxios/i.test(navigator.userAgent) ? 'blob' : 'stream';
+create.addEventListener('click', () => makePackage(false, defaultMode));
+update.addEventListener('click', () => makePackage(true, defaultMode));
