@@ -2,22 +2,47 @@
 // The structure follows nfsmw-nx-installer by StevensND (GPL-3.0).
 import { listIsoFiles } from './lib/iso.js';
 import { createPackage, identifyGame, releasePath, sha256 } from './lib/installer.js';
-import { setLanguage, t } from './lib/i18n.js';
+import { formatSize, setLanguage, t } from './lib/i18n.js';
 
 const log = (text) => postMessage({ type: 'log', text });
 const progress = (fraction) => postMessage({ type: 'progress', fraction });
 
-async function fetchBytes(url) {
+// Downloads a file, moving the progress bar and reporting the megabytes received.
+async function fetchBytes(url, size = 0) {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(t('downloadFailed', { url, status: response.status }));
   }
-  return new Uint8Array(await response.arrayBuffer());
+  const total = size || Number(response.headers.get('content-length')) || 0;
+  if (!response.body || !total) {
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const bytes = new Uint8Array(total);
+  const reader = response.body.getReader();
+  let done = 0;
+  let shown = 0;
+  for (;;) {
+    const { value, done: finished } = await reader.read();
+    if (finished) {
+      break;
+    }
+    if (done + value.length > total) {
+      throw new Error(t('downloadFailed', { url, status: 'size' }));
+    }
+    bytes.set(value, done);
+    done += value.length;
+    progress(done / total);
+    if (done - shown >= 2 * 1024 * 1024 || done === total) {
+      shown = done;
+      postMessage({ type: 'status', text: t('downloaded', { done: formatSize(done), total: formatSize(total) }) });
+    }
+  }
+  return done === total ? bytes : bytes.subarray(0, done);
 }
 
 // A release file, checked against the SHA-256 the manifest lists for it.
-async function fetchChecked(file, hash) {
-  const bytes = await fetchBytes(releasePath(file, hash));
+async function fetchChecked(file, hash, size) {
+  const bytes = await fetchBytes(releasePath(file, hash), size);
   if ((await sha256(bytes)) !== hash) {
     throw new Error(t('buildMismatch', { file }));
   }
@@ -87,12 +112,13 @@ self.onmessage = async ({ data }) => {
       throw new Error(t('notSupported', { hash: xexHash }));
     }
     log(t('downloadingBuild', { edition: build.edition }));
-    const archive = await fetchChecked(build.zip, build.zip_sha256);
+    const archive = await fetchChecked(build.zip, build.zip_sha256, build.zip_size);
     let shaders = null;
     if (manifest.shaders) {
       log(t('downloadingShaders'));
-      shaders = await fetchChecked(manifest.shaders.file, manifest.shaders.sha256);
+      shaders = await fetchChecked(manifest.shaders.file, manifest.shaders.sha256, manifest.shaders.size);
     }
+    progress(0);
     const result = await createPackage(files, { manifest, archive, shaders }, sink, log, progress,
       (size) => postMessage({ type: 'size', size }), { update: Boolean(data.update) });
     postMessage({ type: 'done', result });

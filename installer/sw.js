@@ -109,7 +109,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.searchParams.has('sha256')) {
-    event.respondWith(fromPrograms(request));
+    event.respondWith(fromPrograms(request, event));
   } else if (url.origin === self.location.origin) {
     const answer = fromPage(request);
     event.respondWith(answer.then((a) => a.response));
@@ -206,18 +206,47 @@ function sameVersion(kept, fresh) {
 }
 
 // Release files: their address names their SHA-256, so a kept copy is always the right one and is used first.
-async function fromPrograms(request) {
-  const cache = await caches.open(PROGRAM_CACHE);
-  let kept = await cache.match(request.url);
-  if (!kept) {
-    try {
-      await keepProgram(request.url);
-      kept = await cache.match(request.url);
-    } catch {
-      // it could not be kept (no room): straight from the network
+// Otherwise the file goes to the page while it downloads (so the page can show its progress), and a second copy of
+// the same stream is checked and kept in the background.
+async function fromPrograms(request, event) {
+  let cache = null;
+  try {
+    cache = await caches.open(PROGRAM_CACHE);
+    const kept = await cache.match(request.url);
+    if (kept) {
+      return kept;
+    }
+  } catch {
+    // no cache storage (private windows in some browsers): straight from the network
+  }
+  const response = await fetch(request.url, { cache: 'no-cache' });
+  if (!cache || !response.ok || !response.body || downloading.has(request.url)) {
+    return response;
+  }
+  const [toPage, toCache] = response.body.tee();
+  const job = keepStream(cache, request.url, toCache, response.headers).catch(() => {})
+    .finally(() => downloading.delete(request.url));
+  downloading.set(request.url, job);
+  event.waitUntil(job);
+  return new Response(toPage, { status: response.status, headers: response.headers });
+}
+
+// Keeps a downloaded release file if it is the version its address names.
+async function keepStream(cache, url, body, headers) {
+  const bytes = await new Response(body).arrayBuffer();
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  if (hash !== new URL(url).searchParams.get('sha256')) {
+    throw new Error(`${url}: the server sent another version (${hash})`);
+  }
+  await cache.put(url, new Response(bytes, { headers }));
+  const file = withoutQuery(url);
+  for (const old of await cache.keys()) {
+    if (old.url !== url && withoutQuery(old.url) === file) {
+      await cache.delete(old);
     }
   }
-  return kept || fetch(request.url, { cache: 'no-cache' });
 }
 
 // Downloads a release file into the cache, where it replaces the older versions of the same file.

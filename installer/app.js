@@ -20,7 +20,20 @@ let chosenView = null;
 let detectedView = null;
 let downloadFrame = null;
 
+// One line that is rewritten in place (download progress), kept at the end of the log.
+let statusLine = null;
+function status(text) {
+  if (!statusLine) {
+    statusLine = document.createElement('div');
+    logBox.appendChild(statusLine);
+  }
+  logBox.hidden = false;
+  statusLine.textContent = text;
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
 function log(text, error = false) {
+  statusLine = null;
   const line = document.createElement('div');
   line.textContent = text;
   if (error) {
@@ -228,6 +241,7 @@ async function makePackage(onlyUpdate) {
   bar.hidden = false;
   bar.value = 0;
   logBox.textContent = '';
+  statusLine = null;
   const started = Date.now();
   const channel = new MessageChannel();
   const keepAlive = setInterval(() => controller.postMessage({ type: 'ping' }), 10000);
@@ -240,6 +254,8 @@ async function makePackage(onlyUpdate) {
   worker.onmessage = async ({ data }) => {
     if (data.type === 'log') {
       log(data.text);
+    } else if (data.type === 'status') {
+      status(data.text);
     } else if (data.type === 'progress') {
       bar.value = data.fraction;
     } else if (data.type === 'size') {
