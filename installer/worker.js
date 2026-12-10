@@ -54,8 +54,13 @@ function portSink(port) {
   let credits = 0;
   let cancelled = false;
   let waiting = null;
+  let started = false;
   port.onmessage = ({ data }) => {
     if (data.type === 'pull') {
+      if (!started) {
+        started = true;
+        postMessage({ type: 'started' });
+      }
       credits++;
     } else if (data.type === 'cancel') {
       cancelled = true;

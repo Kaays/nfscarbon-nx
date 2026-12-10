@@ -98,10 +98,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const match = /\/download\/([\w-]+)\/[^/]+$/.exec(url.pathname);
   if (match) {
+    // A download can be asked for again until its first byte is read: the page opens it by itself, and offers a
+    // button in case the browser did not start that one (Firefox, without a click).
     const job = jobs.get(match[1]);
-    if (job) {
-      jobs.delete(match[1]);
-      event.respondWith(serveDownload(job));
+    if (job && !job.started) {
+      event.respondWith(serveDownload(match[1], job));
     }
     return;
   }
@@ -117,29 +118,43 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-function serveDownload(job) {
+function serveDownload(id, job) {
   const { port } = job;
+  const token = {};
+  job.active = token;
   const stream = new ReadableStream(
     {
       start(controller) {
-        port.onmessage = ({ data }) => {
-          if (data.type === 'chunk') {
-            controller.enqueue(new Uint8Array(data.buffer));
-          } else if (data.type === 'end') {
-            controller.close();
-          } else if (data.type === 'error') {
-            controller.error(new Error(data.message));
-          }
-        };
+        token.controller = controller;
       },
+      // Called only when the browser reads (no queue is filled ahead): the first call makes this response the one
+      // that gets the zip.
       pull() {
+        if (job.active !== token) {
+          return;
+        }
+        if (!job.started) {
+          job.started = true;
+          jobs.delete(id);
+          port.onmessage = ({ data }) => {
+            if (data.type === 'chunk') {
+              token.controller.enqueue(new Uint8Array(data.buffer));
+            } else if (data.type === 'end') {
+              token.controller.close();
+            } else if (data.type === 'error') {
+              token.controller.error(new Error(data.message));
+            }
+          };
+        }
         port.postMessage({ type: 'pull' });
       },
       cancel() {
-        port.postMessage({ type: 'cancel' });
+        if (job.active === token && job.started) {
+          port.postMessage({ type: 'cancel' });
+        }
       },
     },
-    { highWaterMark: 4 },
+    { highWaterMark: 0 },
   );
   const headers = {
     'Content-Type': 'application/zip',

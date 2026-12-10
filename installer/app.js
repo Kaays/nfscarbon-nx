@@ -11,6 +11,8 @@ const bar = document.getElementById('bar');
 const logBox = document.getElementById('log');
 const detected = document.getElementById('detected');
 const languages = document.getElementById('languages');
+const saveRow = document.getElementById('save-row');
+const saveLink = document.getElementById('save');
 const manifest = fetch('./release/manifest.json', { cache: 'no-cache' }).then((r) => r.json());
 const LANGUAGE_KEY = 'nfscarbon-nx.language';
 let source = null;
@@ -246,7 +248,12 @@ async function makePackage(onlyUpdate) {
   const channel = new MessageChannel();
   const keepAlive = setInterval(() => controller.postMessage({ type: 'ping' }), 10000);
   const worker = new Worker('./worker.js', { type: 'module' });
+  let saving = false;
+  let notStartedTimer = null;
+  saveRow.hidden = true;
   const finish = () => {
+    clearTimeout(notStartedTimer);
+    saveRow.hidden = true;
     clearInterval(keepAlive);
     worker.terminate();
     setButtons(true);
@@ -268,9 +275,24 @@ async function makePackage(onlyUpdate) {
       downloadFrame?.remove();
       downloadFrame = document.createElement('iframe');
       downloadFrame.hidden = true;
-      downloadFrame.src = `./download/${id}/${filename}`;
+      const address = `./download/${id}/${filename}`;
+      downloadFrame.src = address;
       document.body.appendChild(downloadFrame);
       log(t('downloadStarted', { size: formatSize(data.size) }));
+      // If the browser does not start that download by itself, a click on this button does.
+      saveLink.href = address;
+      saveLink.textContent = t('saveButton', { filename });
+      notStartedTimer = setTimeout(() => {
+        if (!saving) {
+          log(t('notStarted'), true);
+          saveRow.hidden = false;
+        }
+      }, 3000);
+    } else if (data.type === 'started') {
+      saving = true;
+      clearTimeout(notStartedTimer);
+      saveRow.hidden = true;
+      log(t('savingStarted'));
     } else if (data.type === 'done') {
       bar.value = 1;
       log(t('finished', { seconds: Math.round((Date.now() - started) / 1000) }));
