@@ -72,8 +72,10 @@ the Switch with this game:
   into.
 - **The road texture can disappear for 1-2 seconds** and then come back.
 - **A short freeze when the player takes control** at the start of a race.
-- **The first race stutters** while it compiles graphics pipelines. They are saved on the SD card
-  (`cache/carbon_gpu`), and later sessions start smoothly.
+- **The first start compiles graphics pipelines in the background** for about 20-25 seconds, while the intro
+  videos play: the release's shader pack (`shaders/`) lists them, so the first race no longer stutters. Skipping
+  the intro can leave a few draws missing for a moment in the first menu. Later starts take about 0.2 s (the
+  compiled pipelines are kept in `nfscarbon/cache/carbon_gpu`).
 
 ## What you need
 
@@ -83,8 +85,19 @@ the Switch with this game:
 
 ## Install (prebuilt NRO)
 
+### The easy way: the installer page
+
+Open **[kaays.github.io/nfscarbon-nx](https://kaays.github.io/nfscarbon-nx/)** in Chrome, Edge or Firefox on a
+PC, choose your disc image (`.iso`) or extracted disc folder, and press **Full package**. The page names your
+edition, downloads the right build and the shader pack, and saves `nfscarbon-nx.zip` with everything in place
+(`nfscarbon.nro`, `nfscarbon.toml`, `shaders/`, and your game in `game_root/`). Extract it into `sdmc:/switch/` and
+launch it as in step 3 below. Everything runs in your browser: the game files are never uploaded. For a new version,
+**Update only** makes a small zip with the new program, settings and shaders, without the game files.
+
+### By hand
+
 1. Download the archive for your edition from the [Releases](../../releases) page (USA, Europe, Europe
-   (Nordic), France, Italy, Germany, Spain or a Collector's Edition). Each one holds `nfscarbon.nro` and `nfscarbon.toml`. Each NRO only runs its own disc (see
+   (Nordic), France, Italy, Germany, Spain or a Collector's Edition). Each one holds `nfscarbon.nro`, `nfscarbon.toml` and the shader pack (`shaders/`). Each NRO only runs its own disc (see
    [Edition](#edition) to tell yours).
 2. Put them on the SD card with the files of your disc:
 
@@ -92,6 +105,7 @@ the Switch with this game:
    sdmc:/switch/nfscarbon-nx/
      nfscarbon.nro
      nfscarbon.toml            (settings)
+     shaders/                  (shader pack: pipelines built at the first start)
      game_root/                (the files of your disc: default.xex, NFS/, MOVIES/, ...)
    ```
 
