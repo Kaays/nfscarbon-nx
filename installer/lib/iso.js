@@ -1,4 +1,5 @@
-// From nfsmw-nx-installer by StevensND (https://github.com/StevensND/nfsmw-nx-installer), GPL-3.0.
+// From nfsmw-nx-installer by StevensND (https://github.com/StevensND/nfsmw-nx-installer), GPL-3.0; nfscarbon-nx adds
+// blob() to each file entry.
 // Reads the XDVDFS file system of an Xbox 360 disc image (full Redump image or trimmed xiso) through a
 // Blob/File, without loading the image into memory.
 
@@ -84,6 +85,8 @@ export async function listIsoFiles(blob) {
           path,
           size: child.size,
           read: (offset, length) => readBytes(blob, start + offset, Math.min(length, child.size - offset)),
+          // nfscarbon-nx: the same bytes as a slice of the image, for a zip built from references (installer.js)
+          blob: (offset, length) => blob.slice(start + offset, start + offset + Math.min(length, child.size - offset)),
         });
       }
     }
@@ -104,6 +107,7 @@ export function listFolderFiles(fileList) {
       path: strip && relative.startsWith(strip) ? relative.slice(strip.length) : relative,
       size: file.size,
       read: async (offset, length) => new Uint8Array(await file.slice(offset, offset + length).arrayBuffer()),
+      blob: (offset, length) => file.slice(offset, offset + length),
     };
   });
 }

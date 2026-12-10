@@ -13,6 +13,9 @@ const detected = document.getElementById('detected');
 const languages = document.getElementById('languages');
 const saveRow = document.getElementById('save-row');
 const saveLink = document.getElementById('save');
+const otherRow = document.getElementById('other-row');
+const otherWay = document.getElementById('other-way');
+let blobUrl = null;
 const manifest = fetch('./release/manifest.json', { cache: 'no-cache' }).then((r) => r.json());
 const LANGUAGE_KEY = 'nfscarbon-nx.language';
 let source = null;
@@ -88,6 +91,7 @@ function applyLanguage(code) {
   for (const button of languages.querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.lang === getLanguage()));
   }
+  otherWay.textContent = t('otherWay');
   renderChosen();
   renderDetected();
 }
@@ -227,16 +231,27 @@ if ('serviceWorker' in navigator) {
 const helper = downloadHelper();
 helper.catch(() => {});
 
-async function makePackage(onlyUpdate) {
+// mode "stream": the zip is written to disk while it is made (service worker download).
+// mode "blob": the zip is made in the browser from references to the game files and saved from a blob: address,
+// for when a download manager extension takes the streamed download over.
+let currentWorker = null;
+async function makePackage(onlyUpdate, mode = 'stream') {
   if (!source) {
     return;
   }
-  let controller;
-  try {
-    controller = await helper;
-  } catch (error) {
-    log(t('error', { message: error.message === 'noStreaming' ? t('noStreaming') : error.message }), true);
-    return;
+  currentWorker?.terminate();
+  if (blobUrl) {
+    URL.revokeObjectURL(blobUrl);
+    blobUrl = null;
+  }
+  let controller = null;
+  if (mode === 'stream') {
+    try {
+      controller = await helper;
+    } catch (error) {
+      log(t('error', { message: error.message === 'noStreaming' ? t('noStreaming') : error.message }), true);
+      return;
+    }
   }
   const filename = onlyUpdate ? 'nfscarbon-nx-update.zip' : 'nfscarbon-nx.zip';
   setButtons(false);
@@ -246,14 +261,24 @@ async function makePackage(onlyUpdate) {
   statusLine = null;
   const started = Date.now();
   const channel = new MessageChannel();
-  const keepAlive = setInterval(() => controller.postMessage({ type: 'ping' }), 10000);
+  const keepAlive = setInterval(() => controller?.postMessage({ type: 'ping' }), 10000);
   const worker = new Worker('./worker.js', { type: 'module' });
+  currentWorker = worker;
+  otherRow.hidden = true;
+  otherWay.onclick = () => {
+    clearTimeout(notStartedTimer);
+    clearInterval(keepAlive);
+    makePackage(onlyUpdate, 'blob');
+  };
   let saving = false;
   let notStartedTimer = null;
   saveRow.hidden = true;
   const finish = () => {
     clearTimeout(notStartedTimer);
-    saveRow.hidden = true;
+    if (mode === 'stream') {
+      saveRow.hidden = true;
+    }
+    otherRow.hidden = true;
     clearInterval(keepAlive);
     worker.terminate();
     setButtons(true);
@@ -265,7 +290,18 @@ async function makePackage(onlyUpdate) {
       status(data.text);
     } else if (data.type === 'progress') {
       bar.value = data.fraction;
+    } else if (data.type === 'size' && mode === 'blob') {
+      log(t('blobPreparing', { size: formatSize(data.size) }));
+    } else if (data.type === 'blob') {
+      blobUrl = URL.createObjectURL(data.blob);
+      saveLink.href = blobUrl;
+      saveLink.download = filename;
+      saveLink.textContent = t('saveButton', { filename });
+      saveRow.hidden = false;
+      log(t('blobReady'));
+      saveLink.click();
     } else if (data.type === 'size') {
+      saveLink.removeAttribute('download');
       const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const ack = new MessageChannel();
       const registered = new Promise((resolve) => (ack.port1.onmessage = resolve));
@@ -279,6 +315,9 @@ async function makePackage(onlyUpdate) {
       downloadFrame.src = address;
       document.body.appendChild(downloadFrame);
       log(t('downloadStarted', { size: formatSize(data.size) }));
+      // Always offered while the zip streams: a download manager extension can take the download over (it then
+      // reads it, so the page sees it as started) without the browser saving anything.
+      otherRow.hidden = false;
       // If the browser does not start that download by itself, a click on this button does.
       saveLink.href = address;
       saveLink.textContent = t('saveButton', { filename });
@@ -306,7 +345,11 @@ async function makePackage(onlyUpdate) {
     log(t('error', { message: event.message }), true);
     finish();
   };
-  worker.postMessage({ ...source, lang: getLanguage(), update: onlyUpdate, port: channel.port1 }, [channel.port1]);
+  if (mode === 'stream') {
+    worker.postMessage({ ...source, lang: getLanguage(), update: onlyUpdate, mode, port: channel.port1 }, [channel.port1]);
+  } else {
+    worker.postMessage({ ...source, lang: getLanguage(), update: onlyUpdate, mode });
+  }
 }
 
 create.addEventListener('click', () => makePackage(false));

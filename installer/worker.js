@@ -1,7 +1,7 @@
 // Builds the package off the main thread and streams the zip to the download service worker.
 // The structure follows nfsmw-nx-installer by StevensND (GPL-3.0).
 import { listIsoFiles } from './lib/iso.js';
-import { createPackage, identifyGame, releasePath, sha256 } from './lib/installer.js';
+import { chunkSources, createPackage, identifyGame, releasePath, sha256 } from './lib/installer.js';
 import { formatSize, setLanguage, t } from './lib/i18n.js';
 
 const log = (text) => postMessage({ type: 'log', text });
@@ -95,6 +95,22 @@ function portSink(port) {
   };
 }
 
+// The zip as a Blob: small parts (headers, the program, the shaders) as bytes, game file data as references to
+// the chosen files, so nothing large is held in memory. Saved from a blob: address, which download manager
+// extensions leave to the browser.
+function blobSink() {
+  const parts = [];
+  return {
+    async write(bytes) {
+      parts.push(chunkSources.get(bytes) || bytes.slice());
+    },
+    async close() {
+      postMessage({ type: 'blob', blob: new Blob(parts, { type: 'application/zip' }) });
+    },
+    fail() {},
+  };
+}
+
 async function gameFiles(data) {
   return data.kind === 'iso'
     ? await listIsoFiles(data.file)
@@ -102,12 +118,13 @@ async function gameFiles(data) {
         path,
         size: file.size,
         read: async (offset, length) => new Uint8Array(await file.slice(offset, offset + length).arrayBuffer()),
+        blob: (offset, length) => file.slice(offset, offset + length),
       }));
 }
 
 self.onmessage = async ({ data }) => {
   setLanguage(data.lang);
-  const sink = portSink(data.port);
+  const sink = data.mode === 'blob' ? blobSink() : portSink(data.port);
   try {
     log(t('readingFiles'));
     const files = await gameFiles(data);

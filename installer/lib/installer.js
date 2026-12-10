@@ -21,9 +21,18 @@ export async function sha256(bytes) {
   return hex(await crypto.subtle.digest('SHA-256', bytes));
 }
 
+// The part of a game file each chunk was read from, for a sink that keeps references instead of bytes
+// (blobSink in worker.js): the zip then holds 5 GB of game files without copying them into memory.
+export const chunkSources = new WeakMap();
+
 async function* chunksOf(file) {
   for (let offset = 0; offset < file.size; offset += CHUNK) {
-    yield await file.read(offset, Math.min(CHUNK, file.size - offset));
+    const length = Math.min(CHUNK, file.size - offset);
+    const bytes = await file.read(offset, length);
+    if (file.blob) {
+      chunkSources.set(bytes, file.blob(offset, length));
+    }
+    yield bytes;
   }
 }
 
