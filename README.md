@@ -5,6 +5,22 @@
 </div>
 <h1 align=center>Need for Speed: Carbon — Nintendo Switch port (nfscarbon-nx)</h1>
 
+<p align=center>
+  <a href="https://kaays.github.io/nfscarbon-nx/"><img src="https://img.shields.io/badge/INSTALL-kaays.github.io%2Fnfscarbon--nx-f29b1d?style=for-the-badge" alt="Install: kaays.github.io/nfscarbon-nx"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Kaays/nfscarbon-nx?style=for-the-badge&label=latest" alt="Latest release"></a>
+</p>
+
+> [!TIP]
+> **Install in three steps, no RAR and no folders to copy by hand:**
+> 1. Open **[kaays.github.io/nfscarbon-nx](https://kaays.github.io/nfscarbon-nx/)** in Chrome, Edge or Firefox on a PC.
+> 2. Choose your disc image (`.iso`) or extracted disc folder and press **Full package**: the page finds your
+>    edition and saves a ready `nfscarbon-nx.zip` (program, settings, shader pack and your game, all in place).
+> 3. Extract the zip into `sdmc:/switch/` on the SD card and start `nfscarbon.nro` with title takeover (hold **R**
+>    while starting any game) or a forwarder (see [Install](#install-prebuilt-nro)).
+>
+> Your game files never leave your computer: everything runs in the browser. For a new version, **Update only**
+> makes a small zip without the game files.
+
 An **unofficial, work-in-progress** native Nintendo Switch port of the Xbox 360 version of **Need for Speed: Carbon**
 (2006).
 
@@ -94,7 +110,9 @@ edition, downloads the right build and the shader pack, and saves `nfscarbon-nx.
 launch it as in step 3 below. Everything runs in your browser: the game files are never uploaded. For a new version,
 **Update only** makes a small zip with the new program, settings and shaders, without the game files.
 
-### By hand
+### By hand (advanced)
+
+Only if you cannot use the installer page: the archives on the Releases page hold the same files.
 
 1. Download the archive for your edition from the [Releases](../../releases) page (USA, Europe, Europe
    (Nordic), France, Italy, Germany, Spain or a Collector's Edition). Each one holds `nfscarbon.nro`, `nfscarbon.toml` and the shader pack (`shaders/`). Each NRO only runs its own disc (see
