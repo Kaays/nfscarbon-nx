@@ -89,10 +89,12 @@ frame pacing between the game, the command processor and the vblank (`cp idle` 2
 target or resolve the shadow pass reads from the wrong frame or position. `carbon_gpu_trace_frame` and
 `carbon_gpu_dump_frame_interval` help.
 
-## 7. Freeze when the player takes control
+## 7. Freeze when the player takes control (resolved in v1.1.0)
 
-**Size: small.** A short freeze at the start of a race. Probably pipelines or textures created at that moment:
-look for `slow frame` lines with `pipelines built inline` or `texture uploads` in the log.
+It happened at the start of canyon races: pipelines created at that moment. With the shader pack they are built
+at the first start, and on 2026-12-11 the canyon start no longer froze. The first-start log still shows one
+frame of about 135 ms when a race begins, with about 100 texture uploads (44 ms) and no pipelines built inline:
+not noticed in play, but spreading those uploads over a few frames would remove it.
 
 ## 8. More editions
 

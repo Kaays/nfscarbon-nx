@@ -87,11 +87,9 @@ the Switch with this game:
   about every 3 seconds while it is right behind or beside you. It may be the game's own effect; still being looked
   into.
 - **The road texture can disappear for 1-2 seconds** and then come back.
-- **A short freeze when the player takes control** at the start of a race.
 - **The first start compiles graphics pipelines in the background** for about 20-25 seconds, while the intro
-  videos play: the release's shader pack (`shaders/`) lists them, so the first race no longer stutters. Skipping
-  the intro can leave a few draws missing for a moment in the first menu. Later starts take about 0.2 s (the
-  compiled pipelines are kept in `nfscarbon/cache/carbon_gpu`).
+  videos play: the release's shader pack (`shaders/`) lists them, so the first race no longer stutters. Later
+  starts take about 0.2 s (the compiled pipelines are kept in `nfscarbon/cache/carbon_gpu`).
 
 ## What you need
 
