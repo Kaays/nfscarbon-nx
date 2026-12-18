@@ -2261,8 +2261,11 @@ bool Renderer::SetupVertexData(const RegisterFile& regs, Shader* vs, DrawConstan
 // jumping 60-370 m and back; a car moves less than 6 m per frame even at 15 fps). That frame
 // lights the road and walls around the player: the "white flash". Decided once per frame, on
 // the first draw of the pass: a jump of more than 25 m from the last accepted position is held
-// (the draws get the accepted c1/c3/c5), unless the previous frame held a jump to the same place,
-// which makes it a real change of car (taken one frame late).
+// (the draws get the accepted c1/c3/c5) until the headlight has stayed at the new place for
+// kSettleFrames frames in a row, which makes it a real change of car (taken that many frames late,
+// on a car far enough away not to light the player's surroundings). The jumps last 1 frame, and
+// 2 when the game's step straddles two frames (second recording, Dec 18): taking the new place on
+// its second frame, as at first, let that one through.
 bool Renderer::HeadlightGuard(const RegisterFile& regs, const Shader* ps) {
   auto& g = headlight_guard_;
   if (g.frame == frame_number_) return g.hold;
@@ -2285,12 +2288,11 @@ bool Renderer::HeadlightGuard(const RegisterFile& regs, const Shader* ps) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
   };
   constexpr float kJump = 25.0f;
-  bool take = true;
+  constexpr uint32_t kSettleFrames = 6;
   if (g.have && frame_number_ == g.kept_frame + 1 && dist(cur[1], g.kept[1]) > kJump) {
-    take = g.pending && dist(cur[1], g.pending_pos) <= kJump;
-    if (!take) {
-      g.pending = true;
-      std::memcpy(g.pending_pos, cur[1], sizeof(g.pending_pos));
+    g.pending = (g.pending && dist(cur[1], g.pending_pos) <= kJump) ? g.pending + 1 : 1;
+    std::memcpy(g.pending_pos, cur[1], sizeof(g.pending_pos));
+    if (g.pending < kSettleFrames) {
       g.kept_frame = frame_number_;
       g.hold = true;
       ++stats_.headlight_holds;
@@ -2300,7 +2302,7 @@ bool Renderer::HeadlightGuard(const RegisterFile& regs, const Shader* ps) {
   std::memcpy(g.kept, cur, sizeof(g.kept));
   g.kept_frame = frame_number_;
   g.have = true;
-  g.pending = false;
+  g.pending = 0;
   g.hold = false;
   return false;
 }

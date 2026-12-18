@@ -503,7 +503,7 @@ class Renderer {
     bool have = false;
     uint64_t kept_frame = 0;        // frame `kept` was last confirmed in
     float kept[3][4] = {};          // accepted c1, c3, c5
-    bool pending = false;           // a jump was held; the same new position next frame is taken
+    uint32_t pending = 0;           // frames in a row the headlight has been held at a new place
     float pending_pos[3] = {};
   } headlight_guard_;
   struct PostCensus {  // carbon_gpu_post_census
