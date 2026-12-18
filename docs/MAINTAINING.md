@@ -116,14 +116,11 @@ back the next (13 times in the recording, jumps of 60-370 m). That frame lights 
 frames. Holding only the light pass was not enough: the same values light the world and the cars through other
 shaders. The guard learns them by exact match during races (log: "has the second headlight in c3"; on Dec 18:
 ps F8942C71B35D8220, C5498BE895F193FC, 7F19F5A91CE17391, 97BAB78B539D43D8) and edits their constants in held
-frames. First race with all of them learned (Dec 18 16:06): no flash seen. Debug: `carbon_gpu_light_watch`,
+frames. With all of them learned (Dec 18 16:06): three Race Wars races, no flash seen. Debug: `carbon_gpu_light_watch`,
 `carbon_gpu_flash_probe`. Whether the Xbox 360 shows the same is still not known.
 
 ## Still open
 
-- **One-frame white flash in races**: the second headlight of the world's light pass jumps to a nearby racer for
-  one or two frames every 3 s (see above). `carbon_gpu_headlight_guard` holds it; one race without a flash so far
-  (Dec 18), open until a few more confirm it.
 - **The road texture disappears for 1-2 s** and comes back (seen once in a normal session, 2026-11-27; earlier only
   with the stack-profiling flag file).
 - **Crowded race starts at 19-20 FPS at stock clocks** (collector_pal, 540p; 28-30 mid-race). The game's preparation

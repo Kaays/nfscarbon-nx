@@ -108,10 +108,10 @@ first-race stutter. nfsmw-nx translates them ahead of time into a shader pack ma
 
 ## 10. Random white flash
 
-**Cause found (2026-12-18), fix being tested.** A nearby AI racer's headlights light the road for one frame every
-3 s: the game moves the second headlight of the world's light pass to that car for one frame and back.
-`carbon_gpu_headlight_guard` keeps it in place for such frames (docs/MAINTAINING.md). The notes below are from
-before the cause was known.
+**Resolved (2026-12-18).** A nearby AI racer's headlights lit the road for one or two frames every 3 s: the game
+moves the second headlight (another car's) to that car for those frames and back. `carbon_gpu_headlight_guard`
+keeps it in place in every shader that uses it (docs/MAINTAINING.md). Three Race Wars races without a flash after
+the last change. The notes below are from before the cause was known.
 
 **Size: unknown.** A short, mostly transparent white flash at random places in races (seen in Race Wars). It is
 not the game's own flash at speedtrap checkpoints and lap crossings: that one is longer and happens only there.

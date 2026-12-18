@@ -83,9 +83,6 @@ the Switch with this game:
 
 ### Known issues
 
-- **A one-frame white flash in races**: now and then a nearby AI car lights the road and the scenery for one frame,
-  about every 3 seconds while it is right behind or beside you. It may be the game's own effect; still being looked
-  into.
 - **The road texture can disappear for 1-2 seconds** and then come back.
 - **The first start compiles graphics pipelines in the background** for about 20-25 seconds, while the intro
   videos play: the release's shader pack (`shaders/`) lists them, so the first race no longer stutters. Later
