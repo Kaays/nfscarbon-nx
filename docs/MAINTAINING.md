@@ -112,13 +112,18 @@ Cause found 2026-12-18 with `carbon_gpu_light_watch` (light_watch.bin, the const
 ps 2B523F819FA65EDE): c0/c2/c4 are the player's headlight (direction, position, up) and c1/c3/c5 a second headlight,
 another car's. In races the game moves that second headlight to a different car for exactly one frame every 3.0 s and
 back the next (13 times in the recording, jumps of 60-370 m). That frame lights the road around the player.
-`carbon_gpu_headlight_guard` (on) holds such one-frame jumps; a change of car that stays is taken one frame late.
-Whether the Xbox 360 shows the same is still not known.
+`carbon_gpu_headlight_guard` (on) holds those jumps (1-2 frames); a change of car is taken once it has lasted 6
+frames. Holding only the light pass was not enough: the same values light the world and the cars through other
+shaders. The guard learns them by exact match during races (log: "has the second headlight in c3"; on Dec 18:
+ps F8942C71B35D8220, C5498BE895F193FC, 7F19F5A91CE17391, 97BAB78B539D43D8) and edits their constants in held
+frames. First race with all of them learned (Dec 18 16:06): no flash seen. Debug: `carbon_gpu_light_watch`,
+`carbon_gpu_flash_probe`. Whether the Xbox 360 shows the same is still not known.
 
 ## Still open
 
 - **One-frame white flash in races**: the second headlight of the world's light pass jumps to a nearby racer for
-  one frame every 3 s (see above). `carbon_gpu_headlight_guard` holds it; open until a race confirms it is gone.
+  one or two frames every 3 s (see above). `carbon_gpu_headlight_guard` holds it; one race without a flash so far
+  (Dec 18), open until a few more confirm it.
 - **The road texture disappears for 1-2 s** and comes back (seen once in a normal session, 2026-11-27; earlier only
   with the stack-profiling flag file).
 - **Crowded race starts at 19-20 FPS at stock clocks** (collector_pal, 540p; 28-30 mid-race). The game's preparation
