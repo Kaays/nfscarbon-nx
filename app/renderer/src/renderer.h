@@ -493,6 +493,19 @@ class Renderer {
   uint32_t light_watch_records_ = 0;
   uint32_t light_watch_flushes_ = 0;
   static constexpr uint64_t kSpeedBlurBlendPs = 0xD92CA043533999AFull;  // carbon_gpu_motion_blur
+  // The world's headlight pass (carbon_gpu_headlight_guard): c0/c2/c4 are the player's headlight
+  // (direction, position, up), c1/c3/c5 the second headlight, another car's.
+  static constexpr uint64_t kHeadlightPs = 0x2B523F819FA65EDEull;
+  bool HeadlightGuard(const RegisterFile& regs, const Shader* ps);
+  struct {
+    uint64_t frame = ~uint64_t(0);  // frame of the last decision
+    bool hold = false;              // this frame draws with `kept` instead of the game's values
+    bool have = false;
+    uint64_t kept_frame = 0;        // frame `kept` was last confirmed in
+    float kept[3][4] = {};          // accepted c1, c3, c5
+    bool pending = false;           // a jump was held; the same new position next frame is taken
+    float pending_pos[3] = {};
+  } headlight_guard_;
   struct PostCensus {  // carbon_gpu_post_census
     uint64_t vs_hash = 0;
     uint32_t draws = 0, width = 0, height = 0, reads = 0;
@@ -736,6 +749,7 @@ class Renderer {
     uint32_t evicted = 0, throttled = 0;
     uint32_t cubes_from_faces = 0;  // cube maps put together from resolved faces
     uint32_t blur_draws = 0;        // speed blur blends (carbon_gpu_motion_blur)
+    uint32_t headlight_holds = 0;   // frames whose second headlight was held (carbon_gpu_headlight_guard)
     uint32_t ucp_draws = 0;         // draws with user clip planes on
     uint32_t ucp_masks = 0;         // which planes
     float blur_min = 1e30f, blur_max = -1e30f;

@@ -115,6 +115,10 @@ REXCVAR_DEFINE_BOOL(carbon_gpu_antialiasing, false, "CarbonGPU",
                     "Edge smoothing on the finished frame (in the present pass, about 1 ms at 720p)");
 REXCVAR_DEFINE_BOOL(carbon_gpu_motion_blur, true, "CarbonGPU",
                     "The game's speed blur (motion blur in races and with the NOS). false = sharp picture");
+REXCVAR_DEFINE_BOOL(carbon_gpu_headlight_guard, true, "CarbonGPU",
+                    "Keep the second headlight of the world's light pass (another car's) where it was "
+                    "when the game moves it to a different car for a single frame (every ~3 s in races: "
+                    "a racer's headlights flashed on the road). false = the game's values");
 REXCVAR_DEFINE_STRING(carbon_gpu_skip_ps, "", "CarbonGPU",
                       "Debug: pixel shader hashes (16 hex digits, comma separated) whose draws are "
                       "skipped, to find which pass makes an effect");
@@ -2251,6 +2255,56 @@ bool Renderer::SetupVertexData(const RegisterFile& regs, Shader* vs, DrawConstan
   return true;
 }
 
+// carbon_gpu_headlight_guard. In races the game moves the second headlight of the world's light
+// pass (ps 2B523F819FA65EDE, c1/c3/c5: direction, position, up) to a different car for one frame
+// about every 3 s and back the next (light_watch.bin of Dec 18: 13 such frames, the headlight
+// jumping 60-370 m and back; a car moves less than 6 m per frame even at 15 fps). That frame
+// lights the road and walls around the player: the "white flash". Decided once per frame, on
+// the first draw of the pass: a jump of more than 25 m from the last accepted position is held
+// (the draws get the accepted c1/c3/c5), unless the previous frame held a jump to the same place,
+// which makes it a real change of car (taken one frame late).
+bool Renderer::HeadlightGuard(const RegisterFile& regs, const Shader* ps) {
+  auto& g = headlight_guard_;
+  if (g.frame == frame_number_) return g.hold;
+  g.frame = frame_number_;
+  const auto& t = ps->translated;
+  const bool packed = t.float_constants_compact && !t.float_constant_map.empty();
+  if (packed && t.float_constant_map.size() < 6) {
+    g.hold = false;
+    g.have = false;
+    return false;
+  }
+  float cur[3][4];
+  static constexpr uint32_t kSlots[3] = {1, 3, 5};
+  for (int i = 0; i < 3; ++i) {
+    const uint32_t reg = packed ? t.float_constant_map[kSlots[i]] : kSlots[i];
+    std::memcpy(cur[i], &regs.values[kRegFloatConstants + 1024 + reg * 4], 16);
+  }
+  auto dist = [](const float* a, const float* b) {
+    const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+  };
+  constexpr float kJump = 25.0f;
+  bool take = true;
+  if (g.have && frame_number_ == g.kept_frame + 1 && dist(cur[1], g.kept[1]) > kJump) {
+    take = g.pending && dist(cur[1], g.pending_pos) <= kJump;
+    if (!take) {
+      g.pending = true;
+      std::memcpy(g.pending_pos, cur[1], sizeof(g.pending_pos));
+      g.kept_frame = frame_number_;
+      g.hold = true;
+      ++stats_.headlight_holds;
+      return true;
+    }
+  }
+  std::memcpy(g.kept, cur, sizeof(g.kept));
+  g.kept_frame = frame_number_;
+  g.have = true;
+  g.pending = false;
+  g.hold = false;
+  return false;
+}
+
 // carbon_gpu_light_watch: per frame, the distinct pixel shader constant sets of the watched
 // shaders go to light_watch.bin (records of LightWatchRecord, after the 8-byte "CLWT0001").
 void Renderer::LightWatch(const RegisterFile& regs, const Shader* ps, const DrawInfo& info) {
@@ -3027,6 +3081,8 @@ void Renderer::Draw(const RegisterFile& regs, Shader* vs, Shader* ps, const Draw
     stats_.blur_max = std::max(stats_.blur_max, amount);
   }
   const bool kill_blur = blur_blend && !REXCVAR_GET(carbon_gpu_motion_blur);
+  const bool hold_headlight = ps && ps->hash == kHeadlightPs &&
+                              REXCVAR_GET(carbon_gpu_headlight_guard) && HeadlightGuard(regs, ps);
   for (uint32_t stage = 0; stage < 2; ++stage) {
     Shader* s = stage == 0 ? vs : ps;
     uint32_t n = s ? s->translated.float_constant_count : 0;
@@ -3035,7 +3091,7 @@ void Renderer::Draw(const RegisterFile& regs, Shader* vs, Shader* ps, const Draw
     // A packed upload only fits a shader with the same map; a plain one any shader reading fewer.
     const bool same_layout = map ? last_constant_map_[stage] == map
                                  : (!last_constant_map_[stage] && last_constant_count_[stage] >= n);
-    const bool edit = kill_blur && stage == 1;
+    const bool edit = (kill_blur || hold_headlight) && stage == 1;
     if (!edit && !float_constants_dirty_[stage] && last_constant_chunk_[stage] == current_chunk_ &&
         same_layout) {
       dyn_offsets[stage] = uint32_t(last_constant_offset_[stage]);
@@ -3063,12 +3119,18 @@ void Renderer::Draw(const RegisterFile& regs, Shader* vs, Shader* ps, const Draw
       std::memcpy(a.ptr, src_consts, size_t(n) * 16);
       ++stats_.const_uploads_full;
     }
-    if (edit) {
+    if (edit && kill_blur) {
       // c0 is the first slot of the upload, packed or not.
       if (n) {
         const float zero = 0.0f;
         std::memcpy(a.ptr, &zero, 4);
       }
+    }
+    if (edit && hold_headlight && n >= 6) {
+      // c<n> is slot n of the upload, packed or not.
+      std::memcpy(a.ptr + 1 * 16, headlight_guard_.kept[0], 16);
+      std::memcpy(a.ptr + 3 * 16, headlight_guard_.kept[1], 16);
+      std::memcpy(a.ptr + 5 * 16, headlight_guard_.kept[2], 16);
     }
     last_constant_map_[stage] = map;
     dyn_offsets[stage] = uint32_t(a.offset);
@@ -3927,6 +3989,10 @@ void Renderer::Swap(const RegisterFile& regs, uint32_t frontbuffer_ptr, uint32_t
       REXGPU_INFO("[carbon-gpu] speed blur: {:.2f}/frame, amount {:.3f}..{:.3f}{}",
                   stats_.blur_draws / double(std::max<uint64_t>(stats_frames_, 1)), stats_.blur_min,
                   stats_.blur_max, REXCVAR_GET(carbon_gpu_motion_blur) ? "" : " (off)");
+    }
+    if (stats_.headlight_holds) {
+      REXGPU_INFO("[carbon-gpu] headlight guard: {} frame(s) drawn with the second headlight kept in place",
+                  stats_.headlight_holds);
     }
     if (!post_census_.empty()) {
       std::vector<std::pair<uint64_t, const PostCensus*>> top;

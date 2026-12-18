@@ -108,12 +108,17 @@ checked bind by bind). It is most likely the game's own; if someone shows it is 
 The debug cvars written for it (`carbon_gpu_flash_watch`, `_flash_capture`, `_watch_ps`, `_texture_bind_verify`) were
 taken out again; they are in the history from commit 89a380a on.
 
+Cause found 2026-12-18 with `carbon_gpu_light_watch` (light_watch.bin, the constants of the world's headlight pass,
+ps 2B523F819FA65EDE): c0/c2/c4 are the player's headlight (direction, position, up) and c1/c3/c5 a second headlight,
+another car's. In races the game moves that second headlight to a different car for exactly one frame every 3.0 s and
+back the next (13 times in the recording, jumps of 60-370 m). That frame lights the road around the player.
+`carbon_gpu_headlight_guard` (on) holds such one-frame jumps; a change of car that stays is taken one frame late.
+Whether the Xbox 360 shows the same is still not known.
+
 ## Still open
 
-- **One-frame white flash in races**: a nearby AI car lights the scene from behind for one frame about every 3 s
-  (frame pictures: correct geometry and textures; ZCULL, the NVK draw-path improvements and the texture bind carry
-  ruled out). Also seen on an x86-64 Linux desktop build of the same code (2026-11-28, build reverted again), so it
-  is not specific to the Switch or ARM. Possibly the game's own; kept open until compared with Xenia or the Xbox 360.
+- **One-frame white flash in races**: the second headlight of the world's light pass jumps to a nearby racer for
+  one frame every 3 s (see above). `carbon_gpu_headlight_guard` holds it; open until a race confirms it is gone.
 - **The road texture disappears for 1-2 s** and comes back (seen once in a normal session, 2026-11-27; earlier only
   with the stack-profiling flag file).
 - **Crowded race starts at 19-20 FPS at stock clocks** (collector_pal, 540p; 28-30 mid-race). The game's preparation
