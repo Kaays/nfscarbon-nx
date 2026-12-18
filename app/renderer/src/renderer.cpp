@@ -2269,8 +2269,9 @@ bool Renderer::SetupVertexData(const RegisterFile& regs, Shader* vs, DrawConstan
 //
 // The world's headlight pass (ps 2B523F819FA65EDE) has them in c1/c3/c5, but holding only that
 // shader left the flash in place (Dec 18 13:15): other shaders light with the same values. So
-// every shader is compared, over its first frames, with the exact values of the frame (pixel
-// and vertex constants); the slots that match are where it keeps the second headlight, and those
+// every shader is compared, in its first 8 frames whose values are usable (in a race: menus and
+// the garage have none, so a car shader first seen there is not given up on), with the exact
+// values of the frame (pixel and vertex constants); the slots that match are where it keeps the second headlight, and those
 // get the accepted values in held frames. A shader drawn before the headlight pass in a frame
 // is compared once that frame's values are known (its constants are kept until then); once a
 // shader with known slots is drawn, the frame's decision is taken right there, so earlier draws
@@ -2393,10 +2394,15 @@ void Renderer::HeadlightFrame(const RegisterFile& regs, const Shader* vs, const 
             if (f->second[k] < 0) f->second[k] = int16_t(cand.slot);
           }
         }
+        uint64_t last_key = ~uint64_t(0);
         for (const auto& cand : g.candidates) {
+          HeadlightSlots& e = headlight_slots_[cand.key];
+          if (cand.key != last_key) {  // a shader's candidates are consecutive: one check each
+            last_key = cand.key;
+            ++e.checks;
+          }
           auto f = found.find(cand.key);
           if (f == found.end() || f->second[1] < 0) continue;
-          HeadlightSlots& e = headlight_slots_[cand.key];
           if (e.pos < 0) e.pos = f->second[1];
           if (e.dir < 0) e.dir = f->second[0];
           if (e.up < 0) e.up = f->second[2];
@@ -2411,18 +2417,23 @@ void Renderer::HeadlightFrame(const RegisterFile& regs, const Shader* vs, const 
       g.candidates.clear();
     }
   }
-  // Learning: every shader is compared in its first 8 frames.
+  // Learning: every shader is compared in its first 8 usable frames.
   constexpr uint8_t kChecks = 8;
   for (uint32_t stage = 0; stage < 2; ++stage) {
     const Shader* s = st[stage];
     if (!s || (stage == 1 && s->hash == kHeadlightPs)) continue;
     HeadlightSlots& e = headlight_slots_[s->hash ^ stage];
-    if (e.checks >= kChecks || e.last_frame == frame_number_) continue;
+    // Done once the shader has been compared in kChecks usable frames, or has all three slots.
+    if (e.checks >= kChecks || (e.pos >= 0 && e.dir >= 0 && e.up >= 0) ||
+        e.last_frame == frame_number_) {
+      continue;
+    }
+    if (g.decided && !HeadlightValuesDistinct(g.cur)) continue;  // nothing to learn from here
     e.last_frame = frame_number_;
-    ++e.checks;
     ReadUploadSlots(regs, s, stage, values, 256, &count);
     if (g.decided) {
-      if (HeadlightValuesDistinct(g.cur)) HeadlightLearn(e, s, stage, &values[0][0], count);
+      ++e.checks;
+      HeadlightLearn(e, s, stage, &values[0][0], count);
     } else if (g.candidates.size() < 65536) {
       for (uint32_t c = 0; c < count; ++c) {
         decltype(g.candidates)::value_type cand;
