@@ -547,6 +547,23 @@ class Renderer {
     std::vector<Candidate> candidates;
   } headlight_guard_;
   std::unordered_map<uint64_t, HeadlightSlots> headlight_slots_;  // key: shader hash ^ stage
+  // carbon_gpu_flash_probe (debug): first-draw constants of every shader in the last frames, to
+  // see what else changes in the frames the headlight guard holds.
+  struct FlashSnap {
+    uint32_t count = 0;   // slots in c
+    uint32_t draws = 0;
+    float c[64][4];
+  };
+  struct FlashFrame {
+    uint64_t frame = ~uint64_t(0);
+    bool hold = false;
+    uint32_t draws = 0;
+    std::unordered_map<uint64_t, FlashSnap> shaders;  // key: shader hash ^ stage
+  };
+  void FlashProbe(const RegisterFile& regs, const Shader* vs, const Shader* ps);
+  void FlashProbeReport(const FlashFrame& before2, const FlashFrame& before, const FlashFrame& held);
+  FlashFrame flash_frames_[3];  // [0] two frames ago, [1] the previous frame, [2] this frame
+  uint32_t flash_reports_ = 0;
   struct PostCensus {  // carbon_gpu_post_census
     uint64_t vs_hash = 0;
     uint32_t draws = 0, width = 0, height = 0, reads = 0;

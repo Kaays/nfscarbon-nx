@@ -119,6 +119,9 @@ REXCVAR_DEFINE_BOOL(carbon_gpu_headlight_guard, true, "CarbonGPU",
                     "Keep the second headlight of the world's light pass (another car's) where it was "
                     "when the game moves it to a different car for a single frame (every ~3 s in races: "
                     "a racer's headlights flashed on the road). false = the game's values");
+REXCVAR_DEFINE_BOOL(carbon_gpu_flash_probe, false, "CarbonGPU",
+                    "Debug: for the first frames the headlight guard holds, log every shader whose "
+                    "constants jump in that frame against the two frames before, and draw count changes");
 REXCVAR_DEFINE_STRING(carbon_gpu_skip_ps, "", "CarbonGPU",
                       "Debug: pixel shader hashes (16 hex digits, comma separated) whose draws are "
                       "skipped, to find which pass makes an effect");
@@ -2434,6 +2437,85 @@ void Renderer::HeadlightFrame(const RegisterFile& regs, const Shader* vs, const 
   }
 }
 
+// carbon_gpu_flash_probe. The first draw of each shader (vertex and pixel, by hash) keeps its
+// constants (64 slots) for this frame and the two before. When a frame that the headlight guard
+// held is complete, every shader whose slots changed in it far more than between the two frames
+// before is logged, with the values, and so are shaders whose draw count changed: whatever
+// still lights the scene in those frames shows up there.
+void Renderer::FlashProbe(const RegisterFile& regs, const Shader* vs, const Shader* ps) {
+  if (flash_frames_[2].frame != frame_number_) {
+    // A frame is complete: report it when it was held and the two before were not.
+    if (flash_frames_[2].hold && !flash_frames_[1].hold && !flash_frames_[0].hold &&
+        flash_frames_[0].frame + 2 == flash_frames_[2].frame && flash_reports_ < 8) {
+      ++flash_reports_;
+      FlashProbeReport(flash_frames_[0], flash_frames_[1], flash_frames_[2]);
+    }
+    flash_frames_[0] = std::move(flash_frames_[1]);
+    flash_frames_[1] = std::move(flash_frames_[2]);
+    flash_frames_[2].shaders.clear();
+    flash_frames_[2].frame = frame_number_;
+    flash_frames_[2].hold = false;
+    flash_frames_[2].draws = 0;
+  }
+  FlashFrame& f = flash_frames_[2];
+  f.hold = f.hold || headlight_guard_.hold;
+  ++f.draws;
+  const Shader* st[2] = {vs, ps};
+  for (uint32_t stage = 0; stage < 2; ++stage) {
+    const Shader* s = st[stage];
+    if (!s) continue;
+    auto [it, added] = f.shaders.try_emplace(s->hash ^ stage);
+    ++it->second.draws;
+    if (added) ReadUploadSlots(regs, s, stage, it->second.c, 64, &it->second.count);
+  }
+}
+
+void Renderer::FlashProbeReport(const FlashFrame& before2, const FlashFrame& before,
+                                const FlashFrame& held) {
+  REXGPU_INFO("[carbon-gpu] flash probe: held frame {} ({} draws; frames before {}, {})", held.frame,
+              held.draws, before.draws, before2.draws);
+  uint32_t lines = 0;
+  for (const auto& [key, h] : held.shaders) {
+    if (lines >= 40) break;
+    auto b = before.shaders.find(key);
+    auto b2 = before2.shaders.find(key);
+    if (b == before.shaders.end()) {
+      REXGPU_INFO("[carbon-gpu] flash probe:   {:016X} (key) only in the held frame, {} draws", key, h.draws);
+      ++lines;
+      continue;
+    }
+    if (b->second.draws != h.draws) {
+      REXGPU_INFO("[carbon-gpu] flash probe:   {:016X} (key) draws {} -> {}", key, b->second.draws, h.draws);
+      ++lines;
+    }
+    if (b2 == before2.shaders.end()) continue;
+    const uint32_t n = std::min({h.count, b->second.count, b2->second.count});
+    for (uint32_t c = 0; c < n; ++c) {
+      float jump = 0.0f, normal = 0.0f, scale = 0.0f;
+      for (int k = 0; k < 4; ++k) {
+        jump = std::max(jump, std::fabs(h.c[c][k] - b->second.c[c][k]));
+        normal = std::max(normal, std::fabs(b->second.c[c][k] - b2->second.c[c][k]));
+        scale = std::max(scale, std::fabs(b->second.c[c][k]));
+      }
+      if (jump > 0.05f && jump > 4.0f * normal && jump > 0.1f * scale) {
+        REXGPU_INFO("[carbon-gpu] flash probe:   {:016X} (key) c{}: {} {} {} {} -> {} {} {} {} "
+                    "(change before {:.3f})",
+                    key, c, b->second.c[c][0], b->second.c[c][1], b->second.c[c][2], b->second.c[c][3],
+                    h.c[c][0], h.c[c][1], h.c[c][2], h.c[c][3], normal);
+        if (++lines >= 40) break;
+      }
+    }
+  }
+  for (const auto& [key, b] : before.shaders) {
+    if (lines >= 40) break;
+    if (!held.shaders.count(key)) {
+      REXGPU_INFO("[carbon-gpu] flash probe:   {:016X} (key) missing from the held frame ({} draws before)",
+                  key, b.draws);
+      ++lines;
+    }
+  }
+}
+
 // carbon_gpu_light_watch: per frame, the distinct pixel shader constant sets of the watched
 // shaders go to light_watch.bin (records of LightWatchRecord, after the 8-byte "CLWT0001").
 void Renderer::LightWatch(const RegisterFile& regs, const Shader* vs, const Shader* ps,
@@ -3245,6 +3327,9 @@ void Renderer::Draw(const RegisterFile& regs, Shader* vs, Shader* ps, const Draw
   const bool kill_blur = blur_blend && !REXCVAR_GET(carbon_gpu_motion_blur);
   if (REXCVAR_GET(carbon_gpu_headlight_guard)) {
     HeadlightFrame(regs, vs, ps);
+  }
+  if (REXCVAR_GET(carbon_gpu_flash_probe)) {
+    FlashProbe(regs, vs, ps);
   }
   const bool hold_frame = headlight_guard_.hold && REXCVAR_GET(carbon_gpu_headlight_guard);
   for (uint32_t stage = 0; stage < 2; ++stage) {
