@@ -6,6 +6,7 @@
 #pragma once
 
 #include <array>
+#include <cstdio>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
@@ -469,6 +470,28 @@ class Renderer {
   std::unordered_map<uint64_t, PassAgg> pass_agg_;
   std::string skip_ps_text_;              // carbon_gpu_skip_ps, as last parsed
   std::unordered_set<uint64_t> skip_ps_;
+
+  // carbon_gpu_light_watch (debug): one record per distinct constant set per frame.
+  struct LightWatchRecord {
+    uint64_t frame;
+    double time;
+    uint64_t ps;
+    uint32_t draws;
+    uint32_t indices;
+    float c[16][4];
+  };
+  static_assert(sizeof(LightWatchRecord) == 288);
+  static constexpr uint32_t kLightWatchMaxRecords = 400000;  // ~110 MiB
+  void LightWatch(const RegisterFile& regs, const Shader* ps, const DrawInfo& info);
+  void FlushLightWatch();
+  std::string light_watch_text_;
+  std::vector<uint64_t> light_watch_ps_;
+  std::vector<LightWatchRecord> light_sets_;
+  uint64_t light_sets_frame_ = ~uint64_t(0);
+  FILE* light_watch_file_ = nullptr;
+  bool light_watch_failed_ = false;
+  uint32_t light_watch_records_ = 0;
+  uint32_t light_watch_flushes_ = 0;
   static constexpr uint64_t kSpeedBlurBlendPs = 0xD92CA043533999AFull;  // carbon_gpu_motion_blur
   struct PostCensus {  // carbon_gpu_post_census
     uint64_t vs_hash = 0;
