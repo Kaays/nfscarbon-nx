@@ -73,6 +73,13 @@ if(UNIX AND NOT APPLE)
         "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
     )
     set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+    # The tools and librexruntime.so are written to out/<platform> in the source tree, outside
+    # the build folder, so the build RPATH would hold that folder as an absolute path and the
+    # tools would stop finding the library once the checkout is moved. Use the $ORIGIN RPATH
+    # in the build too.
+    if(NOT REXGLUE_PLATFORM_SWITCH)
+        set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
+    endif()
 elseif(APPLE)
     # Use loader-relative install names on macOS so installed binaries remain
     # self-contained within the install prefix.
