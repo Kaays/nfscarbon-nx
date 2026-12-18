@@ -10,12 +10,28 @@
 #   sudo apt install cmake ninja-build pkg-config libx11-dev libx11-xcb-dev libxext-dev libxcursor-dev libxi-dev \
 #        libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols
 #
-# Set CLANG / CLANGXX to use other compiler names.
+# Uses the newest Clang it finds (clang++-NN or clang++, 20 or newer); set CLANG / CLANGXX to pick one.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-CLANG=${CLANG:-clang-20}
-CLANGXX=${CLANGXX:-clang++-20}
-command -v "$CLANGXX" >/dev/null || { echo "$CLANGXX not found: install Clang 20 (see the top of this script)"; exit 1; }
+# Compiler: CLANG / CLANGXX if set, otherwise the newest clang++-NN on the PATH, otherwise plain clang++
+# (any of them must be Clang 20 or newer).
+if [ -z "${CLANGXX:-}" ]; then
+  for v in 30 29 28 27 26 25 24 23 22 21 20; do
+    if command -v "clang++-$v" >/dev/null && command -v "clang-$v" >/dev/null; then
+      CLANGXX=clang++-$v; CLANG=clang-$v; break
+    fi
+  done
+  if [ -z "${CLANGXX:-}" ] && command -v clang++ >/dev/null; then
+    CLANGXX=clang++; CLANG=${CLANG:-clang}
+  fi
+fi
+[ -n "${CLANGXX:-}" ] || { echo "no clang++ found: install Clang 20 or newer (see the top of this script)"; exit 1; }
+CLANG=${CLANG:-${CLANGXX/clang++/clang}}
+CLANG_MAJOR=$("$CLANGXX" -dumpversion | cut -d. -f1)
+if [ "$CLANG_MAJOR" -lt 20 ] 2>/dev/null; then
+  echo "$CLANGXX is Clang $CLANG_MAJOR; the SDK needs Clang 20 or newer (see the top of this script)"; exit 1
+fi
+echo "compiler: $CLANGXX (Clang $CLANG_MAJOR)"
 [ -f "$ROOT/sdk/thirdparty/fmt/CMakeLists.txt" ] || { echo "run 'python3 tools/fetch_thirdparty.py' first"; exit 1; }
 
 # -march=x86-64-v2: the SDK's byte swapping uses SSSE3/SSE4.1 (its CMakePresets.json sets the same).
