@@ -157,6 +157,15 @@ inline simde__m128 simde_mm_cvtepu32_ps_(simde__m128i src1) {
 
 // Permute bytes from two vectors based on control vector
 inline simde__m128i simde_mm_perm_epi8_(simde__m128i a, simde__m128i b, simde__m128i c) {
+#if defined(__aarch64__) && defined(SIMDE_ARM_NEON_A64V8_NATIVE)
+  // One two-register table lookup: index (c & 0x1F) ^ 0x0F is 15 - (c & 0xF) in a for bit 4
+  // clear, 16 + 15 - (c & 0xF) (that is, b) for bit 4 set. The generic path below costs two
+  // shuffles, a shift and a blend, each of them several NEON instructions through SIMDe.
+  const uint8x16x2_t table = {{simde__m128i_to_neon_u8(a), simde__m128i_to_neon_u8(b)}};
+  const uint8x16_t index =
+      veorq_u8(vandq_u8(simde__m128i_to_neon_u8(c), vdupq_n_u8(0x1F)), vdupq_n_u8(0x0F));
+  return simde__m128i_from_neon_u8(vqtbl2q_u8(table, index));
+#endif
   simde__m128i d = simde_mm_set1_epi8(0xF);
   simde__m128i e = simde_mm_sub_epi8(d, simde_mm_and_si128(c, d));
   return simde_mm_blendv_epi8(simde_mm_shuffle_epi8(a, e), simde_mm_shuffle_epi8(b, e),
