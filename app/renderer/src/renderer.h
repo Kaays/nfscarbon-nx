@@ -512,16 +512,41 @@ class Renderer {
   // The world's headlight pass (carbon_gpu_headlight_guard): c0/c2/c4 are the player's headlight
   // (direction, position, up), c1/c3/c5 the second headlight, another car's.
   static constexpr uint64_t kHeadlightPs = 0x2B523F819FA65EDEull;
-  bool HeadlightGuard(const RegisterFile& regs, const Shader* ps);
+  // Where a shader holds the second headlight (upload slots, -1 = not found). Learned by
+  // looking for the exact values of the headlight pass's c1/c3/c5 in the shader's constants.
+  struct HeadlightSlots {
+    int16_t dir = -1, pos = -1, up = -1;
+    uint8_t checks = 0;          // frames the shader was compared in
+    bool logged = false;
+    uint64_t last_frame = ~uint64_t(0);
+  };
+  void HeadlightFrame(const RegisterFile& regs, const Shader* vs, const Shader* ps);
+  void HeadlightDecide(const float cur[3][4]);
+  void HeadlightLearn(HeadlightSlots& e, const Shader* s, uint32_t stage, const float* values,
+                      uint32_t count);
+  static void ReadUploadSlots(const RegisterFile& regs, const Shader* s, uint32_t stage,
+                              float (*out)[4], uint32_t max_slots, uint32_t* count);
   struct {
     uint64_t frame = ~uint64_t(0);  // frame of the last decision
+    bool decided = false;           // the frame's second headlight has been seen
     bool hold = false;              // this frame draws with `kept` instead of the game's values
     bool have = false;
     uint64_t kept_frame = 0;        // frame `kept` was last confirmed in
-    float kept[3][4] = {};          // accepted c1, c3, c5
+    float kept[3][4] = {};          // accepted direction, position, up
+    float cur[3][4] = {};           // the game's values this frame
     uint32_t pending = 0;           // frames in a row the headlight has been held at a new place
     float pending_pos[3] = {};
+    // Before the frame's decision: constants of shaders not yet classified, matched afterwards.
+    struct Candidate {
+      uint64_t key;
+      uint64_t hash;
+      uint8_t stage;
+      uint16_t slot;
+      uint32_t xyz[3];
+    };
+    std::vector<Candidate> candidates;
   } headlight_guard_;
+  std::unordered_map<uint64_t, HeadlightSlots> headlight_slots_;  // key: shader hash ^ stage
   struct PostCensus {  // carbon_gpu_post_census
     uint64_t vs_hash = 0;
     uint32_t draws = 0, width = 0, height = 0, reads = 0;
@@ -766,6 +791,7 @@ class Renderer {
     uint32_t cubes_from_faces = 0;  // cube maps put together from resolved faces
     uint32_t blur_draws = 0;        // speed blur blends (carbon_gpu_motion_blur)
     uint32_t headlight_holds = 0;   // frames whose second headlight was held (carbon_gpu_headlight_guard)
+    uint32_t headlight_edits = 0;   // draws whose constants were edited for it
     uint32_t ucp_draws = 0;         // draws with user clip planes on
     uint32_t ucp_masks = 0;         // which planes
     float blur_min = 1e30f, blur_max = -1e30f;
