@@ -482,7 +482,23 @@ class Renderer {
   };
   static_assert(sizeof(LightWatchRecord) == 288);
   static constexpr uint32_t kLightWatchMaxRecords = 400000;  // ~110 MiB
-  void LightWatch(const RegisterFile& regs, const Shader* ps, const DrawInfo& info);
+  struct LightWatchVsRecord {
+    uint64_t frame;
+    uint64_t vs;
+    uint64_t ps;
+    uint32_t draw_index;        // draws before it in this frame
+    uint32_t prev_frame_draws;  // draws in the previous frame
+    uint32_t count;             // slots filled in c
+    uint32_t pad;
+    float c[64][4];
+  };
+  static_assert(sizeof(LightWatchVsRecord) == 1064);
+  void LightWatch(const RegisterFile& regs, const Shader* vs, const Shader* ps, const DrawInfo& info);
+  FILE* light_watch_vs_file_ = nullptr;
+  uint32_t light_watch_vs_records_ = 0;
+  uint32_t light_frame_draws_ = 0;
+  uint32_t light_prev_frame_draws_ = 0;
+  uint64_t light_count_frame_ = ~uint64_t(0);
   void FlushLightWatch();
   std::string light_watch_text_;
   std::vector<uint64_t> light_watch_ps_;

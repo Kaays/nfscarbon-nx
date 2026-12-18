@@ -2309,7 +2309,8 @@ bool Renderer::HeadlightGuard(const RegisterFile& regs, const Shader* ps) {
 
 // carbon_gpu_light_watch: per frame, the distinct pixel shader constant sets of the watched
 // shaders go to light_watch.bin (records of LightWatchRecord, after the 8-byte "CLWT0001").
-void Renderer::LightWatch(const RegisterFile& regs, const Shader* ps, const DrawInfo& info) {
+void Renderer::LightWatch(const RegisterFile& regs, const Shader* vs, const Shader* ps,
+                          const DrawInfo& info) {
   const std::string& list = REXCVAR_GET(carbon_gpu_light_watch);
   if (list != light_watch_text_) {
     light_watch_text_ = list;
@@ -2344,6 +2345,30 @@ void Renderer::LightWatch(const RegisterFile& regs, const Shader* ps, const Draw
   if (light_sets_frame_ != frame_number_) {
     FlushLightWatch();
     light_sets_frame_ = frame_number_;
+    // The first watched draw of the frame: its vertex shader constants (slots c0-c63, as the
+    // dumped GLSL names them) to light_watch_vs.bin, with where in the frame the draw came.
+    if (!light_watch_vs_file_ && !light_watch_failed_) {
+      light_watch_vs_file_ = std::fopen("light_watch_vs.bin", "wb");
+      if (light_watch_vs_file_) std::fwrite("CLWV0001", 1, 8, light_watch_vs_file_);
+    }
+    if (light_watch_vs_file_ && vs && light_watch_vs_records_ < kLightWatchMaxRecords) {
+      LightWatchVsRecord v = {};
+      v.frame = frame_number_;
+      v.vs = vs->hash;
+      v.ps = ps->hash;
+      v.draw_index = light_frame_draws_;
+      v.prev_frame_draws = light_prev_frame_draws_;
+      const auto& vt = vs->translated;
+      const bool vpacked = vt.float_constants_compact && !vt.float_constant_map.empty();
+      v.count = vpacked ? uint32_t(std::min<size_t>(vt.float_constant_map.size(), 64))
+                        : std::min<uint32_t>(vt.float_constant_count, 64);
+      for (uint32_t c = 0; c < v.count; ++c) {
+        const uint32_t reg = vpacked ? vt.float_constant_map[c] : c;
+        std::memcpy(v.c[c], &regs.values[kRegFloatConstants + reg * 4], 16);
+      }
+      std::fwrite(&v, sizeof(v), 1, light_watch_vs_file_);
+      if (++light_watch_vs_records_ % 300 == 0) std::fflush(light_watch_vs_file_);
+    }
   }
   LightWatchRecord rec = {};
   rec.frame = frame_number_;
@@ -2363,7 +2388,7 @@ void Renderer::LightWatch(const RegisterFile& regs, const Shader* ps, const Draw
       return;
     }
   }
-  if (light_sets_.size() >= 16) {
+  if (light_sets_.size() >= 4) {  // c1-c5 are the same in every set of a frame
     return;
   }
   rec.time = NowSeconds();
@@ -2505,7 +2530,15 @@ void Renderer::Draw(const RegisterFile& regs, Shader* vs, Shader* ps, const Draw
       Skip(kSkipNoTarget);
       return;
     }
-    LightWatch(regs, ps, info);
+    if (!REXCVAR_GET(carbon_gpu_light_watch).empty()) {
+      if (light_count_frame_ != frame_number_) {
+        light_prev_frame_draws_ = light_frame_draws_;
+        light_frame_draws_ = 0;
+        light_count_frame_ = frame_number_;
+      }
+      LightWatch(regs, vs, ps, info);
+      ++light_frame_draws_;
+    }
   }
 
   // The bloom blur chain is 6-8 full-screen passes of 8 scattered texture reads each;
