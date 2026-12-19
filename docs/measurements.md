@@ -384,3 +384,13 @@ three times in the first minute (nfscarbon_switch_ram_1600 = false) and then lef
 
 The 1785 crowded intervals had 4109 draws per frame (heavier starts than the other rows). Mid-race reaches the
 30 fps cap from 1683 / 844.8 / 1866 on.
+
+### 7e3 render targets as B10G11R11 instead of RGBA16F (2026-12-19, reverted)
+
+collector_usa, stock clocks (1020 / 460.8 / 1331 in all 34 profiler intervals), 720p, dense race areas. The scene
+target (k_2_10_10_10_FLOAT) was kept as B10G11R11_UFLOAT (32 bpp) instead of RGBA16F (64 bpp) to halve its bytes.
+GPU per race frame did not drop: 48.5 ms median (scene 29.5, other 13.9, resolves 4.1) against 45.6 ms (scene 26.1,
+other 14.0, resolves 4.8) the run before; the light pass ps 2B523F819FA65EDE stayed at 8.4 ms. The picture was
+washed out with overblown glow (the 2-bit alpha read as 1.0). Render target bandwidth is not what limits the GPU
+here; the table above already showed GPU time following the GPU clock far more than the memory clock
+(844.8 MHz: 35.4 ms at RAM 1600, 34.2 ms at RAM 1866).
