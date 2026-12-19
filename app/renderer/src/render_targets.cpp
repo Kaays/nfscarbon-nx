@@ -24,6 +24,14 @@
 REXCVAR_DEFINE_BOOL(carbon_gpu_depth_zcull, true, "CarbonGPU",
                     "Depth render targets without TRANSFER_DST so NVK can use ZCULL on them; a "
                     "depth target that grows then starts empty instead of keeping its contents");
+// The scene targets are k_2_10_10_10_FLOAT (7e3, 32 bits per pixel on the Xbox 360). They are
+// kept as R16G16B16A16_SFLOAT, 64 bits per pixel: every scene write, every blend and every read in
+// the post-processing chain moves twice the bytes. At stock memory clock (1331 MHz) that bandwidth
+// is a large part of the 45 ms of GPU per race frame. B10G11R11_UFLOAT is 32 bits like 7e3, but has
+// no alpha (reads as 1.0) and 6/5 mantissa bits instead of 7, so it is an option to try, not a fix.
+REXCVAR_DEFINE_BOOL(carbon_gpu_hdr_target_32bit, false, "CarbonGPU",
+                    "Experiment: keep 7e3 (k_2_10_10_10_FLOAT) render targets as B10G11R11_UFLOAT "
+                    "(32 bits per pixel, no alpha, slightly less precision) instead of RGBA16F");
 
 namespace carbon::gpu {
 
@@ -98,6 +106,24 @@ VkFormat Renderer::ColorTargetFormat(xenos::ColorRenderTargetFormat f) const {
       return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
     case F::k_2_10_10_10_FLOAT:
     case F::k_2_10_10_10_FLOAT_AS_16_16_16_16:
+      if (REXCVAR_GET(carbon_gpu_hdr_target_32bit)) {
+        static const bool ok = [this] {
+          const auto& ifn = vulkan_device_->vulkan_instance()->functions();
+          VkFormatProperties fp = {};
+          ifn.vkGetPhysicalDeviceFormatProperties(vulkan_device_->physical_device(),
+                                                  VK_FORMAT_B10G11R11_UFLOAT_PACK32, &fp);
+          const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
+                                            VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT |
+                                            VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+                                            VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+          const bool supported = (fp.optimalTilingFeatures & need) == need;
+          REXGPU_INFO("[carbon-gpu] 7e3 render targets as B10G11R11_UFLOAT: {}",
+                      supported ? "yes" : "no, the device cannot blend or sample it; RGBA16F");
+          return supported;
+        }();
+        if (ok) return VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+      }
+      return VK_FORMAT_R16G16B16A16_SFLOAT;
     case F::k_16_16_16_16:
     case F::k_16_16_16_16_FLOAT:
       return VK_FORMAT_R16G16B16A16_SFLOAT;
