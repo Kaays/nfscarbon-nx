@@ -146,7 +146,7 @@ REXCVAR_DEFINE_INT32(carbon_gpu_recorder_core, 1, "CarbonGPU",
                      "(read at start-up)")
     .range(-1, 3);
 REXCVAR_DEFINE_BOOL(carbon_gpu_ps_timing, false, "CarbonGPU",
-                    "Measurement: GPU time per pixel shader in the big scene passes, one frame in 30 "
+                    "Measurement: GPU time per pixel shader in every pass, one frame in 30 "
                     "(logged with the pass statistics)");
 REXCVAR_DEFINE_BOOL(carbon_gpu_draw_profile, true, "CarbonGPU",
                     "Log where the renderer thread spends its draw time (state, pipeline, textures, "
@@ -1174,7 +1174,9 @@ void Renderer::ReadPsStamps(uint32_t slot) {
     if (!ps_stamp_hash_[slot][i]) continue;
     const double dt = double(results[i + 1] - results[i]) * ts_period_ns_ * 1e-9;
     if (dt <= 0.0 || dt > 1.0) continue;
-    PsTime& p = ps_time_[ps_stamp_hash_[slot][i]];
+    PsTime& p = ps_stamp_big_[slot][i]
+                    ? ps_time_[ps_stamp_hash_[slot][i]]
+                    : ps_time_other_[{ps_stamp_hash_[slot][i], ps_stamp_dims_[slot][i]}];
     p.seconds += dt;
     p.draws += ps_stamp_draws_[slot][i];
   }
@@ -3490,12 +3492,18 @@ void Renderer::Draw(const RegisterFile& regs, Shader* vs, Shader* ps, const Draw
   if (current_pass_.depth) current_pass_.depth->write_gen = ++rt_write_counter_;
   pass_ps_hash_ = ps ? ps->hash : 0;
   pass_vs_hash_ = vs->hash;
-  if (ps_active_[frame_index_] && current_pass_.depth && current_pass_.width >= 1024) {
+  if (ps_active_[frame_index_]) {
     const uint64_t h = pass_ps_hash_ ? pass_ps_hash_ : 1;  // 1 = depth only
     if (!ps_open_ || h != ps_current_hash_) {
       PsStamp(h);
       ps_open_ = true;
       ps_current_hash_ = h;
+      if (const uint32_t n = ps_count_[frame_index_]) {
+        ps_stamp_dims_[frame_index_][n - 1] =
+            (std::min<uint32_t>(current_pass_.width, 0xFFFF) << 16) |
+            std::min<uint32_t>(current_pass_.height, 0xFFFF);
+        ps_stamp_big_[frame_index_][n - 1] = current_pass_.depth && current_pass_.width >= 1024;
+      }
     }
     if (ps_count_[frame_index_]) ++ps_stamp_draws_[frame_index_][ps_count_[frame_index_] - 1];
   }
@@ -4173,7 +4181,24 @@ void Renderer::Swap(const RegisterFile& regs, uint32_t frontbuffer_ptr, uint32_t
         REXGPU_INFO("[carbon-gpu] big scene passes by pixel shader ({} frames sampled, {:.2f} ms "
                     "per frame in all, {} shaders):{}",
                     ps_frames_, total * 1000.0 / ps_frames_, top.size(), list);
+        std::vector<std::pair<std::pair<uint64_t, uint32_t>, PsTime>> other(
+            ps_time_other_.begin(), ps_time_other_.end());
+        std::sort(other.begin(), other.end(),
+                  [](const auto& a, const auto& b) { return a.second.seconds > b.second.seconds; });
+        double other_total = 0;
+        for (const auto& kv : other) other_total += kv.second.seconds;
+        std::string other_list;
+        for (size_t i = 0; i < other.size() && i < 16; ++i) {
+          other_list += fmt::format(" [{:016X} {}x{} {:.2f} ms {:.1f} draws]", other[i].first.first,
+                                    other[i].first.second >> 16, other[i].first.second & 0xFFFF,
+                                    other[i].second.seconds * 1000.0 / ps_frames_,
+                                    double(other[i].second.draws) / ps_frames_);
+        }
+        REXGPU_INFO("[carbon-gpu] other passes by pixel shader and pass size ({:.2f} ms per frame "
+                    "in all, {} entries):{}",
+                    other_total * 1000.0 / ps_frames_, other.size(), other_list);
         ps_time_.clear();
+        ps_time_other_.clear();
         ps_frames_ = 0;
       }
       if (stats_.gpu_frames) {

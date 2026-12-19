@@ -13,6 +13,7 @@
 #include <thread>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -690,12 +691,15 @@ class Renderer {
   VkQueryPool ts_pool_[kFramesInFlight] = {};
   // carbon_gpu_ps_timing: GPU time per pixel shader inside the big scene passes (1024+ wide, with
   // depth), one frame in 30: a timestamp wherever the pixel shader changes.
-  static constexpr uint32_t kPsStamps = 512;
+  static constexpr uint32_t kPsStamps = 2048;
   VkQueryPool ps_pool_[kFramesInFlight] = {};
   uint32_t ps_count_[kFramesInFlight] = {};
   bool ps_active_[kFramesInFlight] = {};
   uint64_t ps_stamp_hash_[kFramesInFlight][kPsStamps] = {};  // shader from stamp i to i + 1
   uint32_t ps_stamp_draws_[kFramesInFlight][kPsStamps] = {};
+  // Pass of stamp i: width << 16 | height, and whether it is a big scene pass (depth, 1024+ wide).
+  uint32_t ps_stamp_dims_[kFramesInFlight][kPsStamps] = {};
+  bool ps_stamp_big_[kFramesInFlight][kPsStamps] = {};
   uint64_t ps_current_hash_ = 0;
   bool ps_open_ = false;
   struct PsTime {
@@ -703,6 +707,8 @@ class Renderer {
     uint64_t draws = 0;
   };
   std::unordered_map<uint64_t, PsTime> ps_time_;
+  // The other passes, by pixel shader and pass size.
+  std::map<std::pair<uint64_t, uint32_t>, PsTime> ps_time_other_;
   uint32_t ps_frames_ = 0;
   void PsStamp(uint64_t hash);
   void ReadPsStamps(uint32_t slot);
