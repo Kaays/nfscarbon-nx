@@ -32,26 +32,32 @@ struct Candidate {
 };
 
 constexpr std::array kCandidates = {
-    Candidate{0x826DECF8, "DrawVertices?"},         // dirty state + DRAW_INDX auto index, 4 arguments
-    Candidate{0x826DF0E8, "DrawIndexedVertices?"},  // dirty state + DRAW_INDX with indices, 5 arguments
-    Candidate{0x826DE220, "BeginVertices?"},        // VertexCount * Stride, DRAW_INDX
-    Candidate{0x826DE710, "BeginIndexedVertices?"},  // 8+ arguments, DRAW_INDX with indices
-    Candidate{0x826DC320, "InsertCallback"},        // exact signature (XDK 2.0.5632 table)
-    Candidate{0x826DCCB8, "D3DResource_Destroy"},   // exact signature (XDK 2.0.6274 table)
-    Candidate{0x826E2F90, "D3DSurface_UnlockRect"},  // exact signature (XDK 2.0.5632 table)
-    Candidate{0x826EF1B8, "Query_Issue"},           // the sun glare's occlusion query
-    Candidate{0x826EF3B8, "Query_GetData"},
-    Candidate{0x826DB3D0, "RingSubmit?"},           // INDIRECT_BUFFER
-    Candidate{0x826DB748, "Fence?"},                // EVENT_WRITE_SHD
-    Candidate{0x826EDEA8, "ZPass?"},                // EVENT_WRITE_ZPD
-    Candidate{0x826D63D0, "Tiling A?"},             // SET_BIN_MASK / SET_BIN_SELECT
-    Candidate{0x826D6560, "Tiling B?"},             // SET_BIN_MASK / SET_BIN_SELECT + SET_CONSTANT
-    Candidate{0x826F4860, "Resolve?"},              // 978 instructions, f1 and r3-r10, 20 callers
-    Candidate{0x826F3EB0, "Clear?"},                // 7 callers, above the immediate draws
-    Candidate{0x826F3798, "ClearF?"},               // f1 (Z), immediate draw
-    Candidate{0x8268EE10, "VdSwap caller A"},       // the return address leads to Direct3D's Swap
-    Candidate{0x8268EF30, "VdSwap caller B"},
-    Candidate{0x826EB0A8, "shader container?"},     // above the 0x102A1100 container check
+    // Confirmed by the first trace (2026-12-20): arguments and call counts match.
+    Candidate{0x826DECF8, "DrawVertices"},          // (dev, prim, start, count)
+    Candidate{0x826DF0E8, "DrawIndexedVertices"},   // (dev, prim, base, start, count), ~2000 per race frame
+    Candidate{0x826DE220, "BeginVertices"},         // (dev, prim, count, stride)
+    Candidate{0x826F3EB0, "ClearF"},                // (dev, flags, rect, color, f1 Z, stencil)
+    Candidate{0x826F4860, "Resolve"},               // (dev, flags, src rect, dest texture, point, level, slice, color, f1 Z)
+    Candidate{0x826DC320, "InsertCallback"},
+    Candidate{0x826DCCB8, "D3DResource_Destroy"},
+    Candidate{0x826E2F90, "D3DSurface_UnlockRect"},
+    Candidate{0x826DB3D0, "RingSubmit"},
+    Candidate{0x826DB748, "Fence"},
+    Candidate{0x826D63D0, "Tiling A"},              // 1280x368 tiles: the scene is drawn in two parts
+    Candidate{0x826D6560, "Tiling B"},
+    // Second round.
+    Candidate{0x826DD0B8, "UnlockRect inner?"},     // where D3DSurface_UnlockRect ends up
+    Candidate{0x826F1D28, "tiling block?"},         // calls ClearF, Tiling A, Resolve and InsertCallback per tile
+    Candidate{0x826E0328, "Swap?"},                 // one game caller, calls the tiling setup
+    Candidate{0x826FFAA0, "Swap inner?"},
+    Candidate{0x826E3A28, "SetRenderTarget?"},      // calls Tiling A, 4 game callers
+    Candidate{0x826E2C80, "CreateShader A?"},       // above a writer of the shader object's microcode fields
+    Candidate{0x826E1F90, "shader object writer A?"},
+    Candidate{0x82701D80, "shader object writer B?"},
+    Candidate{0x826FF558, "writer B caller 1?"},
+    Candidate{0x82701E58, "writer B caller 2?"},
+    Candidate{0x826EF1B8, "Query_Issue?"},          // the sun glare's occlusion query (not called in the first run)
+    Candidate{0x826EF3B8, "Query_GetData?"},
 };
 
 constexpr size_t kSamples = 4;
@@ -132,20 +138,24 @@ constexpr size_t IndexOf(uint32_t address) {
 NFSCARBON_D3D_TRACE(sub_826DECF8, 0x826DECF8)
 NFSCARBON_D3D_TRACE(sub_826DF0E8, 0x826DF0E8)
 NFSCARBON_D3D_TRACE(sub_826DE220, 0x826DE220)
-NFSCARBON_D3D_TRACE(sub_826DE710, 0x826DE710)
+NFSCARBON_D3D_TRACE(sub_826F3EB0, 0x826F3EB0)
+NFSCARBON_D3D_TRACE(sub_826F4860, 0x826F4860)
 NFSCARBON_D3D_TRACE(sub_826DC320, 0x826DC320)
 NFSCARBON_D3D_TRACE(sub_826DCCB8, 0x826DCCB8)
 NFSCARBON_D3D_TRACE(sub_826E2F90, 0x826E2F90)
-NFSCARBON_D3D_TRACE(sub_826EF1B8, 0x826EF1B8)
-NFSCARBON_D3D_TRACE(sub_826EF3B8, 0x826EF3B8)
 NFSCARBON_D3D_TRACE(sub_826DB3D0, 0x826DB3D0)
 NFSCARBON_D3D_TRACE(sub_826DB748, 0x826DB748)
-NFSCARBON_D3D_TRACE(sub_826EDEA8, 0x826EDEA8)
 NFSCARBON_D3D_TRACE(sub_826D63D0, 0x826D63D0)
 NFSCARBON_D3D_TRACE(sub_826D6560, 0x826D6560)
-NFSCARBON_D3D_TRACE(sub_826F4860, 0x826F4860)
-NFSCARBON_D3D_TRACE(sub_826F3EB0, 0x826F3EB0)
-NFSCARBON_D3D_TRACE(sub_826F3798, 0x826F3798)
-NFSCARBON_D3D_TRACE(sub_8268EE10, 0x8268EE10)
-NFSCARBON_D3D_TRACE(sub_8268EF30, 0x8268EF30)
-NFSCARBON_D3D_TRACE(sub_826EB0A8, 0x826EB0A8)
+NFSCARBON_D3D_TRACE(sub_826DD0B8, 0x826DD0B8)
+NFSCARBON_D3D_TRACE(sub_826F1D28, 0x826F1D28)
+NFSCARBON_D3D_TRACE(sub_826E0328, 0x826E0328)
+NFSCARBON_D3D_TRACE(sub_826FFAA0, 0x826FFAA0)
+NFSCARBON_D3D_TRACE(sub_826E3A28, 0x826E3A28)
+NFSCARBON_D3D_TRACE(sub_826E2C80, 0x826E2C80)
+NFSCARBON_D3D_TRACE(sub_826E1F90, 0x826E1F90)
+NFSCARBON_D3D_TRACE(sub_82701D80, 0x82701D80)
+NFSCARBON_D3D_TRACE(sub_826FF558, 0x826FF558)
+NFSCARBON_D3D_TRACE(sub_82701E58, 0x82701E58)
+NFSCARBON_D3D_TRACE(sub_826EF1B8, 0x826EF1B8)
+NFSCARBON_D3D_TRACE(sub_826EF3B8, 0x826EF3B8)

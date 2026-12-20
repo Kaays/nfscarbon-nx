@@ -30,6 +30,7 @@
 #include <rex/runtime.h>
 #include <rex/system/export_resolver.h>
 #include <rex/system/kernel_state.h>
+#include <rex/system/xthread.h>
 #include <rex/system/xtypes.h>
 #include <rex/ui/flags.h>
 
@@ -445,6 +446,18 @@ void VdSwap_entry(mapped_void buffer_ptr,      // ptr into primary ringbuffer
                   mapped_u32 frontbuffer_ptr,  // ptr to frontbuffer address
                   mapped_u32 texture_format_ptr, mapped_u32 color_space_ptr, mapped_u32 width,
                   mapped_u32 height) {
+  // Who calls VdSwap: the game's Direct3D Swap (docs/deko3d-port.md). The first calls only.
+  {
+    static std::atomic<int> logged{0};
+    if (logged.fetch_add(1, std::memory_order_relaxed) < 3) {
+      auto* thread = XThread::GetCurrentThread();
+      if (thread && thread->thread_state() && thread->thread_state()->context()) {
+        REXKRNL_INFO("VdSwap called from {:08X}",
+                     static_cast<uint32_t>(thread->thread_state()->context()->lr));
+      }
+    }
+  }
+
   // All of these parameters are REQUIRED.
   assert(buffer_ptr);
   assert(fetch_ptr);
