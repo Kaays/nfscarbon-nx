@@ -43,6 +43,12 @@ if [ -n "${PGO:-}" ]; then
   fi
   cmake -S "$ROOT/app" -B "$OUT" -DNFSCARBON_PGO="$PGO" >/dev/null
 fi
+# DEKO3D=on | off (empty keeps what the build folder already has): the deko3d renderer's parts, work in progress
+# (docs/deko3d-port.md, deko3d branch). Off by default.
+if [ -n "${DEKO3D:-}" ]; then
+  if [ "$DEKO3D" = on ]; then DEKO3D_FLAG=ON; else DEKO3D_FLAG=OFF; fi
+  cmake -S "$ROOT/app" -B "$OUT" -DNFSCARBON_DEKO3D="$DEKO3D_FLAG" >/dev/null
+fi
 start=$(date +%s)
 cmake --build "$OUT" -j "$JOBS"
 echo "built $OUT/nfscarbon.nro in $(( ($(date +%s) - start) / 60 )) min"

@@ -56,6 +56,19 @@ set(NFSCARBON_SOURCES
 # the Switch, the rexgpu-carbon plugin elsewhere.
 add_subdirectory(renderer)
 
+# The deko3d renderer at Direct3D level (docs/deko3d-port.md), work in progress on the deko3d branch. OFF leaves the
+# build exactly as it is. Step 1: plume's deko3d back end and uam (thirdparty/, as nfsmw-nx vendors them) are built
+# as libraries; nothing links them into the NRO yet.
+option(NFSCARBON_DEKO3D "Build the deko3d renderer's parts (work in progress, not linked into the NRO yet)" OFF)
+if(NFSCARBON_DEKO3D AND REXGLUE_PLATFORM_SWITCH)
+    set(PLUME_PLATFORM_SWITCH ON CACHE BOOL "" FORCE)
+    set(PLUME_SWITCH_DEVKITPRO "${DEVKITPRO}" CACHE PATH "" FORCE)
+    set(PLUME_SWITCH_UAM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/uam" CACHE PATH "" FORCE)
+    set(PLUME_DEKO3D ON CACHE BOOL "" FORCE)
+    add_subdirectory(thirdparty/plume "${CMAKE_BINARY_DIR}/plume")
+    message(STATUS "nfscarbon: deko3d renderer parts (plume, uam) built, not linked")
+endif()
+
 if(REXGLUE_PLATFORM_SWITCH)
     # The game's D3D sleeps instead of spinning while it waits for ring space.
     # It calls into the renderer directly, so only where the renderer is linked in.

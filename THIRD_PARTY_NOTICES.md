@@ -42,6 +42,17 @@ Libraries used by the SDK, the NRO and the code generator, fetched from the subm
 | AES-128 by LuoPeng (`thirdparty/aes_128`) | MIT |
 | [libnx](https://github.com/switchbrew/libnx) and the devkitA64 runtime (newlib, libstdc++) | ISC; newlib and GCC runtime licenses |
 
+### The deko3d renderer (work in progress, `deko3d` branch)
+
+Built only with `NFSCARBON_DEKO3D=ON` (`docs/deko3d-port.md`). Vendored in `app/thirdparty/` as
+[nfsmw-nx](https://github.com/StevensND/nfsmw-nx) 2.0.0 carries them, with their license files:
+
+| Library | License |
+|---|---|
+| [plume](https://github.com/renderbag/plume) by renderbag and contributors, with the deko3d back end of [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) (ChanseyIsTheBest) and nfsmw-nx (`app/thirdparty/plume`; its `contrib/` keeps volk, Vulkan-Headers and Vulkan Memory Allocator under their own licenses) | MIT |
+| [uam](https://github.com/devkitPro/uam) by fincs, the patched copy those projects use (`app/thirdparty/uam`; `mesa-imported/` is Mesa's code) | zlib-style (`LICENSE`); Mesa's files MIT |
+| [deko3d](https://github.com/devkitPro/deko3d) by fincs, linked from devkitPro | zlib |
+
 ### FFmpeg and libmspack (LGPL)
 
 This port modifies these files of the SDK's third-party tree; the modified copies are in `sdk/thirdparty`:
