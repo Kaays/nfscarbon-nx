@@ -49,26 +49,18 @@ constexpr std::array kCandidates = {
     Candidate{0x826DD0B8, "UnlockRect inner"},      // D3DSurface_UnlockRect ends here, same call count
     Candidate{0x826E3A28, "Swap"},                  // calls VdSwap (the kernel saw it return there); (dev, front buffer)
     Candidate{0x826E2C80, "CreateTexture"},         // (w, h, levels, usage, ?, format)
-    // Third round.
-    Candidate{0x826E5498, "CreatePixelShader?"},    // object type 7, microcode at +0x18, header copied to +0x28
-    Candidate{0x826E5900, "CreateVertexShader?"},   // object of 0x368, microcode at +0x20, header at +0x368
-    Candidate{0x826E5D38, "CreateVertexDeclaration?"},  // element list ending at stream 0xFF, 0x38 + n*0xC
-    Candidate{0x826E0250, "CBlocker_Check?"},       // spin loop with the 5000 ms hang check
-    Candidate{0x826E3510, "SyncToPresentationInterval?"},  // queues a GPU interrupt, two game callers
-    Candidate{0x826DBF18, "interrupt writer?"},     // shared by InsertCallback and the one above
-    Candidate{0x826F19A8, "BeginTiling?"},          // the ClearF and Tiling A calls of the second run came from here
-    Candidate{0x826F1F08, "EndTiling?"},            // the per-tile Resolve and InsertCallback calls came from here
-    Candidate{0x826F23C0, "BeginZPass?"},
-    Candidate{0x826F2650, "EndZPass?"},
-    Candidate{0x826FCDE8, "FlushState part?"},      // called by every draw before its packet
-    Candidate{0x826DE6C8, "BeginIndexedVertices?"}, // three game callers
-    Candidate{0x826FFD38, "CreateDevice?"},
-    Candidate{0x826DC488, "device setup?"},
-    Candidate{0x826E3098, "SetRenderTarget?"},
-    Candidate{0x826EEE08, "CreateQuery?"},
-    Candidate{0x826EF018, "Query 3?"},
-    Candidate{0x826EF1B8, "Query_Issue?"},          // the sun glare's occlusion query (not called in either run yet)
-    Candidate{0x826EF3B8, "Query_GetData?"},
+    // Confirmed by the third trace (2026-12-20).
+    Candidate{0x826E5498, "CreatePixelShader"},     // called by the effect loader at load time; object type 7
+    Candidate{0x826E5900, "CreateVertexShader"},    // same caller; object of 0x368, microcode at +0x20
+    Candidate{0x826E5D38, "CreateVertexDeclaration"},
+    Candidate{0x826E3510, "SyncToPresentationInterval"},  // once per frame, just before Swap; queues an interrupt
+    Candidate{0x826F19A8, "BeginTiling"},           // once per frame: (dev, 0, tile count, rects, ..., 1280x368)
+    Candidate{0x826F1F08, "EndTiling"},             // once per frame: Resolve's arguments, then per-tile resolves
+    Candidate{0x826DE6C8, "BeginIndexedVertices"},  // (dev, prim, count, ...), rare
+    Candidate{0x826FCDE8, "FlushState part"},       // called by the draws when state is dirty
+    // CBlocker_Check (826E0250) is not wrapped here: src/ring_wait_hook.cpp hooks it.
+    // Not called in the third run: BeginZPass/EndZPass 826F23C0/826F2650 and the queries 826EF1B8/826EF3B8.
+    // CreateDevice is 826E0328 (the second run: once at boot with (0, 1, 0, 1, parameters, device pointer)).
 };
 
 constexpr size_t kSamples = 4;
@@ -164,19 +156,8 @@ NFSCARBON_D3D_TRACE(sub_826E2C80, 0x826E2C80)
 NFSCARBON_D3D_TRACE(sub_826E5498, 0x826E5498)
 NFSCARBON_D3D_TRACE(sub_826E5900, 0x826E5900)
 NFSCARBON_D3D_TRACE(sub_826E5D38, 0x826E5D38)
-NFSCARBON_D3D_TRACE(sub_826E0250, 0x826E0250)
 NFSCARBON_D3D_TRACE(sub_826E3510, 0x826E3510)
-NFSCARBON_D3D_TRACE(sub_826DBF18, 0x826DBF18)
 NFSCARBON_D3D_TRACE(sub_826F19A8, 0x826F19A8)
 NFSCARBON_D3D_TRACE(sub_826F1F08, 0x826F1F08)
-NFSCARBON_D3D_TRACE(sub_826F23C0, 0x826F23C0)
-NFSCARBON_D3D_TRACE(sub_826F2650, 0x826F2650)
-NFSCARBON_D3D_TRACE(sub_826FCDE8, 0x826FCDE8)
 NFSCARBON_D3D_TRACE(sub_826DE6C8, 0x826DE6C8)
-NFSCARBON_D3D_TRACE(sub_826FFD38, 0x826FFD38)
-NFSCARBON_D3D_TRACE(sub_826DC488, 0x826DC488)
-NFSCARBON_D3D_TRACE(sub_826E3098, 0x826E3098)
-NFSCARBON_D3D_TRACE(sub_826EEE08, 0x826EEE08)
-NFSCARBON_D3D_TRACE(sub_826EF018, 0x826EF018)
-NFSCARBON_D3D_TRACE(sub_826EF1B8, 0x826EF1B8)
-NFSCARBON_D3D_TRACE(sub_826EF3B8, 0x826EF3B8)
+NFSCARBON_D3D_TRACE(sub_826FCDE8, 0x826FCDE8)

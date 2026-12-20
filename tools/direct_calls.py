@@ -38,14 +38,13 @@ CALL = re.compile(r"(?<![\w&])" + FUNC + r"\(ctx, base\)")
 DIRECT = re.compile(r"__imp__" + FUNC + r"\(ctx, base\)")
 
 
-def hooked_addresses():
-    """sub_ names in the sources built for this edition (REGION, default usa; app/CMakeLists.txt)."""
+def hook_files():
+    """The sources built for this edition (REGION, default usa; app/CMakeLists.txt) and its .toml files."""
     region = os.environ.get("REGION", "usa")
     skip = set()
     if region != "usa":
         listing = (ROOT / "hooks_usa.txt").read_text(encoding="utf-8").splitlines()
         skip = {(ROOT / line.strip()).resolve() for line in listing if line.startswith("src/")}
-    hooked = set()
     dirs = HOOK_SOURCES + ([ROOT / f"src_{region}"] if region != "usa" else [])
     files = [p for d in dirs if d.is_dir() for p in d.rglob("*")
              if p.suffix in (".cpp", ".h", ".cc", ".hpp") and p.resolve() not in skip]
@@ -54,12 +53,36 @@ def hooked_addresses():
     else:
         files += [ROOT / f"nfscarbon_manifest_{region}.toml", ROOT / f"overrides_{region}.toml"]
     files += [ROOT / "nfscarbon.toml"]
-    for path in files:
+    return files
+
+
+def hooked_addresses():
+    """sub_ names in the sources built for this edition."""
+    hooked = set()
+    for path in hook_files():
         if not path.is_file():
             continue
         hooked.update("sub_" + m.upper() for m in NAME.findall(
             path.read_text(encoding="utf-8", errors="ignore")))
     return hooked
+
+
+# A hook definition: REX_FUNC(sub_X), or a wrapper macro whose first argument is sub_X.
+HOOK_DEF = re.compile(r"^\s*(?:extern\s+\"C\"\s+)?(?:REX_FUNC|NFSCARBON_[A-Z0-9_]+)\(sub_(8[0-9A-Fa-f]{7})\b",
+                      re.MULTILINE)
+
+
+def duplicate_hooks():
+    """Addresses hooked by more than one source file. Two definitions of one sub_X do not always fail to
+    link (an archive member that is not needed for anything else is simply left out), so one hook can
+    silently replace another; this catches it before the build."""
+    owners = {}
+    for path in hook_files():
+        if not path.is_file() or path.suffix == ".toml":
+            continue
+        for m in set(HOOK_DEF.findall(path.read_text(encoding="utf-8", errors="ignore"))):
+            owners.setdefault("sub_" + m.upper(), []).append(path.relative_to(ROOT).as_posix())
+    return {name: paths for name, paths in owners.items() if len(paths) > 1}
 
 
 def Key(name):
@@ -97,6 +120,12 @@ def main():
                 changed += 1
         print(f"restored {changed} files")
         return
+
+    duplicates = duplicate_hooks()
+    if duplicates:
+        for name, paths in sorted(duplicates.items()):
+            print(f"{name} is hooked in more than one file: {', '.join(paths)}", file=sys.stderr)
+        sys.exit("one hook would silently replace the other: keep a single definition")
 
     hooked = hooked_addresses()
     defined = set()
