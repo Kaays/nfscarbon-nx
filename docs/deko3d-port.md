@@ -26,6 +26,32 @@ The addresses of the functions to replace were found in Carbon's own image:
 - otherwise by the GPU packets each function builds (DRAW_INDX, INDIRECT_BUFFER, EVENT_WRITE_SHD / _ZPD,
   SET_BIN_MASK / SELECT), its arguments and its callers.
 
+Map so far (USA addresses; "?" = not yet confirmed on the console):
+
+| Most Wanted hook | Carbon | How it was confirmed |
+|---|---|---|
+| DrawVertices 82593A10 | 826DECF8 | trace: quad lists, count 4 |
+| DrawIndexedVertices 82593C50 | 826DF0E8 | trace: triangle lists, ~2000 per race frame |
+| BeginVertices 825932D8 | 826DE220 | trace: (prim, count, stride) |
+| BeginIndexedVertices 82593600 | 826DE6C8? | |
+| ClearF 8259A500 | 826F3EB0 | trace: flags 0x3F, rect, color, Z |
+| Resolve 82592538 | 826F4860 | trace: flags 0x300, rect, dest texture |
+| Swap 825989D8 | 826E3A28 | VdSwap returns into it; (dev, the two front buffers in turn) |
+| SyncToPresentationInterval 82598868 | 826E3510? | queues a GPU interrupt |
+| FlushState 825A40C0 | inlined in each draw (826FCDE8 and helpers) | |
+| CreatePixelShader 8259BC90 | 826E5498? | object type 7, microcode at +0x18 |
+| CreateVertexShader 8259C038 | 826E5900? | object of 0x368, microcode at +0x20 |
+| CreateVertexDeclaration 8259C470 | 826E5D38? | |
+| D3DResource_Destroy 82594C70 | 826DCCB8 | signature, trace |
+| UnlockRect inner 82595170 | 826DD0B8 | trace: same count as D3DSurface_UnlockRect |
+| InsertCallback 82597D48 | 826DC320 | signature, trace |
+| CBlocker_Check 825A5D18 | 826E0250? | spin loop with the 5000 ms hang check |
+| ring submission 82596C18, fence 82596F90 | 826DB3D0, 826DB748 | trace |
+| BeginTiling 825992F0, EndTiling 82599680 | 826F19A8?, 826F1F08? | the per-tile ClearF / Resolve calls come from them |
+| BeginZPass 825999D8, EndZPass 82599A88 | 826F23C0?, 826F2650? | |
+| CreateDevice 825A1658 | 826FFD38? | |
+| query 8258EA28, 8258F670 | 826EF1B8?, 826EF3B8? | the sun's flare; not called in either run yet |
+
 ## Steps
 
 1. **Trace** (`app/src/d3d_trace_hook.cpp`, `nfscarbon_d3d_trace = true`): every candidate is wrapped, counted and
