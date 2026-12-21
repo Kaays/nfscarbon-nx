@@ -10,6 +10,7 @@
  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
  */
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -49,6 +50,53 @@ constexpr u32 PhysicalHostOffset([[maybe_unused]] u32 guest_addr) noexcept {
 }  // namespace rex::memory::detail
 
 namespace rex::memory {
+
+// nfsmw-nx's SDK (BSD-3-Clause), for the deko3d renderer (docs/deko3d-port.md).
+// The page access generation: raised at the start and the end of every heap operation that can take read access from
+// a page (Decommit, Release, Protect, Restore, AllocFixed without read access). An answer that a range was readable
+// holds while it is unchanged (the renderer keeps such answers instead of walking the page table). nfsmw-nx keeps one
+// per heap and per 16 MiB as well; Carbon's SDK keeps this one only (BaseHeap::access_generation_for answers with it).
+constexpr uint32_t kAccessGenNone = UINT32_MAX;
+extern std::atomic<uint64_t> g_page_access_generation;
+inline void RaisePageAccessGeneration() noexcept {
+  g_page_access_generation.fetch_add(1, std::memory_order_acq_rel);
+}
+
+// The store cards (nfsmw-nx: a byte per 4 KB guest page that every guest store zeroes; the renderer proves its cached
+// vertex and index copies by them). Carbon's generated code marks none and its guest memory keeps no cards:
+// g_store_cards stays null, so the SDK's writers mark nothing, and the renderer is told the cards are not marked. The
+// functions are here for the renderer's own writes, to the cards it keeps itself.
+extern u8* g_store_cards;
+#if defined(__SWITCH__)
+extern "C" u8 rex_card_groups[0x4000];
+#endif
+inline void MarkStoreCardsAt(u8* cards, u32 guest_address, u32 length) noexcept {
+  if (!cards || !length) return;
+  const uint64_t end = uint64_t(guest_address) + length - 1;
+  const u32 last = end > 0xFFFFFFFFull ? 0xFFFFFu : u32(end >> 12);
+  bool any = false;
+  for (u32 page = guest_address >> 12; page <= last; ++page) {
+    if (cards[page]) {
+      cards[page] = 0;
+      any = true;
+    }
+  }
+#if defined(__SWITCH__)
+  if (any) {
+#if defined(__aarch64__)
+    __asm__ volatile("dmb ishst" ::: "memory");
+#else
+    std::atomic_thread_fence(std::memory_order_release);
+#endif
+    for (u32 g = (guest_address >> 12) >> 6; g <= (last >> 6); ++g) rex_card_groups[g] = 0;
+  }
+#else
+  (void)any;
+#endif
+}
+inline void MarkStoreCards(u32 guest_address, u32 length) noexcept {
+  MarkStoreCardsAt(g_store_cards, guest_address, length);
+}
 
 /// Lightweight guest-to-host pointer translation using the memory base.
 /// For hooks and kernel code operating with the base pointer directly.
@@ -137,6 +185,15 @@ class BaseHeap {
   // Offset of the heap in relative to membase, without host_address_offset
   // adjustment.
   uint32_t heap_base() const { return heap_base_; }
+
+  // nfsmw-nx's SDK (the deko3d renderer): the access generation an answer "bytes [lo, hi] of this heap are readable"
+  // is kept under. Carbon's SDK has the global one only (*chunk = kAccessGenNone).
+  uint64_t access_generation_for(uint32_t lo, uint32_t hi, uint32_t* chunk) const {
+    (void)lo;
+    (void)hi;
+    *chunk = kAccessGenNone;
+    return g_page_access_generation.load(std::memory_order_acquire);
+  }
 
   // Length of the heap range.
   uint32_t heap_size() const { return heap_size_; }

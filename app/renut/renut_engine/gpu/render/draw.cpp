@@ -756,6 +756,14 @@ static_assert(FieldsOfRange(0x2780, 0x2820 - 0x2780) == kFieldBools &&
               FieldsOfRange(d3d::kDeviceOffsetRenderTargets, 20) == kFieldTargets &&
               FieldsOfRange(1152, 1776 - 1152) == kFieldFetch &&
               FieldsOfRange(d3d::kDeviceOffsetTextures, 4 * d3d::kTextureFetchSlots) == kFieldTexWords);
+#elif defined(NFSCARBON_MOTOR)
+// nfscarbon-nx: the same checks at Carbon's offsets (render/draw.h: the bools 0x2700, the packets from 0x2800).
+static_assert(FieldsOfRange(0x2700, 0x28E8 - 0x2700) == (kFieldBools | kFieldDest | kFieldViewPackets));
+static_assert(FieldsOfRange(0x2840, 0x28E8 - 0x2840) == kFieldViewPackets && FieldOfOffset(d3d::kDeviceOffsetVtxCntl) == kField29C0 &&
+              FieldOfOffset(d3d::kDeviceOffsetPredication) == kFieldPredication);
+static_assert(FieldsOfRange(d3d::kDeviceOffsetRenderTargets, 20) == kFieldTargets &&
+              FieldsOfRange(0x400, 0x670 - 0x400) == kFieldFetch &&
+              FieldsOfRange(d3d::kDeviceOffsetTextures, 4 * d3d::kTextureFetchSlots) == kFieldTexWords);
 #else
 static_assert(FieldsOfRange(10112, 10600 - 10112) == (kFieldBools | kFieldDest | kFieldViewPackets));
 static_assert(FieldsOfRange(10432, 10600 - 10432) == kFieldViewPackets && FieldOfOffset(d3d::kDeviceOffsetVtxCntl) == kField29C0 &&
@@ -2709,10 +2717,26 @@ bool LogLimited(uint32_t &counter, uint32_t limit);
 
 // The cards: the guest window's first MB (rex::memory::g_store_cards, a runtime variable this file cannot link to on
 // Windows, where the runtime is a DLL).
+#if defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-21): Carbon's SDK keeps no cards in the guest window and its generated code marks none
+// (g_banjo_store_cards is false there, so nothing is proven by them). The card reads and writes go to a megabyte of the
+// host's own instead of the guest window's first MB, which Carbon's guest memory does not reserve for them.
+[[gnu::always_inline]] inline u8 *StoreCards() {
+  alignas(64) static u8 cards[1u << 20] = {};
+  return cards;
+}
+// The guest window's base, for PhysicalOf.
+[[gnu::always_inline]] inline u8 *GuestWindow() {
+  static u8 *const window = REX_KERNEL_MEMORY()->virtual_membase();
+  return window;
+}
+#else
 [[gnu::always_inline]] inline u8 *StoreCards() {
   static u8 *const cards = REX_KERNEL_MEMORY()->virtual_membase();
   return cards;
 }
+[[gnu::always_inline]] inline u8 *GuestWindow() { return StoreCards(); }
+#endif
 
 // The physical address of the guest memory at 'data' (a pointer into the raw physical view, or into the guest window at
 // a guest address of one of the views of physical memory: a vertex or index buffer's CPU address, where the game wrote
@@ -2722,7 +2746,7 @@ bool LogLimited(uint32_t &counter, uint32_t limit);
   const uintptr_t raw = uintptr_t(data) - uintptr_t(physical);
   if (raw < 0x20000000u)
     return u32(raw);
-  const uint64_t window = uint64_t(uintptr_t(data) - uintptr_t(StoreCards()));
+  const uint64_t window = uint64_t(uintptr_t(data) - uintptr_t(GuestWindow()));
   if (window >= 0x100000000ull)
     return UINT32_MAX;
   u32 va = u32(window);
@@ -15548,7 +15572,7 @@ constexpr u32 kDeviceDeclarationOffset = 0x2F98;
 constexpr u32 kDeclarationElementsOffset = 52;
 constexpr u32 kDeviceDeclarationMaxElements = 15;
 // culdcept-nx (2026-11-19): draw.h's field map counts these bytes as the declaration (FieldOfOffset).
-#if !defined(NFSMW_MOTOR_BASE)
+#if !defined(NFSMW_MOTOR_BASE) && !defined(NFSCARBON_MOTOR)
 static_assert(kDeviceOwnDeclarationBegin == kDeviceDeclarationOffset &&
               kDeviceOwnDeclarationEnd == kDeviceDeclarationOffset + kDeclarationElementsOffset +
                                               kDeviceDeclarationMaxElements * 12 &&
@@ -15556,7 +15580,9 @@ static_assert(kDeviceOwnDeclarationBegin == kDeviceDeclarationOffset &&
 #endif
 
 const VertexDeclarationRecord *DeviceDeclarationLocked(const GuestDevice &device) {
-#if defined(NFSMW_MOTOR_BASE)
+// nfscarbon-nx: Carbon's own D3D runs, as NFSMW's: no Renut-made block inside the device. A declaration Carbon's SetFVF
+// builds anywhere is read from the guest object (renut_guest_declaration_read, below).
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
   // nfsmw-nx (2026-12-09): no declaration block inside NFSMW's device (+0x2F98 is private there).
   (void)device;
   return nullptr;
@@ -18266,7 +18292,8 @@ REXCVAR_DEFINE_BOOL(renut_texture_slot_chunks, true, "Renut",
 struct TexSlotChunkTable {
   ChainMask m[d3d::kTextureFetchSlots];
 };
-constexpr u32 kTextureFetchDeviceOffset = 1152;  // 0x480: m_Constants.TextureFetch, 24 bytes a slot
+// m_Constants.TextureFetch, 24 bytes a slot: 0x480 (nfscarbon-nx: Carbon's 0x400).
+constexpr u32 kTextureFetchDeviceOffset = u32(offsetof(d3d::Device, m_Constants));
 static_assert(FieldsOfRange(kTextureFetchDeviceOffset, 24 * d3d::kTextureFetchSlots) == kFieldFetch);
 constexpr TexSlotChunkTable MakeTexSlotChunkTable() {
   TexSlotChunkTable t{};

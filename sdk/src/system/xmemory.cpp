@@ -43,6 +43,17 @@ REXCVAR_DEFINE_BOOL(scribble_heap, false, "Memory", "Scribble 0xCD into all allo
 
 namespace rex::memory {
 
+// rex/system/xmemory.h (nfsmw-nx's SDK, for the deko3d renderer).
+std::atomic<uint64_t> g_page_access_generation{0};
+u8* g_store_cards = nullptr;
+#if defined(__SWITCH__)
+}  // namespace rex::memory
+// The card groups (a byte per 64 cards): only the renderer's own cards use them in Carbon's build.
+extern "C" rex::u8 rex_card_groups[0x4000] = {};
+namespace rex::memory {
+#endif
+
+
 uint32_t get_page_count(uint32_t value, uint32_t page_size, uint32_t page_size_shift) {
   return rex::round_up(value, page_size) >> page_size_shift;
 }
@@ -1212,6 +1223,11 @@ bool BaseHeap::Save(stream::ByteStream* stream) {
 }
 
 bool BaseHeap::Restore(stream::ByteStream* stream) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   REXSYS_DEBUG("Heap {:08X}-{:08X}", heap_base_, heap_base_ + (heap_size_ - 1));
 
   const uint32_t host_page_size = memory_->system_page_size_;
@@ -1334,6 +1350,15 @@ bool BaseHeap::AllocSystemHeap(uint32_t size, uint32_t alignment, uint32_t alloc
 
 bool BaseHeap::AllocFixed(uint32_t base_address, uint32_t size, uint32_t alignment,
                           uint32_t allocation_type, uint32_t protect) {
+  // nfsmw-nx's SDK: an allocation without read access takes it from its pages (xmemory.h).
+  const bool takes_read = !(protect & kMemoryProtectRead);
+  if (takes_read) RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    bool on;
+    ~RaiseAtEnd() {
+      if (on) RaisePageAccessGeneration();
+    }
+  } raise_at_end{takes_read};
   alignment = rex::round_up(alignment, page_size_);
   if (base_address % alignment != 0) {
     if (base_address % page_size_ != 0) {
@@ -1597,6 +1622,11 @@ bool BaseHeap::AllocRange(uint32_t low_address, uint32_t high_address, uint32_t 
 }
 
 bool BaseHeap::Decommit(uint32_t address, uint32_t size) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   uint32_t page_count = get_page_count(size, page_size_, page_size_shift_);
   uint32_t start_page_number = (address - heap_base_) >> page_size_shift_;
   uint32_t end_page_number = start_page_number + page_count - 1;
@@ -1633,6 +1663,11 @@ bool BaseHeap::Decommit(uint32_t address, uint32_t size) {
 }
 
 bool BaseHeap::Release(uint32_t base_address, uint32_t* out_region_size) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   // Global critical region before heap_mutex_ - see
   // AcquireHostPageReconcileLock for why the order matters.
   auto global_lock = AcquireHostPageReconcileLock();
@@ -1695,6 +1730,11 @@ bool BaseHeap::Release(uint32_t base_address, uint32_t* out_region_size) {
 }
 
 bool BaseHeap::Protect(uint32_t address, uint32_t size, uint32_t protect, uint32_t* old_protect) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   if (!size) {
     REXSYS_ERROR("BaseHeap::Protect failed due to zero size");
     return false;
@@ -2060,6 +2100,11 @@ bool PhysicalHeap::AllocSystemHeap(uint32_t size, uint32_t alignment, uint32_t a
 }
 
 bool PhysicalHeap::Decommit(uint32_t address, uint32_t size) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   auto global_lock = global_critical_region_.Acquire();
 
   uint32_t parent_address = GetPhysicalAddress(address);
@@ -2075,6 +2120,11 @@ bool PhysicalHeap::Decommit(uint32_t address, uint32_t size) {
 }
 
 bool PhysicalHeap::Release(uint32_t base_address, uint32_t* out_region_size) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   auto global_lock = global_critical_region_.Acquire();
 
   uint32_t parent_base_address = GetPhysicalAddress(base_address);
@@ -2101,6 +2151,11 @@ bool PhysicalHeap::Release(uint32_t base_address, uint32_t* out_region_size) {
 
 bool PhysicalHeap::Protect(uint32_t address, uint32_t size, uint32_t protect,
                            uint32_t* old_protect) {
+  // nfsmw-nx's SDK: raised at the start and the end (the renderer's readable-range answers, xmemory.h).
+  RaisePageAccessGeneration();
+  struct RaiseAtEnd {
+    ~RaiseAtEnd() { RaisePageAccessGeneration(); }
+  } raise_at_end;
   auto global_lock = global_critical_region_.Acquire();
 
   // Only invalidate if making writable again, for simplicity - not when simply
