@@ -83,6 +83,10 @@ if(NOT NFSCARBON_REGION STREQUAL "usa")
     list(REMOVE_ITEM NFSCARBON_SOURCES ${NFSCARBON_USA_HOOKS})
     # The same hooks translated to this edition's addresses (tools/region_sources.py, run by codegen.sh).
     file(GLOB NFSCARBON_REGION_HOOKS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src_${NFSCARBON_REGION}/*.cpp")
+    # The deko3d layer's hooks (src/deko3d/carbon_d3d_*.cpp) need the renderer at Direct3D level linked in: not yet.
+    if(NOT NFSCARBON_DEKO3D_LAYER)
+        list(FILTER NFSCARBON_REGION_HOOKS EXCLUDE REGEX "/carbon_d3d_[^/]*\\.cpp$")
+    endif()
     list(APPEND NFSCARBON_SOURCES ${NFSCARBON_REGION_HOOKS})
     message(STATUS "Edition ${NFSCARBON_REGION}: hooks from src_${NFSCARBON_REGION}/ (${NFSCARBON_REGION_HOOKS})")
 endif()

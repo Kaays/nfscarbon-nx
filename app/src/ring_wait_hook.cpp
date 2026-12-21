@@ -49,6 +49,15 @@ extern "C" bool nfscarbon_cp_wait_rptr(uint32_t before, uint32_t timeout_us);
 
 extern "C" void __imp__sub_826E0250(PPCContext& __restrict ctx, uint8_t* base);
 
+#ifdef NFSCARBON_DEKO3D_LAYER
+// The deko3d renderer at Direct3D level (src/deko3d/carbon_d3d_ring.cpp): with it, CBlocker_Check is its wait step
+// for every caller (nothing reads the ring, so there is no read pointer to watch).
+namespace nfscarbon::d3d {
+bool Active();
+bool WaitStep();
+}  // namespace nfscarbon::d3d
+#endif
+
 namespace {
 
 // Return addresses of the watchdog calls in the two ring-space wait loops.
@@ -68,6 +77,12 @@ bool Enabled() {
 }  // namespace
 
 extern "C" REX_FUNC(sub_826E0250) {
+#ifdef NFSCARBON_DEKO3D_LAYER
+  if (nfscarbon::d3d::Active()) {
+    ctx.r3.u64 = nfscarbon::d3d::WaitStep() ? 1 : 0;
+    return;
+  }
+#endif
   const uint32_t ret = uint32_t(ctx.lr);
   if ((ret == kRingWaitReturn1 || ret == kRingWaitReturn2) && Enabled()) {
     // Sequence first, then the pointer: if the CP publishes in between, the

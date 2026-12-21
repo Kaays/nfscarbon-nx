@@ -80,7 +80,23 @@ hooks at Carbon's addresses (USA addresses; the codegen translates them for each
   queued. Carbon's deferred tiling blocks (Most Wanted's 825AAC08) still to be found.
 - **Clears and resolves**: ClearF 826F3EB0, Resolve 826F4860 queued.
 - **Present**: Swap 826E3A28 runs (counts, fences, VdSwap's packets) and the frame goes to the render thread;
-  SyncToPresentationInterval 826E3510 and InsertCallback 826DC320 (callbacks run when the render thread gets there).
+  InsertCallback 826DC320: callbacks run when the render thread gets there, except EndTiling's worker 82706208.
+- **Presentation interval** (read 2026-12-21): SyncToPresentationInterval 826E3510 writes an interrupt (826DBF18,
+  called at 826E3634) whose callback 826E3378 gets one parameter: bits 0-7 a scan-line threshold
+  (`dev+0x2D34 >> 23`), bits 8-11 the vblanks to wait (interval `dev+0x33A4`: 0/1 -> 1, 2 -> 2, 4 -> 3,
+  immediate -> 0), bits 12-31 a front buffer for a flip by register (the second argument; 0: the GPU's
+  WAIT_REG_MEM on `[dev+0x2A14]+4` is released instead). The callback shows the frame at the first vblank at least
+  that many after the last one shown (`dev+0x3F34`, against the vblank count `dev+0x3F2C` raised by the vblank
+  interrupt 826E3278), at once (`dev+0x3F40` += 1, register 0x7FC86110) or queued for the vblank interrupt
+  (`dev+0x3F44 + 8 i`, indices 0x3FC4/0x3FC8). Swap waits, through CBlocker_Check, while 15 frames are not shown
+  (`dev+0x3F38 - dev+0x3F40`). With nobody reading the ring that callback never ran, so the layer captures its
+  parameter in 826DBF18, has the game's thread wait for the vblanks (100 ms limit) and runs 826E3378 itself, as
+  nfsmw-nx's layer waits for Most Wanted's. **The deko3d mode therefore still needs the vblank interrupt and the
+  GPU register writes (0x7FC8xxxx) handled**, whatever the engine's startup replaces.
+- **Code**: `app/src/deko3d/carbon_d3d.h` and `carbon_d3d_ring.cpp` (ring, fences, InsertCallback, wait step,
+  presentation interval, Swap); listed in `hooks_usa.txt` so each edition gets them translated, but not built until
+  the engine is linked (`NFSCARBON_DEKO3D_LAYER`; until then codegen only sees their addresses as hooked: the weak
+  original stays). The trace no longer wraps the five addresses this file hooks.
 - **Resources**: CreatePixelShader 826E5498, CreateVertexShader 826E5900 (the game's objects registered with the
   renderer), CreateVertexDeclaration 826E5D38 (recorded by address: `FindVertexDeclarationLocked`), the inner
   UnlockRect 826DD0B8 (lock-driven textures), D3DResource_Destroy 826DCCB8.
