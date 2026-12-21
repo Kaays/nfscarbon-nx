@@ -209,14 +209,20 @@ void MaybeReportMemory() {
   // sasrt-nx (2026-11-09 night; port 58): the CPU side's known holders (the command buffers are in the GPU line).
   {
     size_t live = 0, kept = 0, kept_bytes = 0;
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) && !defined(NFSCARBON_MOTOR)
     RexSwitchStackFigures(&live, &kept, &kept_bytes);
 #endif
+#if defined(NFSCARBON_MOTOR)
+    struct {
+      uint64_t bytes_live = 0;
+    } ranges;  // nfscarbon-nx: Carbon's SDK keeps no I/O range cache
+#else
     const rex::filesystem::StatsRanges ranges = rex::filesystem::ReadStatsRanges();
+#endif
     const uint64_t stack_mb = uint64_t(REXCVAR_GET(switch_guest_stack_mb));
     RGPU_INFO("Memory: CPU: guest thread stacks {} in use x {} MB ({} MB) + {} kept ({:.0f} MB); I/O range cache {:.0f} "
               "MB", live, stack_mb, uint64_t(live) * stack_mb, kept, Mb(kept_bytes), Mb(ranges.bytes_live));
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) && !defined(NFSCARBON_MOTOR)  // nfscarbon-nx: not in Carbon's guest memory layer
     size_t committed = 0, chunks = 0, asked = 0, freed = 0;
     RexGmDecommitFigures(&committed, &chunks, &asked, &freed);
     RGPU_INFO("Memory: guest: {:.0f} MB committed in {} chunks; decommits asked for {:.0f} MB and freed {:.0f} MB (a "

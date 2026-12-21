@@ -2085,7 +2085,7 @@ void MarkUnmarkedGroups(d3d::Device *device) {
 // The original draw calls consume the device's dirty masks as they write
 // their packets; a snapshot taken after this has them clear, as the command
 // buffer ops' do.
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 void NoteWholeCaptureGroups(uint64_t vs, uint64_t ps);  // (defined before CaptureDelta)
 #endif
 void ClearPending(d3d::Device *device, u32 device_va) {
@@ -2095,7 +2095,7 @@ void ClearPending(d3d::Device *device, u32 device_va) {
     MarkUnmarkedGroups(device);  // port 834 (pes13-nx)
     g_delta.vs |= uint64_t(device->m_Pending[0]);
     g_delta.ps |= uint64_t(device->m_Pending[1]);
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
     NoteWholeCaptureGroups(g_delta.vs, g_delta.ps);  // nfsmw-nx: past CaptureDelta's compare
 #endif
   }
@@ -2988,6 +2988,12 @@ inline bool DeltaMarksSink(u32 device_va) {
 }
 // ssasr-nx (2026-11-27, batch 5 H6): inline (a call twice a draw: 0.05-0.09 ms a frame in the console tables).
 [[gnu::always_inline]] inline bool MarkedDeltasOn(u32 device_va) {
+#if defined(NFSCARBON_MOTOR)
+  // nfscarbon-nx: the marked deltas need a map from the dirty tags to Carbon's chunks, not written yet: every delta
+  // compares all its read chunks (what NFSMW does with nfsmw_deltas_marcados off, its default).
+  (void)device_va;
+  return false;
+#endif
 #if defined(NFSMW_MOTOR_BASE)
   // nfsmw-nx (2026-12-09): the base's TagChunks is Katamari's (its m_Pending bits); NFSMW's own map is MarkedDelta's
   // (NfsmwTagChunks, from the tags its FlushState cleared: NoteFlushedTags). nfsmw_deltas_marcados off: compare all.
@@ -3657,6 +3663,10 @@ static_assert(std::popcount(kNfsmwUnmarkedBits) == 10, "NFSMW's unmarked chunks 
     bits = REXCVAR_GET(nfsmw_marcados_siempre) ? kNfsmwAlwaysBits : kNfsmwUnmarkedBits;
   return bits;
 }
+#endif  // NFSMW_MOTOR_BASE
+#if defined(RENUT_GAME_D3D)
+// nfscarbon-nx: the flushed-note helpers are the game-D3D model's (Carbon's layer notes what the game's flush cleared
+// the same way); the tag map around them is Most Wanted's layout.
 // The tags NFSMW's FlushState cleared since the last delta (NoteFlushedTags), as NoteFlushedConstantGroups' groups.
 std::atomic<uint64_t> g_flushed_tags[3] = {};
 // nfsmw-nx (2026-12-12): FlushState's notes and the delta that takes them run on the same thread (the game's D3D calls
@@ -3697,6 +3707,8 @@ std::atomic<bool> g_flushed_shared{false};
   else
     bits.fetch_or(w, std::memory_order_relaxed);
 }
+#endif  // RENUT_GAME_D3D
+#if defined(NFSMW_MOTOR_BASE)
 // nfsmw-nx (2026-12-11 morning): the bits FlushState (nfsmw_d3d_registros_nativo.cpp, Colectar) flushes as register
 // mirrors: +0x20 63-31 and 29-14, +0x28 63-5, +0x30 63-18. The others (planes, streams, shader loads) name no mirror
 // FlushState sends, and the private words they stand for are outside the taggable chunks (marked, listed in
@@ -3728,6 +3740,8 @@ constexpr uint64_t kNfsmwMirrors20 = 0xFFFFFFFF80000000ull | 0x3FFFC000ull, kNfs
     chunks |= kNfsmwTags.w30[std::countr_zero(m)];
   return chunks;
 }
+#endif  // NFSMW_MOTOR_BASE
+#if defined(RENUT_GAME_D3D)
 uint64_t ChangedConstantGroups(u8 *shadow, const u8 *bytes, u32 base, uint64_t marked, uint64_t forced);
 extern uint64_t g_whole_vs, g_whole_ps;
 #endif
@@ -3767,14 +3781,19 @@ extern uint64_t g_whole_vs, g_whole_ps;
                                                                                   : DeltaMarksOf(device_va);
   const uint64_t touched = marks & kReadTouchBits;
   marks = 0;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx: the tags its FlushState cleared since the last delta and those still pending, through NFSMW's map; the
   // chunks no tag covers, always.
   const bool one_thread = FlushedOneThread();
   const uint64_t tag_states = TakeFlushed(g_flushed_tags[0], one_thread) | uint64_t(device->m_Pending[2]),
                  tag_fetch = TakeFlushed(g_flushed_tags[1], one_thread) | uint64_t(device->m_Pending[3]),
                  tag_misc = TakeFlushed(g_flushed_tags[2], one_thread) | uint64_t(device->m_Pending[4]);
+#if defined(NFSMW_MOTOR_BASE)
   const uint64_t tagged = (NfsmwTagChunks(tag_states, tag_fetch, tag_misc) | NfsmwAlwaysBits()) & kReadTouchBits;
+#else
+  // nfscarbon-nx: no tag map of Carbon's yet, so every read chunk (MarkedDeltasOn is off in Carbon's build anyway).
+  const uint64_t tagged = kReadTouchBits;
+#endif
 #else
   const uint64_t tag_states = uint64_t(device->m_Pending[2]), tag_fetch = uint64_t(device->m_Pending[3]),
                  tag_misc = uint64_t(device->m_Pending[4]);
@@ -3817,7 +3836,7 @@ extern uint64_t g_whole_vs, g_whole_ps;
   }
   if (h50::CensusOn())
     h50::NoteTags(tag_states, tag_fetch, tag_misc, take & ~touched);  // N13
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx: the constant groups as the compare-all path takes them (the forced groups of a whole capture uncompared;
   // ChangedConstantGroups updates the shadow itself).
   const bool groups_compared = true;
@@ -4455,7 +4474,7 @@ void LayoutGuardInit() {
   }
 }
 
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09): the groups NFSMW's FlushState cleared (NoteFlushedConstantGroups), gathered without the chain's
 // lock (a FlushState with no draw after it may come from another thread) and taken by the next delta under it.
 std::atomic<uint64_t> g_flushed_vs{0}, g_flushed_ps{0};
@@ -4504,7 +4523,7 @@ uint64_t ChangedConstantGroups(u8 *shadow, const u8 *bytes, u32 base, uint64_t m
   if (!device)
     return nullptr;
   DeltaChain &c = g_delta;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   {
     const bool one_thread = FlushedOneThread();  // nfsmw-nx (2026-12-12): see FlushedOneThread
     c.vs |= TakeFlushed(g_flushed_vs, one_thread);
@@ -4600,7 +4619,7 @@ uint64_t ChangedConstantGroups(u8 *shadow, const u8 *bytes, u32 base, uint64_t m
     }
     c.device.store(device, std::memory_order_relaxed);
     c.vs = c.ps = 0;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
     g_whole_vs = g_whole_ps = 0;  // the shadow is the whole device again
 #endif
     capture->snapshot = SnapshotKind::Rebase;
@@ -4614,7 +4633,7 @@ uint64_t ChangedConstantGroups(u8 *shadow, const u8 *bytes, u32 base, uint64_t m
   } else if (staging) {
     CompareAllStage(device, bytes, capture);  // ssasr-nx (the thread batch T1)
   } else {
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
     const uint64_t vs =
         ChangedConstantGroups(c.shadow, bytes, kDeltaVertexF, c.vs | uint64_t(device->m_Pending[0]), g_whole_vs);
     const uint64_t ps =
@@ -4797,7 +4816,7 @@ void PrefetchAlwaysChunks(u32 device_va) {
 
 void SnapshotDeltasNewFrame() {
   RefreshDrawHot();  // pgr4-nx (2026-12-11, A/B 606): the draw's switches, once a frame (the Swap)
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx (2026-12-12): FlushedOneThread's owner chosen again each frame (nfsmw_374: a second thread during the boot's
   // loading turned the exclusive pair on for the whole run). The frame's first draw rebases the chain, so a note lost
   // when a second thread starts mid-frame lasts that frame at most.

@@ -1031,7 +1031,11 @@ void LatchResolutionScaleLocked() {
     }
     if (low) {
       // the I/O range cache's entries (heap; a range is read again)
+#if defined(NFSCARBON_MOTOR)
+      const uint64_t dropped = 0;  // nfscarbon-nx: Carbon's SDK keeps no I/O range cache
+#else
       const uint64_t dropped = rex::filesystem::TrimRangeCache(0);
+#endif
       static uint32_t dropped_logged = 0;
       if (dropped && dropped_logged++ < 32)
         RGPU_INFO("[renut] {} MB free: the I/O range cache's {} MB dropped (sasrt_memory_governor)", mb,
@@ -1042,7 +1046,7 @@ void LatchResolutionScaleLocked() {
       if (freed && freed_logged++ < 32)
         RGPU_INFO("[renut] {} MB free: {} MB of empty image chunks given back (sasrt_memory_governor)", mb,
                   freed >> 20);
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) && !defined(NFSCARBON_MOTOR)  // nfscarbon-nx: Carbon's SDK keeps no spare stacks
       // the guest thread stacks kept for the next threads (up to switch_thread_stack_pool of them)
       const size_t stacks = RexSwitchReleaseSpareStacks();
       static uint32_t stacks_logged = 0;
@@ -1060,7 +1064,11 @@ void LatchResolutionScaleLocked() {
                           (!cpu_watch || cpu_mb >= 2 * banjo::renut_gpu::CpuLowMarkMb());
       const uint32_t want = critical ? 25u : low ? std::min(xma_percent, 50u) : plenty ? 100u : xma_percent;
       if (want != xma_percent) {
+#if defined(NFSCARBON_MOTOR)
+        const uint64_t freed = 0;  // nfscarbon-nx: Carbon's SDK has no XMA frame cache to limit
+#else
         const uint64_t freed = rex::audio::LimitXmaFrameCache(want);
+#endif
         static uint32_t xma_logged = 0;
         if (xma_logged++ < 32)
           RGPU_INFO("[renut] {} MB free, the CPU side {} MB: the XMA frame cache held at {} % of "
@@ -1069,7 +1077,7 @@ void LatchResolutionScaleLocked() {
         xma_percent = want;
       }
     }
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) && !defined(NFSCARBON_MOTOR)  // nfscarbon-nx: Carbon's SDK keeps no spare stacks
     // sasrt-nx (2026-11-09 night, sasrt_spare_stacks_idle_s; port 58): the kept guest thread stacks back to the heap once
     // no thread has been made for that long (SASRT's race makes none), whatever memory says
     {
@@ -1988,7 +1996,12 @@ REXCVAR_DEFINE_INT32(ssasr_diag_mode_flip_s, 0, "SSASR/Diagnostics",
 
 bool ConsoleDocked() {
 #if defined(__SWITCH__)
+#if defined(NFSCARBON_MOTOR)
+  // nfscarbon-nx: Carbon's SaltyNX layer reports no base mode of its own; the console's.
+  const bool docked = appletGetOperationMode() == AppletOperationMode_Console;
+#else
   const bool docked = rex::ui::switch_saltynx::BaseMode(appletGetOperationMode() == AppletOperationMode_Console);
+#endif
 #if !defined(SSASR_NO_AB)
   static const int32_t flip_s = REXCVAR_GET(ssasr_diag_mode_flip_s);
   if (flip_s > 0) [[unlikely]] {
