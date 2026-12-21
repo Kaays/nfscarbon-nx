@@ -53,6 +53,40 @@ Map (USA addresses; "?" = not confirmed on the console). Three trace runs on 202
 | CreateDevice 825A1658 | 826E0328 (inner 826FFAA0) | trace: once at boot with (0, 1, 0, 1, parameters, device pointer) |
 | query 8258EA28, 8258F670 | 826EF1B8?, 826EF3B8? | the sun's flare in Most Wanted; never called in Carbon's runs |
 
+## Carbon's layer (design, 2026-12-21)
+
+The model is Most Wanted's (`RENUT_GAME_D3D`, nfsmw-nx's `src/nfsmw_motor`): Carbon's own D3D keeps running and its
+setters keep the device; the renderer's native D3D runtime is not built. Only what talks to the GPU is replaced, by
+hooks at Carbon's addresses (USA addresses; the codegen translates them for each edition):
+
+- **Draws** (DrawIndexedVertices 826DF0E8, DrawVertices 826DECF8, Begin/EndVertices 826DE220/826DE6B8,
+  BeginIndexedVertices 826DE710): the device's snapshot and the call go to the render thread (`QueueDraw`) in place of
+  the DRAW_INDX. Carbon's FlushState is inlined in each draw (read in DrawIndexedVertices):
+  - `m_Pending[0]` / `[1]`, the VS / PS float constant groups: 826FBF38 (register 0x4000 from +0x700, 0x4400 from
+    +0x1700);
+  - `[2]`: 826FCDE8 first when bits 17-20 are set (returns the mask: it may add work), 826FB800 for the predicated
+    bits (`+0x28`, with HiControl), then 826FBB98 for the control (0x2200), program (0x2180), destination (0x2000)
+    and values (0x2100) packets;
+  - `[3]`: 826FBDD8 for the fetch constants (low word), the tessellator packet (0x2280);
+  - `[4]`: the misc (0x2300) and point (0x2380) packets, 826FBC58 (six bits: the clip planes?), the bools (0x4900).
+  First version: the original draw runs after the snapshot is taken from the state it leaves (its packets go to a ring
+  nobody reads), with the masks it clears noted for the queue (`NoteFlushedConstantGroups`, `NoteFlushedTags`). Later,
+  as Most Wanted does, only the helpers that change the device (826FCDE8 to be read) and no packets.
+- **Ring and fences**: RingSubmit 826DB3D0 does nothing (nobody reads the ring); after Fence 826DB748 the completion
+  block (`[dev+0x2A10]`: +0 the last completed fence, +4 the ring position) is written, the fence once the render
+  thread has read the earlier work. CBlocker_Check 826E0250 waits for the render thread instead of counting to the
+  hang handler: `src/ring_wait_hook.cpp` hands over to the layer with this renderer chosen.
+- **Tiling**: BeginTiling 826F19A8 / EndTiling 826F1F08: the scene drawn once at full size, EndTiling's resolves
+  queued. Carbon's deferred tiling blocks (Most Wanted's 825AAC08) still to be found.
+- **Clears and resolves**: ClearF 826F3EB0, Resolve 826F4860 queued.
+- **Present**: Swap 826E3A28 runs (counts, fences, VdSwap's packets) and the frame goes to the render thread;
+  SyncToPresentationInterval 826E3510 and InsertCallback 826DC320 (callbacks run when the render thread gets there).
+- **Resources**: CreatePixelShader 826E5498, CreateVertexShader 826E5900 (the game's objects registered with the
+  renderer), CreateVertexDeclaration 826E5D38 (recorded by address: `FindVertexDeclarationLocked`), the inner
+  UnlockRect 826DD0B8 (lock-driven textures), D3DResource_Destroy 826DCCB8.
+
+Open: whether Carbon's D3D records command buffers (the device has the field, 0x3354; 826F7060 sets it).
+
 ## Steps
 
 1. **Trace** (`app/src/d3d_trace_hook.cpp`, `nfscarbon_d3d_trace = true`): every candidate is wrapped, counted and
