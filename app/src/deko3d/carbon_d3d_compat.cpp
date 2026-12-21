@@ -170,4 +170,7 @@ bool RexSwitchMoveCurrentThreadToSystemCore(int) { return false; }
 void RexGmLatencyTest(void (*)(const char *)) {}
 uint32_t RexSpecLoadSelfTest(void) { return 0; }
 uint32_t g_rex_commit_first_touch = 0;
+// plume's deko3d back end hands its log to nfsmw-nx's SDK through this pointer (that SDK reports nvdrv retries with it);
+// this SDK has no such report, so nobody calls it.
+void (*RexSwitchNvRetryLogHook)(const char *line) = nullptr;
 }  // extern "C"
