@@ -188,6 +188,10 @@ drew correctly (the player's videos). Open:
   race draws have an index buffer marked rewritten). The verify switches themselves are not usable on Carbon:
   snapshot_deltas_verify threw std::bad_alloc in CapturePool::Take on the loading screen with 1.8 GB of heap free (a
   wrong size), and with store_cards_verify the render thread's frame grew from 83 to 238 ms in 70 s.
+- **Fresh geometry test**: `nfscarbon_deko3d_fresh_geometry = true` (renut draw.cpp) makes every indexed draw read
+  its indices from guest memory and every vertex range convert from guest memory: no index or stream cache entry and no
+  copy queued earlier in the kick. Run with `banjo_renut_whole_buffers = false` and `banjo_renut_mesh_objects = false`
+  so no other kept copy is drawn. If the torn geometry goes, a kept copy was stale.
 - **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
   uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run. A stack profile is next.
 

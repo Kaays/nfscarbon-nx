@@ -433,6 +433,12 @@ REXCVAR_DEFINE_BOOL(banjo_renut_point_fast_draw, true, "Banjo/Enhancements",
                     "constants go to ring uploads and every point draw the full way. Exact. In-run A/B target 80 (69 in bangaio-nx)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 // bangaio-nx (2026-10-29): see RangeEntry.
+// nfscarbon-nx (2026-12-21): a test for the race's torn geometry (docs/deko3d-port.md). Off by default.
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_fresh_geometry, false, "Banjo/Diagnostics",
+                    "Test: every indexed draw reads its indices from guest memory and every vertex range is converted "
+                    "from guest memory, never from the index or stream cache or a copy queued earlier in the kick. "
+                    "Slower; if the corruption goes, a kept copy was stale")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(banjo_renut_stream_second_sighting, true, "Banjo/Enhancements",
                     "Renut's renderer: a vertex range's stream cache entry is made when a draw reads that range (the "
                     "same guest address, count, stride and layout) in a later frame than its first, not at its first "
@@ -8793,8 +8799,22 @@ void DropCachedIndices(CachedIndices &c) {
   c.bytes = 0;
 }
 
+// nfscarbon-nx: nfscarbon_deko3d_fresh_geometry, read once.
+bool FreshGeometryOn() {
+  static const bool on = [] {
+    const bool v = REXCVAR_GET(nfscarbon_deko3d_fresh_geometry);
+    if (v)
+      RGPU_INFO("[renut] nfscarbon_deko3d_fresh_geometry: every draw's indices and vertices read from guest memory "
+                "(no cached or queued copy)");
+    return v;
+  }();
+  return on;
+}
+
 // The draw's indices from the cache, if it has a copy of the guest range.
 bool CachedIndexDraw(const IndexKey &key, const DrawCall &call, Geometry &g) {
+  if (FreshGeometryOn())
+    return false;
   auto *entry = g_index_memo.Get(g_index_cache, key, false);
   if (!entry || !entry->second.copy)
     return false;
@@ -11648,7 +11668,8 @@ bool BindStreams(const GuestDevice &device, const DrawCall &call, const ShaderRe
     const bool dumped = stream_dump && StreamDumpLog(vs, stream, src, hs, guest, first, count, call);
     // bangaio-nx (2026-10-29, banjo_renut_stream_second_sighting): none on a range's first sighting; it converts below as
     // a fresh entry's draw does, uncached.
-    CachedStream *const cached = queued && src.stride && !src.held ? RangeEntry(key, src.data) : nullptr;  // sasrt-nx: a kept export's is not cached
+    CachedStream *const cached =
+        queued && src.stride && !src.held && !FreshGeometryOn() ? RangeEntry(key, src.data) : nullptr;  // sasrt-nx: a kept export's is not cached
     if (cached) {
       cached->last_used = g_stream_cache_frame;
       if (cached->copy && banjo::renut_gpu::ExactStreamsOn()) {
@@ -11689,7 +11710,7 @@ bool BindStreams(const GuestDevice &device, const DrawCall &call, const ShaderRe
       }
     }
     bool older = false;
-    const UploadAllocation *queued_alloc = queued ? FindQueuedStream(key, &older) : nullptr;
+    const UploadAllocation *queued_alloc = queued && !FreshGeometryOn() ? FindQueuedStream(key, &older) : nullptr;
     // banjo-nx (2026-10-23, batch 6, banjo_renut_kick_reuse): verify mode converts a kept stream again and compares.
     if (queued_alloc && older && banjo::renut_gpu::StoreCardsVerifyOn()) {
       static std::vector<u8> fresh;
