@@ -181,6 +181,13 @@ drew correctly (the player's videos). Open:
   caught. The corruption comes with movement and stops when the car stops: rewritten geometry drawn from an old copy
   is the first suspect; a run with the verify switches (fast draw, device deltas, whole buffers, store cards, fetch
   cache, chain reuse) is to tell which part.
+- **Verify run (2026-12-21)**: every verify that reported found 0 differences (device deltas, about 120,000 draws in
+  10 s; clip planes, spec keys, mesh binds, texture slots, fetch). The corruption was still there with the fast draw
+  verify on (which draws with the derived values), also in the in-engine pre-race camera sequence: the camera's
+  movement, not only the car's. So not the fast path or the device deltas; the vertex and index data is next (85 % of
+  race draws have an index buffer marked rewritten). The verify switches themselves are not usable on Carbon:
+  snapshot_deltas_verify threw std::bad_alloc in CapturePool::Take on the loading screen with 1.8 GB of heap free (a
+  wrong size), and with store_cards_verify the render thread's frame grew from 83 to 238 ms in 70 s.
 - **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
   uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run. A stack profile is next.
 
