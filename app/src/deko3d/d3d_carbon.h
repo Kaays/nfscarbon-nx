@@ -14,8 +14,9 @@
 
 namespace nfscarbon::d3d {
 
-// Direct3D_CreateDevice (826E0328) allocates 0x5680 bytes (826E00E8) and clears 0x5600.
+// Direct3D_CreateDevice (826E0328) asks 826E00E8 for 0x5600 bytes aligned to 0x80.
 constexpr uint32_t kDeviceSize = 0x5600;
+constexpr uint32_t kDeviceAlignment = 0x80;
 
 // --- Public part (DrawIndexedVertices 826DF0E8 flushes it group by group) ---
 constexpr uint32_t kPending = 0x0000;               // u64[5] dirty masks: VS constants, PS constants, fetch and
@@ -43,10 +44,12 @@ constexpr uint32_t kMiscPacket = 0x2938;            // 0x2300..
 constexpr uint32_t kPointPacket = 0x29D0;           // 0x2380..
 
 // --- Private part ---
+constexpr uint32_t kCreationThreadId = 0x2A08;      // the device's setup (826FFA30) stores GetCurrentThreadId() here
+constexpr uint32_t kIsTitleProcess = 0x2A0C;        // and the process type test next to it
 constexpr uint32_t kRptrWriteback = 0x2A10;         // -> the CP read pointer (src/ring_wait_hook.cpp)
 constexpr uint32_t kFenceTag = 0x2A1C;              // current fence (Fence 826DB748 advances it)
 constexpr uint32_t kFenceDone = 0x2A20;             // probable: last completed fence (read next to kFenceTag)
-constexpr uint32_t kSwapFenceTag = 0x2A30;          // probable: Katamari's 0x2AB0 less 0x80
+constexpr uint32_t kSwapFenceTag = 0x2A30;          // written by the fence paths (826DC200, 82702040); Katamari's 0x2AB0 less 0x80
 constexpr uint32_t kFlags = 0x2A3C;                 // 4 flag bytes; +3 bit 0x40 set during tiling (BeginTiling 826F19A8)
 constexpr uint32_t kSwapFlags = 0x2A3D;             // read and written by Swap 826E3A28 (Katamari's 0x2ABD less 0x80)
 constexpr uint32_t kStreamFrequency = 0x2D20;       // probable: u8[16], read by SetStreamSource next to the stride
@@ -71,10 +74,16 @@ constexpr uint32_t kTileCount = 0x30B4;             // BeginTiling
 constexpr uint32_t kTileRects = 0x30B8;             // [15] {x1, y1, x2, y2}, copied by BeginTiling
 constexpr uint32_t kTileOrigins = 0x31A8;           // [15] {x1, y1} rounded down to 32
 constexpr uint32_t kVerticesRingEnd = 0x3314;       // BeginVertices stores it, EndVertices (826DE6B8) restores the ring
+constexpr uint32_t kCommandBuffer = 0x3354;         // the command buffer being recorded (826F7060 sets it; the ring
+                                                    // paths read it)
 constexpr uint32_t kDeferredRelease = 0x335C;       // {write, end} of the list of objects to release after a fence
 constexpr uint32_t kFrontBuffer = 0x3884;           // Swap copies 0x34 bytes of the front buffer texture here
 constexpr uint32_t kPresentFenceTag = 0x38E4;       // Swap stores the fence of the frame it presents
 constexpr uint32_t kSwapCount = 0x3F38;             // +1 at the start of every Swap
+// Direct3D_CreateDevice stores the constant 0x04000001 here before the setup, whatever its behavior flags argument
+// (Katamari's arg-4 word at 0x56F8 less 0x160). A renderer that builds the device itself writes the same.
+constexpr uint32_t kBehaviorFlags = 0x5598;
+constexpr uint32_t kBehaviorFlagsValue = 0x04000001;
 
 // Still to find: the render state tables' exact size (the set calls run 0x40..0x214, 97 or 98 states).
 
