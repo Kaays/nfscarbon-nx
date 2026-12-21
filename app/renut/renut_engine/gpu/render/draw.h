@@ -636,7 +636,10 @@ void SetZPassFirstPassLocked(bool first);
 // depths published once their frame's GPU work is done (render/draw.cpp).
 void TapadosFijarVP(const float *vp, int vista = -1);
 void TapadosCompletarLocked(uint32_t frame_slot);
+#endif
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09): the game's declaration at 'va' (src/nfsmw_motor/shaders.cpp). State.mutex.
+// nfscarbon-nx: defined by Carbon's layer in its build (it records the game's declarations by address).
 struct VertexDeclarationRecord;
 const VertexDeclarationRecord *FindVertexDeclarationLocked(u32 va);
 #endif

@@ -15633,9 +15633,9 @@ constexpr u32 kGuestDeclarationMaxElements = 64;
 constexpr size_t kGuestDeclarationMaxRecords = 4096;
 
 const VertexDeclarationRecord *GuestDeclarationLocked(u32 declaration_va) {
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx (2026-12-09): NFSMW's declarations are the game's own objects (CreateVertexDeclaration 8259C470), which
-  // its layer records by address (src/nfsmw_motor/shaders.cpp).
+  // its layer records by address (src/nfsmw_motor/shaders.cpp). nfscarbon-nx: Carbon's layer the same (826E5D38).
   return FindVertexDeclarationLocked(declaration_va);
 #endif
   static const bool on = REXCVAR_GET(renut_guest_declaration_read);
@@ -15649,7 +15649,7 @@ const VertexDeclarationRecord *GuestDeclarationLocked(u32 declaration_va) {
   if (!bytes)
     return nullptr;
   const auto *words = reinterpret_cast<const be_u32 *>(bytes);
-#if !defined(NFSMW_MOTOR_BASE)  // (NFSMW returned above)
+#if !defined(RENUT_GAME_D3D)  // (NFSMW and Carbon returned above)
   if ((u32(words[0]) & d3d::kCommonTypeMask) != u32(d3d::ResourceType::VertexDeclaration))
     return nullptr;
 #endif
@@ -17300,6 +17300,10 @@ void CensusDraw(const u8 *device_state, const DrawCall &call, const Targets &tar
   // nfsmw-nx (2026-12-09): NFSMW's unread private words (backend/queued.cpp kDeltaPrivateUnread*).
   state = XXH3_64bits_withSeed(device_state + kCensusTailBegin, 10496 - kCensusTailBegin, state);
   state = XXH3_64bits_withSeed(device_state + 11392, d3d::kDeviceSnapshotSize - 11392, state);
+#elif defined(NFSCARBON_MOTOR)
+  // nfscarbon-nx: Carbon's unread private words (backend/queued.cpp kDeltaPrivateUnread*: 0x2A00-0x2CC0).
+  state = XXH3_64bits_withSeed(device_state + kCensusTailBegin, 0x2A00 - kCensusTailBegin, state);
+  state = XXH3_64bits_withSeed(device_state + 0x2CC0, d3d::kDeviceSnapshotSize - 0x2CC0, state);
 #else
   state = XXH3_64bits_withSeed(device_state + kCensusTailBegin, 10880 - kCensusTailBegin, state);
   state = XXH3_64bits_withSeed(device_state + 11776, d3d::kDeviceSnapshotSize - 11776, state);  // katamari-nx: a chunk boundary (backend/queued.cpp)
@@ -32366,7 +32370,7 @@ bool FrontBufferWrittenLocked(u32 texture_va) {
 // was shown whole (its frame in a corner of the window). Only a rect from the corner, inside the texture.
 PresentImage FrontBufferImageLocked(u32 texture_va, const i32 scaler[4]) {
   PresentImage image = FrontBufferImageLocked(texture_va);
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   const HostTexture *texture = image.texture ? FindPresentTextureLocked(texture_va) : nullptr;  // nfsmw-nx
 #else
   const HostTexture *texture = image.texture ? FindHostTextureLocked(texture_va) : nullptr;
@@ -32393,7 +32397,7 @@ PresentImage FrontBufferImageLocked(u32 texture_va, const i32 scaler[4]) {
 PresentImage FrontBufferImageLocked(u32 texture_va) {
   NoteScanOut(texture_va);  // ssasr-nx (2026-12-01, ssasr_scanout_rows_handover)
   PresentImage image;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   HostTexture *texture = FindPresentTextureLocked(texture_va);  // nfsmw-nx: the resolve through another header too
 #else
   HostTexture *texture = FindHostTextureLocked(texture_va);
