@@ -1687,6 +1687,11 @@ constexpr u32 kDeltaUnreadEnd = kDeltaVertexF - 0x300;  // 0x480: the fetch cons
 // the fences (+10376..+10400) and the blocks byte (+10432, ZPass and tiling) in the chunk from 0x2880, read; from 0x2900
 // to the chunk before the vertex declaration's (+11408), unread.
 constexpr u32 kDeltaPrivateUnreadBegin = 10496, kDeltaPrivateUnreadEnd = 11392;
+#elif defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-21): Carbon's packets end at 0x29F0 (m_PointPacket, d3d_carbon.h), its private words (the
+// creation thread, the fences, the flags: 0x2A08-0x2A3F) follow; unread from the first chunk past the packets, 0x2A00,
+// to the last chunk boundary before the private render state (0x2CE8, render/draw.h FieldOfOffset): 0x2CC0.
+constexpr u32 kDeltaPrivateUnreadBegin = 0x2A00, kDeltaPrivateUnreadEnd = 0x2CC0;
 #else
 constexpr u32 kDeltaPrivateUnreadBegin = 10880, kDeltaPrivateUnreadEnd = 11776;
 #endif
@@ -1694,7 +1699,7 @@ constexpr bool DeltaChunkRead(u32 i) {
   const u32 at = DeltaChunkOffset(i);
   return !(at < kDeltaUnreadEnd || (at >= kDeltaPrivateUnreadBegin && at + 64 <= kDeltaPrivateUnreadEnd));
 }
-static_assert(kDeltaUnreadEnd == 0x480 && kDeltaUnreadEnd % kDeltaUnitBytes == 0);
+static_assert(kDeltaUnreadEnd == u32(offsetof(d3d::Device, m_Constants)) && kDeltaUnreadEnd % kDeltaUnitBytes == 0);
 static_assert((kDeltaPrivateUnreadBegin - kDeltaTailBegin) % kDeltaUnitBytes == 0 &&
               (kDeltaPrivateUnreadEnd - kDeltaTailBegin) % kDeltaUnitBytes == 0);
 static_assert(d3d::kDeviceOffsetVertexDeclaration >= kDeltaPrivateUnreadEnd);
@@ -1714,6 +1719,8 @@ constexpr DeltaChunkList kDeltaAllChunks = MakeDeltaChunkList(false);
 constexpr DeltaChunkList kDeltaReadChunks = MakeDeltaChunkList(true);
 #if defined(NFSMW_MOTOR_BASE)
 static_assert(kDeltaReadChunks.count == 43);  // nfsmw-nx: 12 fetch chunks and 31 of the tail's 45
+#elif defined(NFSCARBON_MOTOR)
+static_assert(kDeltaReadChunks.count == 40);  // nfscarbon-nx: 12 fetch chunks and 28 of the tail's 39
 #else
 static_assert(kDeltaReadChunks.count == 39);  // N&B (SA2 40; bangaio-nx's XDK 20209: 40)
 #endif

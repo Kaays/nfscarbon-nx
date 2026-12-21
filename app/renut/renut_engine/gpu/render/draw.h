@@ -344,6 +344,63 @@ static_assert(d3d::kDeviceOffsetBlocks >= 0x2820 && d3d::kDeviceOffsetBlocks < d
               d3d::kDeviceOffsetViewport < d3d::kDeviceOffsetScissorRect &&
               d3d::kDeviceOffsetClipPlanes + 6 * 16 == d3d::kDeviceOffsetPixelShader &&
               d3d::kDeviceOffsetPredication + 8 == d3d::kDeviceSnapshotSize);
+#elif defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-21, docs/deko3d-port.md): Carbon's device (d3d_carbon.h): the default boundaries with Carbon's
+// shifts, 0x80 below the public part and 0x110 below the private render state and the bound objects. The device's own
+// FVF declaration, if Carbon's XDK keeps one, would lie at Katamari's 0x2F98 less 0x110; its bytes count as the
+// declaration and the tail (more draws see a change, never fewer).
+constexpr u32 kDeviceOwnDeclarationBegin = 0x2E88, kDeviceOwnDeclarationEnd = 0x2E88 + 52 + 15 * 12;
+constexpr u32 FieldOfOffset(u32 at) {
+  if (at < 0x400)
+    return 0;
+  if (at >= kDeviceOwnDeclarationBegin && at < kDeviceOwnDeclarationEnd)
+    return kFieldDecl | kFieldTail;
+  if (at < 0x670)
+    return kFieldFetch;
+  if (at < 0x700)
+    return kFieldVertexFetch;
+  if (at < 0x2700)
+    return 0;  // the float constants: by group (m_Pending)
+  if (at < 0x2800)
+    return kFieldBools;
+  if (at < 0x2840)
+    return kFieldDest;
+  if (at < 0x28E8)
+    return kFieldViewPackets;
+  if (at >= d3d::kDeviceOffsetVtxCntl && at < d3d::kDeviceOffsetVtxCntl + 4)
+    return kField29C0;
+  if (at < 0x2A00)
+    return kFieldMisc;
+  if (at < 0x2CE8)
+    return kFieldUnread;
+  if (at >= d3d::kDeviceOffsetVertexDeclaration && at < d3d::kDeviceOffsetVertexDeclaration + 4)
+    return kFieldDecl;
+  if (at < 0x2DE8)
+    return kFieldPrivate;
+  if (at < d3d::kDeviceOffsetIndexBuffer)
+    return kFieldTail;
+  if (at < d3d::kDeviceOffsetRenderTargets)
+    return kFieldIndex;
+  if (at < d3d::kDeviceOffsetStreamSources)
+    return kFieldTargets;
+  if (at < d3d::kDeviceOffsetTextures)
+    return kFieldStreams;
+  if (at < d3d::kDeviceOffsetTextures + 4 * d3d::kTextureFetchSlots)
+    return kFieldTexWords;
+  if (at < 0x306C)  // the viewport and what follows it, up to SetScissorRect's RECT
+    return kFieldTail;
+  if (at < d3d::kDeviceOffsetPixelShader)
+    return kFieldScissor;
+  if (at < d3d::kDeviceOffsetVertexShader + 4)
+    return kFieldShaders;
+  if (at < d3d::kDeviceOffsetPredication)
+    return kFieldTail;
+  return kFieldPredication;
+}
+static_assert(d3d::kDeviceOffsetVtxCntl == 0x2940 && d3d::kDeviceOffsetVertexDeclaration >= 0x2CE8 &&
+              d3d::kDeviceOffsetVertexDeclaration < 0x2DE8 && 0x306C + 16 == d3d::kDeviceOffsetPixelShader &&
+              d3d::kDeviceOffsetTextures + 4 * d3d::kTextureFetchSlots == d3d::kDeviceOffsetViewport &&
+              kDeviceOwnDeclarationEnd <= d3d::kDeviceOffsetIndexBuffer);
 #else
 constexpr u32 kDeviceOwnDeclarationBegin = 0x2F98, kDeviceOwnDeclarationEnd = 0x2F98 + 52 + 15 * 12;
 constexpr u32 FieldOfOffset(u32 at) {
@@ -431,8 +488,14 @@ struct alignas(64) ChainSeqCounter {
 };
 inline ChainSeqCounter g_chain_seq_counter;
 inline uint64_t NextChainSeq() { return ++g_chain_seq_counter.value; }
+#if defined(NFSCARBON_MOTOR)
+// nfscarbon-nx: Carbon's float constants start 0x80 lower (d3d_carbon.h): the head is 0x700 bytes, the tail from 0x2700.
+constexpr u32 kChainHeadChunks = 28;
+constexpr u32 kChainTailBegin = 0x2700;
+#else
 constexpr u32 kChainHeadChunks = 30;
 constexpr u32 kChainTailBegin = 10112;
+#endif
 // The chain chunk of a device byte outside the float constants.
 constexpr u32 ChainChunkOf(u32 device_offset) {
   return device_offset < kChainTailBegin ? device_offset / 64 : kChainHeadChunks + (device_offset - kChainTailBegin) / 64;

@@ -347,8 +347,13 @@ constexpr u32 kChainFirstFetchChunk = kFetchBegin / kChunkBytes;
 static_assert(kFetchBegin % kChunkBytes == 0 && kChainFirstFetchChunk + kFetchChunks == kChainHeadChunks &&
               kTailBegin == kChainTailBegin && kChainHeadChunks + kTailChunks <= 128);
 // banjo-nx (2026-10-26): as shifts (a loop over the chunks before): the fetch constants' up by 18, the tail's from 30.
+#if defined(NFSCARBON_MOTOR)
+static_assert(kFetchChunks == 12 && kChainFirstFetchChunk == 16 && kChainHeadChunks == 28 &&
+              kChainHeadChunks + kPlainChunks - kFetchChunks <= 128);  // nfscarbon-nx: Carbon's constants at 0x400
+#else
 static_assert(kFetchChunks == 12 && kChainFirstFetchChunk == 18 && kChainHeadChunks == 30 &&
               kChainHeadChunks + kPlainChunks - kFetchChunks <= 128);
+#endif
 // sasrt-nx (2026-12-03): the plain chunks holding the vertex fetch constants 64-95 (render/draw.h kSasrtKickFetchFirst:
 // chunks 8-11), for NewOp's kick ranges.
 constexpr u32 kSasrtVertexFetchFirstChunk = kSasrtKickFetchFirst * 8 / kChunkBytes;
@@ -1074,7 +1079,9 @@ uint64_t ChangedChunks(const u8 *device, u8 *shadow) {
 // TakeLastChunk takes any of the three (a port at another XDK changes d3d.h's snapshot size, not this).
 // Port 748 (blacklight_reswitch, 2026-11-27): XDK 2.0.7978's is 12,720 bytes (0x31B0), as N&B's title update 3: 48 bytes,
 // three vectors.
-static_assert(kLastChunkBytes == 24 || kLastChunkBytes == 32 || kLastChunkBytes == 40 || kLastChunkBytes == 48,
+// nfscarbon-nx: Carbon's snapshot (0x3090) leaves 16 bytes, one vector.
+static_assert(kLastChunkBytes == 16 || kLastChunkBytes == 24 || kLastChunkBytes == 32 || kLastChunkBytes == 40 ||
+                  kLastChunkBytes == 48,
               "TakeLastChunk's loads");
 inline uint64_t TakeChunk(const u8 *device, u8 *shadow) {
 #if defined(__aarch64__)
@@ -1095,7 +1102,13 @@ inline uint64_t TakeChunk(const u8 *device, u8 *shadow) {
 }
 inline uint64_t TakeLastChunk(const u8 *device, u8 *shadow) {
 #if defined(__aarch64__)
-  if constexpr (kLastChunkBytes == 24) {
+  if constexpr (kLastChunkBytes == 16) {
+    // nfscarbon-nx: one vector.
+    const uint8x16_t a0 = vld1q_u8(device);
+    const uint8x16_t d0 = veorq_u8(a0, vld1q_u8(shadow));
+    vst1q_u8(shadow, a0);
+    return uint64_t(vmaxvq_u8(d0) != 0);
+  } else if constexpr (kLastChunkBytes == 24) {
     // S4ep1-nx (port 196): 16 bytes as a vector, the last 8 as one word.
     const uint8x16_t a0 = vld1q_u8(device);
     const uint8x16_t d0 = veorq_u8(a0, vld1q_u8(shadow));
@@ -1375,7 +1388,7 @@ size_t CopyState(HostCommandBuffer &buffer, const u8 *device, uint64_t plain_dir
 // draws of the first mission had no targets and were dropped, without a word. Now: the words that differ from the device
 // at Begin are the recording's, the others come from the running device. Float constants are apart: vs_set, ps_set.
 constexpr u32 kInheritTailBegin = u32(offsetof(d3d::Device, m_Constants)) + 0x2300;  // 0x2780, after both float blocks
-static_assert(kInheritTailBegin == 0x2780);
+static_assert(kInheritTailBegin == kChainTailBegin);  // 0x2780 (Carbon: 0x2700)
 
 // blur-nx (2026-11-11, CPU batch 2): the words that differ from the device at Begin, 128 bytes (one set_words word) at a
 // time. The console race profile of the LTO+PGO build had this scan, inlined into NewOp, at about 5 % of a core on the
