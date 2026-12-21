@@ -22,6 +22,7 @@
 #include <chrono>
 #include <thread>
 
+#include <rex/cvar.h>
 #include <rex/frame_latency.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
@@ -41,6 +42,8 @@
 #include "renut_engine/gpu/render/surfaces.h"
 #include "renut_engine/gpu/render/textures.h"
 #include "renut_engine/perf/frame_stats.h"
+
+REXCVAR_DECLARE(int32_t, carbon_gpu_fps_cap);  // renderer.cpp: the video menu's FPS Limit
 
 namespace nfscarbon::switch_port {
 bool Deko3dRendererActive();  // src/nfscarbon_switch.cpp: nfscarbon_renderer == "deko3d"
@@ -126,6 +129,32 @@ constexpr u32 kLastFlipVblank = 0x3F34;  // the vblank the last frame was (or wi
 // the front buffer's address for a flip by register (0: the GPU's wait is released instead).
 thread_local u32 t_present_param = 0;
 thread_local bool t_present_seen = false;
+
+// The video menu's FPS Limit (carbon_gpu_fps_cap, read every frame), as the default renderer holds it
+// (renderer.cpp's frame rate cap): the game thread waits at Swap for its frame's time; a frame more than two periods
+// late starts over from now without waiting. The default renderer's own cap is never reached in this mode (the
+// guest-only graphics system's vblank runs at 1 kHz for it), so without this the menus ran at 60 at every setting.
+// The wait is counted as the frame limiter's (frame_stats source 3).
+void LimitFrameRate() {
+  const int32_t cap = REXCVAR_GET(carbon_gpu_fps_cap);
+  static double next = 0.0;  // the game's one drawing thread
+  if (cap <= 0) {
+    next = 0.0;
+    return;
+  }
+  using clock = std::chrono::steady_clock;
+  const auto seconds = [] { return std::chrono::duration<double>(clock::now().time_since_epoch()).count(); };
+  const double period = 1.0 / double(cap);
+  const double t = seconds();
+  if (next == 0.0 || t - next > period * 2.0)
+    next = t;
+  else
+    next += period;
+  if (t < next) {
+    std::this_thread::sleep_for(std::chrono::duration<double>(next - t));
+    renut::frame_stats::OnGameThreadWait((seconds() - t) * 1000.0, 3);
+  }
+}
 }  // namespace
 
 }  // namespace nfscarbon::d3d
@@ -234,6 +263,7 @@ extern "C" REX_FUNC(sub_826E3A28) {
   }
   Count(Counter::kSwap);
   MaybeReport(ctx.r3.u32);
+  LimitFrameRate();
   renut::frame_stats::OnGameFrame();
   rex::latency::NoteGuestSwap();
   const uint64_t swap = rex::latency::SwapCount();

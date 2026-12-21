@@ -157,6 +157,19 @@ B620001712A55EB1, reads POSITION5 and POSITION6, inputs Renut's vertex input loc
 stage input location assignment"): to be fixed in XenosRecomp. Later: every container of the game's files (not only
 those one run captured), and the installer page making the package from the player's files.
 
+## First picture (2026-12-21)
+
+With the 81 captured shaders (deko3d_glsl.bin beside the NRO) the menus, loading screens, the garage and the race start
+drew correctly (the player's videos). Open:
+- **FPS Limit**: the video menu's carbon_gpu_fps_cap is the default renderer's (renderer.cpp); in this mode the
+  guest-only system's vblank is 1 kHz and nothing held the game: the menus ran at 54-60 at "30". The layer now holds the
+  game thread at Swap as renderer.cpp does (`LimitFrameRate`, counted as the frame limiter's wait). The menu's other
+  renderer rows (anisotropy, resolution, mirror at half rate) are still the default renderer's only.
+- **Race geometry**: right at the countdown, then within seconds stretched, spiky polygons, the player's car torn, the
+  road mostly untextured grey. Cause not known yet.
+- **Race speed**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
+  uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run. A stack profile is next.
+
 ## Steps
 
 1. **Trace** (`app/src/d3d_trace_hook.cpp`, `nfscarbon_d3d_trace = true`): every candidate is wrapped, counted and
