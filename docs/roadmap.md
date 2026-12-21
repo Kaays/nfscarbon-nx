@@ -118,3 +118,11 @@ not the game's own flash at speedtrap checkpoints and lap crossings: that one is
 Likely a render target or resolve read before it is written (stale or cleared contents for one frame), or a
 post-processing pass (bloom, exposure) getting a wrong value for a frame. `carbon_gpu_dump_frame_interval` around the
 moment, or a short video at 60 fps, would help find which pass it is.
+
+## 11. Most Wanted's new in-game menu
+
+**Waiting (asked for 2026-12-21, after the deko3d renderer).** nfsmw-nx v2's game menu (its `app/src/game_menu.cpp`,
+`nfsmw/nfsmw_menu_ajustes.cpp` and panels, about 3,800 lines; GPL-3.0, its code approved for this port) is much better
+than the menu that L+R+Right opens here. **Size: large.** It is tied to Most Wanted's app, settings file and panels:
+each row has to be mapped to Carbon's settings, for both renderers. Left until the deko3d renderer draws races
+correctly, so the renderer rows are mapped once.
