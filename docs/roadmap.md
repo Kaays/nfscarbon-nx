@@ -124,5 +124,6 @@ moment, or a short video at 60 fps, would help find which pass it is.
 **Waiting (asked for 2026-12-21, after the deko3d renderer).** nfsmw-nx v2's game menu (its `app/src/game_menu.cpp`,
 `nfsmw/nfsmw_menu_ajustes.cpp` and panels, about 3,800 lines; GPL-3.0, its code approved for this port) is much better
 than the menu that L+R+Right opens here. **Size: large.** It is tied to Most Wanted's app, settings file and panels:
-each row has to be mapped to Carbon's settings, for both renderers. Left until the deko3d renderer draws races
-correctly, so the renderer rows are mapped once.
+each row has to be mapped to Carbon's settings. The default renderer is to be removed (the player's decision,
+2026-12-21), so its rows are mapped to the deko3d renderer's settings only. Left until the deko3d renderer draws
+races correctly.

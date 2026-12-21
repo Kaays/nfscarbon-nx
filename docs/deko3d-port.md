@@ -157,6 +157,12 @@ B620001712A55EB1, reads POSITION5 and POSITION6, inputs Renut's vertex input loc
 stage input location assignment"): to be fixed in XenosRecomp. Later: every container of the game's files (not only
 those one run captured), and the installer page making the package from the player's files.
 
+## The default renderer goes (2026-12-21)
+
+The player's decision: the deko3d renderer replaces the default (Vulkan/NVK) renderer entirely; there will not be two.
+The default renderer stays only as the fallback until deko3d passes the checklist (races drawn correctly, at least its
+frame rate); then it is removed with Mesa/NVK, and the video menu's rows are the deko3d renderer's alone.
+
 ## First picture (2026-12-21)
 
 With the 81 captured shaders (deko3d_glsl.bin beside the NRO) the menus, loading screens, the garage and the race start
