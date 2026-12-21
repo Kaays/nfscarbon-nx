@@ -173,7 +173,15 @@ drew correctly (the player's videos). Open:
   renderer rows (anisotropy, resolution, mirror at half rate) are still the default renderer's only.
 - **Race geometry**: right at the countdown, then within seconds stretched, spiky polygons, the player's car torn, the
   road mostly untextured grey. Cause not known yet.
-- **Race speed**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
+- **Second run (FPS Limit fixed)**: 30/40/60 hold; the menu reaches 56 at 60 (the default renderer: 27 at stock
+  clocks); no audio gaps even at 9 fps. Race: about 4,000 draws a frame (menus about 430), the render thread 92-114 ms a
+  frame, the GPU 23-26 ms. Its stack profile: FastDrawLocked's own time 20 %, mutex waits 15 % (KickLocked's mutex,
+  about 16 kicks a frame, and malloc's lock), vertex and index hashing about 14 %, textures 8 %. Of 367,000 draws in
+  10 s, 211,000 take the range path because their index buffer was seen rewritten ("index dynamic"); 325 stale copies
+  caught. The corruption comes with movement and stops when the car stops: rewritten geometry drawn from an old copy
+  is the first suspect; a run with the verify switches (fast draw, device deltas, whole buffers, store cards, fetch
+  cache, chain reuse) is to tell which part.
+- **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
   uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run. A stack profile is next.
 
 ## Steps
