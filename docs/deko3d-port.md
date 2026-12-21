@@ -33,7 +33,7 @@ Map (USA addresses; "?" = not confirmed on the console). Three trace runs on 202
 | DrawVertices 82593A10 | 826DECF8 | trace: quad lists, count 4 |
 | DrawIndexedVertices 82593C50 | 826DF0E8 | trace: triangle lists, ~2000 per race frame |
 | BeginVertices 825932D8 | 826DE220 | trace: (prim, count, stride) |
-| BeginIndexedVertices 82593600 | 826DE6C8 | trace: quad lists from one game caller, rare |
+| DrawVerticesUP 82593588 | 826DE6C8 | trace: quad lists from one game caller, rare; read 2026-12-21: BeginVertices 826DE220 + memcpy + the ring's end, so it goes through BeginVertices' hook (it was listed as BeginIndexedVertices) |
 | ClearF 8259A500 | 826F3EB0 | trace: flags 0x3F, rect, color, Z |
 | Resolve 82592538 | 826F4860 | trace: flags 0x300, rect, dest texture |
 | Swap 825989D8 | 826E3A28 | VdSwap returns into it; (dev, the two front buffers in turn) |
@@ -77,7 +77,15 @@ hooks at Carbon's addresses (USA addresses; the codegen translates them for each
   thread has read the earlier work. CBlocker_Check 826E0250 waits for the render thread instead of counting to the
   hang handler: `src/ring_wait_hook.cpp` hands over to the layer with this renderer chosen.
 - **Tiling**: BeginTiling 826F19A8 / EndTiling 826F1F08: the scene drawn once at full size, EndTiling's resolves
-  queued. Carbon's deferred tiling blocks (Most Wanted's 825AAC08) still to be found.
+  queued. Carbon's deferred tiling blocks (read 2026-12-21): with dev+0x2A3C & 2 the draws put their DRAW_INDX in
+  lists at dev+0x32A0 (grown by 826DAA40; also 0x32B4, 0x32C8, 0x32DC) instead of the ring; EndTiling and 827063D0
+  hand them to a worker thread through the interrupt callback 82706208 (it stores its parameter at dev+0x2A98 and
+  sets the event at dev+0x2BE0 + 0x38 * dev+0x2BBC). Nobody runs that callback with this renderer (the scene is
+  drawn once), so the worker is never woken; whether anything waits for it (Most Wanted's BlockUntilIdle did, on
+  825AAC08's counter) is still to be checked on the console.
+- **Draws, clears and resolves in code** (`carbon_d3d_draw.cpp`): DrawIndexedVertices, DrawVertices, BeginVertices,
+  ClearF (Carbon's Resolve clears by itself, it does not call ClearF, so every ClearF is queued), Resolve,
+  BeginTiling and EndTiling, with the arguments read in each function (the same as Most Wanted's).
 - **Clears and resolves**: ClearF 826F3EB0, Resolve 826F4860 queued.
 - **Present**: Swap 826E3A28 runs (counts, fences, VdSwap's packets) and the frame goes to the render thread;
   InsertCallback 826DC320: callbacks run when the render thread gets there, except EndTiling's worker 82706208.
