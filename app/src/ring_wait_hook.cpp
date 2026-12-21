@@ -54,7 +54,7 @@ extern "C" void __imp__sub_826E0250(PPCContext& __restrict ctx, uint8_t* base);
 // for every caller (nothing reads the ring, so there is no read pointer to watch).
 namespace nfscarbon::d3d {
 bool Active();
-bool WaitStep();
+bool WaitStep(uint32_t caller, uint32_t blocker);
 }  // namespace nfscarbon::d3d
 #endif
 
@@ -79,7 +79,7 @@ bool Enabled() {
 extern "C" REX_FUNC(sub_826E0250) {
 #ifdef NFSCARBON_DEKO3D_LAYER
   if (nfscarbon::d3d::Active()) {
-    ctx.r3.u64 = nfscarbon::d3d::WaitStep() ? 1 : 0;
+    ctx.r3.u64 = nfscarbon::d3d::WaitStep(uint32_t(ctx.lr), ctx.r3.u32) ? 1 : 0;
     return;
   }
 #endif

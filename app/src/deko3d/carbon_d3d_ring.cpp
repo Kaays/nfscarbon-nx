@@ -60,7 +60,47 @@ bool Ready() {
   return s.host_ready && !s.shutting_down.load(std::memory_order_acquire);
 }
 
-bool WaitStep() {
+namespace {
+std::atomic<uint64_t> g_counts[size_t(Counter::kCount)];
+std::atomic<int64_t> g_next_report_ns{0};
+std::atomic<uint32_t> g_last_wait_caller{0}, g_last_wait_blocker{0};
+std::atomic<u32> g_dev{0};
+}  // namespace
+
+void Count(Counter c) { g_counts[size_t(c)].fetch_add(1, std::memory_order_relaxed); }
+
+void MaybeReport(u32 dev) {
+  if (dev) g_dev.store(dev, std::memory_order_relaxed);
+  const int64_t now = std::chrono::steady_clock::now().time_since_epoch().count();
+  int64_t next = g_next_report_ns.load(std::memory_order_relaxed);
+  if (now < next) return;
+  if (!g_next_report_ns.compare_exchange_strong(next, now + 2'000'000'000LL)) return;
+  uint64_t n[size_t(Counter::kCount)];
+  for (size_t i = 0; i < size_t(Counter::kCount); ++i) n[i] = g_counts[i].exchange(0, std::memory_order_relaxed);
+  Device d = DeviceAt(g_dev.load(std::memory_order_relaxed));
+  u32 completed = 0, next_fence = 0, swaps = 0, flips = 0, vblanks = 0, last_flip = 0;
+  if (d) {
+    const u32 fb = d.W(kFenceCompletionBlock);
+    if (const auto *p = fb ? GuestPtr<const be_u32>(fb) : nullptr) completed = *p;
+    next_fence = d.W(kNextFence);
+    swaps = d.W(0x3F38);
+    flips = d.W(0x3F40);
+    vblanks = d.W(0x3F2C);
+    last_flip = d.W(0x3F34);
+  }
+  REXLOG_INFO("[deko3d_d3d] hooks in 2 s: fences {} callbacks {} waits {} (last from {:08X}, blocker {:08X}) syncs {} "
+              "swaps {} draws {} clears {} resolves {} | fence completed {:08X} next {:08X} | swaps {} shown {} "
+              "vblanks {} last shown at {}",
+              n[0], n[1], n[2], g_last_wait_caller.load(std::memory_order_relaxed),
+              g_last_wait_blocker.load(std::memory_order_relaxed), n[3], n[4], n[5], n[6], n[7], completed,
+              next_fence, swaps, flips, vblanks, last_flip);
+}
+
+bool WaitStep(uint32_t caller, uint32_t blocker) {
+  Count(Counter::kWait);
+  g_last_wait_caller.store(caller, std::memory_order_relaxed);
+  g_last_wait_blocker.store(blocker, std::memory_order_relaxed);
+  MaybeReport(0);
   RunReadyCallbacks();
   const auto start = std::chrono::steady_clock::now();
   const bool keep = render_thread::WaitForFenceProgress(std::chrono::milliseconds(2));
@@ -114,6 +154,8 @@ extern "C" REX_FUNC(sub_826DB748) {
   const u32 dev = ctx.r3.u32;
   __imp__sub_826DB748(ctx, base);
   if (!Active()) return;
+  Count(Counter::kFence);
+  MaybeReport(dev);
   Device d = DeviceAt(dev);
   if (!d) return;
   // What the host still reads of this stretch's guest memory, before the game is told it can reuse it: the vertices
@@ -133,6 +175,7 @@ extern "C" REX_FUNC(sub_826DC320) {
   const u32 fn = ctx.r5.u32, context = ctx.r6.u32;
   __imp__sub_826DC320(ctx, base);
   if (!Active()) return;
+  Count(Counter::kInsertCallback);
   if (fn && fn != kTilingWorkerCallback) InsertCallback(fn, context);
 }
 
@@ -160,6 +203,8 @@ extern "C" REX_FUNC(sub_826E3510) {
     return;
   }
   const u32 dev = ctx.r3.u32;
+  Count(Counter::kSync);
+  MaybeReport(dev);
   t_present_seen = false;
   __imp__sub_826E3510(ctx, base);
   Device d = DeviceAt(dev);
@@ -187,6 +232,8 @@ extern "C" REX_FUNC(sub_826E3A28) {
     __imp__sub_826E3A28(ctx, base);
     return;
   }
+  Count(Counter::kSwap);
+  MaybeReport(ctx.r3.u32);
   renut::frame_stats::OnGameFrame();
   rex::latency::NoteGuestSwap();
   const uint64_t swap = rex::latency::SwapCount();

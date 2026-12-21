@@ -73,6 +73,13 @@ inline void WriteGuest32(u32 va, u32 value) {
 
 // CBlocker_Check's step with this renderer (src/ring_wait_hook.cpp hands over to it): runs the callbacks that are due
 // and waits up to 2 ms for the render thread to complete something. Returns whether the caller keeps waiting.
-bool WaitStep();
+// `caller` is the return address of the wait loop (its log line; 2026-12-21 first boot: the game stopped after one frame).
+bool WaitStep(uint32_t caller, uint32_t blocker);
+
+// Counters of the layer's hooks, logged every 2 s from the hooks themselves ([deko3d_d3d] hooks), while the game runs
+// this renderer. A summary that stops says the game stopped calling Direct3D's waits, fences and presents.
+enum class Counter { kFence, kInsertCallback, kWait, kSync, kSwap, kDraw, kClear, kResolve, kCount };
+void Count(Counter c);
+void MaybeReport(u32 dev);
 
 }  // namespace nfscarbon::d3d

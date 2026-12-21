@@ -112,6 +112,7 @@ extern "C" REX_FUNC(sub_826DF0E8) {
     __imp__sub_826DF0E8(ctx, base);
     return;
   }
+  Count(Counter::kDraw);
   const PendingMasks before = ReadMasks(d);
   __imp__sub_826DF0E8(ctx, base);
   NoteFlushed(before);
@@ -137,6 +138,7 @@ extern "C" REX_FUNC(sub_826DECF8) {
     __imp__sub_826DECF8(ctx, base);
     return;
   }
+  Count(Counter::kDraw);
   const PendingMasks before = ReadMasks(d);
   __imp__sub_826DECF8(ctx, base);
   NoteFlushed(before);
@@ -177,6 +179,7 @@ extern "C" REX_FUNC(sub_826DE220) {
 // void ClearF(dev r3, DWORD Flags r4, const D3DRECT *pRect r5, const D3DVECTOR4 *pColor r6, float Z f1,
 //             DWORD Stencil r8) [826F3EB0]. Flags: 0x1-0x8 targets 0-3, 0x10 Z, 0x20 stencil.
 extern "C" REX_FUNC(sub_826F3EB0) {
+  if (Active()) Count(Counter::kClear);
   if (Active() && Ready()) {
     ClearRect rect;
     const bool with_rect = ReadRect(ctx.r5.u32, rect);
@@ -191,6 +194,7 @@ extern "C" REX_FUNC(sub_826F3EB0) {
 //     const D3DPOINT *pDestPoint r7, DestLevel r8, DestSliceOrFace r9, const D3DVECTOR4 *pClearColor r10,
 //     float ClearZ f1 (its slot: argument 8), DWORD ClearStencil (argument 9), pParameters (argument 10)) [826F4860]
 extern "C" REX_FUNC(sub_826F4860) {
+  if (Active()) Count(Counter::kResolve);
   if (Active() && Ready()) {
     ClearRect rect;
     const bool with_rect = ReadRect(ctx.r5.u32, rect);
