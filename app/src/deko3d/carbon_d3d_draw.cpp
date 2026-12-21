@@ -20,8 +20,12 @@
 //     Z f1, stencil = argument 9 on the stack): the copy and its clear.
 //   - BeginTiling 826F19A8 (dev r3, flags r4, count r5, rects r6) / EndTiling 826F1F08: the host has no EDRAM; the
 //     targets cover every tile and the scene is drawn once. EndTiling's resolves by tile go through Resolve's hook.
-// Still to do: whether Carbon's deferred tiling blocks (dev+0x32A0 / 0x32B4 / 0x32C8 / 0x32DC lists, handed to a
-// worker thread by 827063D0's interrupt) need anything (Most Wanted's 825AAC08 counter).
+//   - 827063D0 (dev r3, ...): hands the deferred tiling blocks (dev+0x32A0 / 0x32B4 / 0x32C8 / 0x32DC lists) to a
+//     worker thread that a GPU interrupt wakes (callback 82706208), and raises the blocks in flight, dev+0x2A78
+//     (826DB9C8 with r7 = 1), which only that worker lowers. Nobody replays them here (the scene is drawn once) and no
+//     interrupt wakes the worker, so the count never went down and BlockUntilIdle 826DC188, which spins while it is not
+//     zero, held the game's thread at 100 % after its first frame (2026-12-21, the stack profile: sub_826DBFC0 of the
+//     collector's edition). As nfsmw-nx does at 825AAC08: the count is left as it was.
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -99,6 +103,7 @@ extern "C" void __imp__sub_826F3EB0(PPCContext &__restrict ctx, uint8_t *base);
 extern "C" void __imp__sub_826F4860(PPCContext &__restrict ctx, uint8_t *base);
 extern "C" void __imp__sub_826F19A8(PPCContext &__restrict ctx, uint8_t *base);
 extern "C" void __imp__sub_826F1F08(PPCContext &__restrict ctx, uint8_t *base);
+extern "C" void __imp__sub_827063D0(PPCContext &__restrict ctx, uint8_t *base);
 
 // void DrawIndexedVertices(dev r3, -, -, UINT StartIndex r6, UINT IndexCount r7) [826DF0E8]
 extern "C" REX_FUNC(sub_826DF0E8) {
@@ -258,4 +263,18 @@ extern "C" REX_FUNC(sub_826F1F08) {
     SetTilingExtentLocked(0, 0);
     SetTilesLocked(nullptr, 0);
   });
+}
+
+// 827063D0(dev r3, ...): the deferred tiling blocks to the worker (see the top of this file). The blocks in flight,
+// dev+0x2A78, are left as they were.
+extern "C" REX_FUNC(sub_827063D0) {
+  if (!Active()) {
+    __imp__sub_827063D0(ctx, base);
+    return;
+  }
+  constexpr u32 kBlocksInFlight = 0x2A78;
+  Device d = DeviceAt(ctx.r3.u32);
+  const u32 in_flight = d ? d.W(kBlocksInFlight) : 0;
+  __imp__sub_827063D0(ctx, base);
+  if (d) d.SetW(kBlocksInFlight, in_flight);
 }

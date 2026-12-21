@@ -81,8 +81,11 @@ hooks at Carbon's addresses (USA addresses; the codegen translates them for each
   lists at dev+0x32A0 (grown by 826DAA40; also 0x32B4, 0x32C8, 0x32DC) instead of the ring; EndTiling and 827063D0
   hand them to a worker thread through the interrupt callback 82706208 (it stores its parameter at dev+0x2A98 and
   sets the event at dev+0x2BE0 + 0x38 * dev+0x2BBC). Nobody runs that callback with this renderer (the scene is
-  drawn once), so the worker is never woken; whether anything waits for it (Most Wanted's BlockUntilIdle did, on
-  825AAC08's counter) is still to be checked on the console.
+  drawn once), so the worker is never woken. Checked on the console (2026-12-21): 827063D0 also raises the blocks in
+  flight, dev+0x2A78 (826DB9C8 with r7 = 1), which only that worker lowers, and BlockUntilIdle 826DC188 spins while
+  it is not zero: the first boot stopped after one frame with the game's thread at 100 % there (stack profile,
+  sub_826DBFC0 in the collector's edition). As Most Wanted's 825AAC08, the layer leaves the count as it was
+  (`carbon_d3d_draw.cpp`, hook at 827063D0).
 - **Draws, clears and resolves in code** (`carbon_d3d_draw.cpp`): DrawIndexedVertices, DrawVertices, BeginVertices,
   ClearF (Carbon's Resolve clears by itself, it does not call ClearF, so every ClearF is queued), Resolve,
   BeginTiling and EndTiling, with the arguments read in each function (the same as Most Wanted's).
