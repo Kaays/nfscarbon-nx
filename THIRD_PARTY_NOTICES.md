@@ -53,6 +53,11 @@ Built only with `NFSCARBON_DEKO3D=ON` (`docs/deko3d-port.md`). Vendored in `app/
 | [uam](https://github.com/devkitPro/uam) by fincs, the patched copy those projects use (`app/thirdparty/uam`; `mesa-imported/` is Mesa's code) | zlib-style (`LICENSE`); Mesa's files MIT |
 | [deko3d](https://github.com/devkitPro/deko3d) by fincs, linked from devkitPro | zlib |
 
+The shader chain's PC tools are fetched and built by `tools/deko3d_tools.sh` into `out/` (never committed):
+[DXC](https://github.com/microsoft/DirectXShaderCompiler) as prebuilt by [renderbag/dxc-bin](https://github.com/renderbag/dxc-bin)
+(University of Illinois/NCSA Open Source License, LLVM), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross)
+(Apache-2.0) and uam above. `tools/deko3d_host_shader.py` and `tools/deko3d_glsl.py` come from nfsmw-nx (GPL-3.0).
+
 ### FFmpeg and libmspack (LGPL)
 
 This port modifies these files of the SDK's third-party tree; the modified copies are in `sdk/thirdparty`:
