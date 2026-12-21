@@ -129,8 +129,8 @@ constexpr size_t IndexOf(uint32_t address) {
 
 }  // namespace
 
-// RingSubmit, Fence, InsertCallback, Swap, SyncToPresentationInterval, the draws, BeginVertices, ClearF, Resolve and
-// Begin/EndTiling are no longer wrapped here: the deko3d layer (src/deko3d/carbon_d3d_*.cpp) hooks them, and one address can have only one hook (tools/direct_calls.py).
+// RingSubmit, Fence, InsertCallback, Swap, SyncToPresentationInterval, the draws, BeginVertices, ClearF, Resolve,
+// Begin/EndTiling, the shader and declaration creation, Destroy and the inner unlock are no longer wrapped here: the deko3d layer (src/deko3d/carbon_d3d_*.cpp) hooks them, and one address can have only one hook (tools/direct_calls.py).
 // The full sub_X name is written at each use: tools/direct_calls.py and tools/region_sources.py look for it.
 #define NFSCARBON_D3D_TRACE(name, address)                                            \
   extern "C" void __imp__##name(PPCContext& __restrict ctx, uint8_t* base);           \
@@ -140,14 +140,9 @@ constexpr size_t IndexOf(uint32_t address) {
     __imp__##name(ctx, base);                                                         \
   }
 
-NFSCARBON_D3D_TRACE(sub_826DCCB8, 0x826DCCB8)
 NFSCARBON_D3D_TRACE(sub_826E2F90, 0x826E2F90)
 NFSCARBON_D3D_TRACE(sub_826D63D0, 0x826D63D0)
 NFSCARBON_D3D_TRACE(sub_826D6560, 0x826D6560)
-NFSCARBON_D3D_TRACE(sub_826DD0B8, 0x826DD0B8)
 NFSCARBON_D3D_TRACE(sub_826E2C80, 0x826E2C80)
-NFSCARBON_D3D_TRACE(sub_826E5498, 0x826E5498)
-NFSCARBON_D3D_TRACE(sub_826E5900, 0x826E5900)
-NFSCARBON_D3D_TRACE(sub_826E5D38, 0x826E5D38)
 NFSCARBON_D3D_TRACE(sub_826DE6C8, 0x826DE6C8)
 NFSCARBON_D3D_TRACE(sub_826FCDE8, 0x826FCDE8)

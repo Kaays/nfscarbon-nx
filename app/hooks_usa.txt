@@ -17,3 +17,4 @@ src/options_menu_hook.cpp
 src/d3d_trace_hook.cpp
 src/deko3d/carbon_d3d_ring.cpp
 src/deko3d/carbon_d3d_draw.cpp
+src/deko3d/carbon_d3d_resources.cpp

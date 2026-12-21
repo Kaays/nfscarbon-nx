@@ -105,9 +105,14 @@ hooks at Carbon's addresses (USA addresses; the codegen translates them for each
   presentation interval, Swap); listed in `hooks_usa.txt` so each edition gets them translated, but not built until
   the engine is linked (`NFSCARBON_DEKO3D_LAYER`; until then codegen only sees their addresses as hooked: the weak
   original stays). The trace no longer wraps the five addresses this file hooks.
-- **Resources**: CreatePixelShader 826E5498, CreateVertexShader 826E5900 (the game's objects registered with the
-  renderer), CreateVertexDeclaration 826E5D38 (recorded by address: `FindVertexDeclarationLocked`), the inner
-  UnlockRect 826DD0B8 (lock-driven textures), D3DResource_Destroy 826DCCB8.
+- **Resources** (`carbon_d3d_resources.cpp`, read 2026-12-21): CreatePixelShader 826E5498 / CreateVertexShader
+  826E5900 take the contiguous container (flags 0x102A11xx, bit 0 for vertex shaders; virtual part copied into the
+  object at +0x28 / +0x368, physical part into physical memory): registered by the object's address with the
+  container (`RegisterGuestShaderContainer`). CreateVertexDeclaration 826E5D38: object of 0x38 + 12 n, count at
+  +0x18, elements at +0x34; recorded by address (`FindVertexDeclarationLocked`, defined there). The inner unlock
+  826DD0B8 (resource, base data, mip data; D3DTexture_UnlockRect 826E2F90 jumps to it with the texture): the
+  texture's ranges noted and `MarkTextureUnlockedLocked` queued. D3DResource_Destroy 826DCCB8: the host side
+  released behind the work that uses it.
 
 Open: whether Carbon's D3D records command buffers (the device has the field, 0x3354; 826F7060 sets it).
 
