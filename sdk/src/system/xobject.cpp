@@ -11,6 +11,8 @@
 
 #include <vector>
 
+#include <rex/kernel/guest_block_hook.h>
+#include <rex/system/xthread.h>
 #include <rex/chrono/clock.h>
 #include <rex/stream.h>
 #include <rex/system/kernel_state.h>
@@ -202,6 +204,9 @@ uint32_t XObject::TimeoutTicksToMs(int64_t timeout_ticks) {
 
 X_STATUS XObject::Wait(uint32_t wait_reason, uint32_t processor_mode, uint32_t alertable,
                        uint64_t* opt_timeout) {
+  // nfsmw-nx's SDK (the deko3d renderer): its hooks, null by default (rex/kernel/guest_block_hook.h, xthread.h).
+  rex::kernel::RunGuestBlockHook();
+  RunGuestWaitHook();
   auto wait_handle = GetWaitHandle();
   if (!wait_handle) {
     // Object doesn't support waiting.
@@ -235,6 +240,9 @@ X_STATUS XObject::Wait(uint32_t wait_reason, uint32_t processor_mode, uint32_t a
 X_STATUS XObject::SignalAndWait(XObject* signal_object, XObject* wait_object, uint32_t wait_reason,
                                 uint32_t processor_mode, uint32_t alertable,
                                 uint64_t* opt_timeout) {
+  // nfsmw-nx's SDK (the deko3d renderer): its hooks, null by default (rex/kernel/guest_block_hook.h, xthread.h).
+  rex::kernel::RunGuestBlockHook();
+  RunGuestWaitHook();
   auto timeout_ms = opt_timeout ? std::chrono::milliseconds(chrono::Clock::ScaleGuestDurationMillis(
                                       TimeoutTicksToMs(*opt_timeout)))
                                 : std::chrono::milliseconds::max();
@@ -262,6 +270,9 @@ X_STATUS XObject::SignalAndWait(XObject* signal_object, XObject* wait_object, ui
 X_STATUS XObject::WaitMultiple(uint32_t count, XObject** objects, uint32_t wait_type,
                                uint32_t wait_reason, uint32_t processor_mode, uint32_t alertable,
                                uint64_t* opt_timeout) {
+  // nfsmw-nx's SDK (the deko3d renderer): its hooks, null by default (rex/kernel/guest_block_hook.h, xthread.h).
+  rex::kernel::RunGuestBlockHook();
+  RunGuestWaitHook();
   std::vector<rex::thread::WaitHandle*> wait_handles(count);
   for (size_t i = 0; i < count; ++i) {
     wait_handles[i] = objects[i]->GetWaitHandle();

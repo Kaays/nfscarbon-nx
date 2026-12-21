@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include <rex/frame_latency.h>
 #include <rex/dbg.h>
 #include <rex/input/device_assignment.h>
 #include <rex/input/flags.h>
@@ -246,6 +247,9 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
 
 X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
   SCOPE_profile_cpu_f("hid");
+  // nfsmw-nx's SDK (rex/frame_latency.h): the frame latency probe; the late input delay only once a renderer sets one.
+  rex::latency::BeforeInputRead();
+  rex::latency::NoteInputRead();
   if (!assignment_) {
     return X_ERROR_DEVICE_NOT_CONNECTED;
   }

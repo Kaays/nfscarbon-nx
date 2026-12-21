@@ -19,6 +19,7 @@
 
 #include <fmt/format.h>
 
+#include <rex/kernel/guest_block_hook.h>
 #include <rex/chrono/clock.h>
 #include <rex/cvar.h>
 #include <rex/dbg.h>
@@ -135,6 +136,21 @@ bool XThread::IsInThread() {
 
 bool XThread::IsInThread(XThread* other) {
   return GetBoundCurrentXThread() == other;
+}
+
+// nfsmw-nx's SDK (culdcept-nx, 2026-11-19), for the deko3d renderer: a hook the renderer sets, run by a game thread as
+// it enters a wait or a sleep (XObject::Wait / SignalAndWait / WaitMultiple, XThread::Delay). The renderer runs the GPU
+// callbacks (D3DDevice_InsertCallback) its render thread has reached there: on the console the GPU runs them as an
+// interrupt whatever the game threads do. Game threads only, not the SDK's host threads. Null (the default): one load.
+static std::atomic<void (*)()> g_guest_wait_hook{nullptr};
+
+void SetGuestWaitHook(void (*hook)()) { g_guest_wait_hook.store(hook, std::memory_order_release); }
+
+void RunGuestWaitHook() {
+  void (*hook)() = g_guest_wait_hook.load(std::memory_order_acquire);
+  if (!hook) [[likely]] return;
+  XThread* thread = GetBoundCurrentXThread();
+  if (thread && thread->is_guest_thread()) hook();
 }
 
 XThread* XThread::GetCurrentThread() {
@@ -1075,6 +1091,9 @@ uint32_t XThread::SelfSuspend() {
 #endif
 
 X_STATUS XThread::Delay(uint32_t processor_mode, uint32_t alertable, uint64_t interval) {
+  // nfsmw-nx's SDK (the deko3d renderer): its hooks, null by default (rex/kernel/guest_block_hook.h, xthread.h).
+  rex::kernel::RunGuestBlockHook();
+  RunGuestWaitHook();
   int64_t timeout_ticks = interval;
   uint32_t timeout_ms;
   if (timeout_ticks > 0) {

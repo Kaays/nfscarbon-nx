@@ -452,4 +452,8 @@ class XHostThread : public XThread {
   std::function<int()> host_fn_;
 };
 
+// nfsmw-nx's SDK, for the deko3d renderer: a hook run by a game thread as it enters a wait or a sleep (null: none).
+void SetGuestWaitHook(void (*hook)());
+void RunGuestWaitHook();
+
 }  // namespace rex::system

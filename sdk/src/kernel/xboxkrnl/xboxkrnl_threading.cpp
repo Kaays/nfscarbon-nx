@@ -18,6 +18,7 @@
 #include <memory>
 #include <vector>
 
+#include <rex/kernel/guest_block_hook.h>
 #include <rex/chrono/clock.h>
 #include <rex/platform.h>
 #include <rex/thread.h>
@@ -392,6 +393,7 @@ u32 KeDelayExecutionThread_entry(u32 processor_mode, u32 alertable, mapped_u64 i
 }
 
 u32 NtYieldExecution_entry() {
+  rex::kernel::RunGuestBlockHook();  // nfsmw-nx's SDK (the deko3d renderer): null by default
   rex::thread::MaybeYield();
   return X_STATUS_SUCCESS;
 }

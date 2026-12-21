@@ -19,6 +19,7 @@
 #include <rex/filesystem/device.h>
 #include <rex/filesystem/devices/host_path_device.h>
 #include <rex/filesystem/devices/host_path_file.h>
+#include <rex/kernel/xboxkrnl/io_hooks.h>
 #include <rex/kernel/xboxkrnl/private.h>
 #include <rex/logging.h>
 #include <rex/memory.h>
@@ -77,6 +78,15 @@ REXCVAR_DEFINE_INT32(nfsmw_io_resumen_s, 15, "Filesystem",
                      "Cada cuantos segundos se escribe el resumen [io] (0 = nunca).");
 
 namespace rex::kernel::xboxkrnl {
+
+namespace {
+// io_hooks.h (nfsmw-nx's SDK, for the deko3d renderer): the hooks, null by default.
+std::atomic<BeforeOpenHook> g_before_open_hook{nullptr};
+std::atomic<BeforeReadHook> g_before_read_hook{nullptr};
+// Asynchronous reads queued or being read (nfscarbon_io_async), for WaitAsyncReadsOver.
+std::atomic<uint32_t> g_async_pendientes{0};
+}  // namespace
+
 using namespace rex::system;
 
 namespace {
@@ -535,6 +545,9 @@ u32 NtCreateFile_entry(mapped_u32 handle_out, u32 desired_access,
 
   // Compute path, possibly attrs relative.
   auto target_path = util::TranslateAnsiPath(REX_KERNEL_MEMORY(), object_name);
+  if (BeforeOpenHook hook = g_before_open_hook.load(std::memory_order_acquire)) {
+    hook(target_path);
+  }
   REXKRNL_IMPORT_TRACE(
       "NtCreateFile", "path={} access={:#x} attrs={:#x} share={:#x} disp={:#x} options={:#x}",
       target_path, (uint32_t)desired_access, (uint32_t)file_attributes, (uint32_t)share_access,
@@ -611,6 +624,24 @@ u32 NtOpenFile_entry(mapped_u32 handle_out, u32 desired_access,
                             open_options);
 }
 
+void SetBeforeOpenHook(BeforeOpenHook hook) { g_before_open_hook.store(hook, std::memory_order_release); }
+void SetBeforeReadHook(BeforeReadHook hook) { g_before_read_hook.store(hook, std::memory_order_release); }
+
+// Carbon's asynchronous reads carry no physical range here, so this waits for all of them: the same answer when none
+// is in flight (always with nfscarbon_io_async off, the default), and on the safe side otherwise.
+uint64_t WaitAsyncReadsOver(uint32_t physical_first, uint32_t length, uint32_t max_ms) {
+  (void)physical_first;
+  (void)length;
+  if (g_async_pendientes.load(std::memory_order_acquire) == 0) return 0;
+  const auto inicio = std::chrono::steady_clock::now();
+  const auto limite = inicio + std::chrono::milliseconds(max_ms);
+  while (g_async_pendientes.load(std::memory_order_acquire) != 0 && std::chrono::steady_clock::now() < limite) {
+    rex::thread::Sleep(std::chrono::microseconds(100));
+  }
+  return uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - inicio)
+                      .count());
+}
+
 namespace {
 // One thread completes the asynchronous reads in order (nfscarbon_io_async).
 struct LecturaAsincrona {
@@ -657,6 +688,7 @@ void HiloLecturasAsincronas() {
     if (l.ev) {
       l.ev->Set(0, false);
     }
+    g_async_pendientes.fetch_sub(1, std::memory_order_acq_rel);
   }
 }
 
@@ -683,6 +715,7 @@ bool EncolarLecturaAsincrona(LecturaAsincrona& l) {
                  l.origen, l.length, l.file->path());
   }
   g_async_total.fetch_add(1, std::memory_order_relaxed);
+  g_async_pendientes.fetch_add(1, std::memory_order_acq_rel);
   g_async_cola.push_back(std::move(l));
   g_async_cv.notify_one();
   return true;
@@ -773,6 +806,9 @@ u32 NtReadFile_entry(u32 file_handle, u32 event_handle, mapped_void apc_routine_
       // Where the read starts. If no offset is given, the game reads from the file position.
       const uint64_t desplazamiento =
           byte_offset_ptr ? static_cast<uint64_t>(*byte_offset_ptr) : file->position();
+      if (BeforeReadHook hook = g_before_read_hook.load(std::memory_order_acquire)) {
+        hook(buffer.guest_address(), buffer_length);
+      }
       const uint64_t io_inicio_us = AhoraUs();
       result = file->Read(buffer.guest_address(), buffer_length,
                           byte_offset_ptr ? static_cast<uint64_t>(*byte_offset_ptr) : -1,
