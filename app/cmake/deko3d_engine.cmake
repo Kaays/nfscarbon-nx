@@ -17,8 +17,18 @@ set(NFSCARBON_MOTOR_BASE ON)
 # shader (they come from the installer's package beside the NRO), so an empty folder in the build tree.
 set(RENUT_SHADER_DUMP_DIR "${CMAKE_BINARY_DIR}/renut_shader_dump")
 file(MAKE_DIRECTORY "${RENUT_SHADER_DUMP_DIR}")
-# No game shader cache built into the NRO: src/deko3d/carbon_d3d_compat.cpp defines it empty.
+# The game shader table: tools/deko3d_game_shaders.sh writes it from the game's own shader containers (game data, never
+# committed) into out/deko3d_game_shaders/; without it src/deko3d/carbon_d3d_compat.cpp defines an empty one. The
+# shaders' GLSL is deko3d_glsl.bin beside the NRO.
+set(NFSCARBON_GAME_SHADER_TABLE "${CMAKE_CURRENT_SOURCE_DIR}/../out/deko3d_game_shaders/shader_cache_switch.cpp")
 function(banjo_renut_shader_cache_override TARGET)
+    if(EXISTS "${NFSCARBON_GAME_SHADER_TABLE}")
+        target_sources(${TARGET} PRIVATE "${NFSCARBON_GAME_SHADER_TABLE}")
+        target_compile_definitions(${TARGET} PRIVATE NFSCARBON_GAME_SHADER_TABLE=1)
+        message(STATUS "nfscarbon: game shader table ${NFSCARBON_GAME_SHADER_TABLE} built in")
+    else()
+        message(STATUS "nfscarbon: no game shader table (tools/deko3d_game_shaders.sh): every game shader is missing")
+    endif()
 endfunction()
 
 # The host shaders' deko3d blobs (gpu.cmake renut_host_shader: DXC, SPIRV-Cross, uam), with the PC tools

@@ -135,9 +135,11 @@ void OcclusionExcludeEndLocked() {}
 }  // namespace renut::gpu::native
 
 // -------------------------------------------------------------------------------------------------------------------
-// The game shaders' cache built into the NRO: empty. Carbon's translated shaders come from the installer's package
-// beside the NRO (deko3d_glsl.bin), as nfsmw-nx's release build does; until then every game shader is reported missing.
+// The game shaders' table built into the NRO: tools/deko3d_game_shaders.sh's (NFSCARBON_GAME_SHADER_TABLE, made from
+// the player's game data), otherwise empty, and then every game shader is reported missing. Their GLSL comes from
+// deko3d_glsl.bin beside the NRO.
 // -------------------------------------------------------------------------------------------------------------------
+#if !defined(NFSCARBON_GAME_SHADER_TABLE)
 ShaderCacheEntry g_shaderCacheEntries[1] = {};
 const size_t g_shaderCacheEntryCount = 0;
 ShaderVertexInput g_shaderVertexInputs[1] = {};
@@ -146,6 +148,7 @@ const uint32_t g_shaderCacheLayout = kShaderCacheLayout;
 const uint8_t g_compressedSpirvCache[1] = {};
 const size_t g_spirvCacheCompressedSize = 0;
 const size_t g_spirvCacheDecompressedSize = 0;
+#endif
 
 // -------------------------------------------------------------------------------------------------------------------
 // SDK functions of nfsmw-nx's SDK this one lacks.

@@ -144,6 +144,19 @@ Open: whether Carbon's D3D records command buffers (the device has the field, 0x
 - **Not verified yet**: the real toolchain's build (only the scratch aarch64 check here), and o1heap's header
   (`guest_records.cpp`), which only the build machine has.
 
+## Game shaders (2026-12-21)
+
+The first boot that ran (menus and a race, by ear) drew nothing of the game: every draw "no host shader". The game's
+shaders come from its own containers, made on the PC by `tools/deko3d_game_shaders.sh <folder of containers>`
+(nfsmw-nx's chain): XenosRecomp (`tools/xenos_recomp/`, Clang) -> SPIR-V -> SPIRV-Cross -> `deko3d_glsl.py` -> uam
+check -> `deko3d_glsl_opt.py` -> `deko3d_glsl.bin` (beside the NRO) and the shader table without SPIR-V
+(`out/deko3d_game_shaders/shader_cache_switch.cpp`, built in by `cmake/deko3d_engine.cmake` when it exists). Game data:
+`out/` only, never committed. Tried here on the 79 containers the console captured in that run: 78 translated, and all
+78 compiled with uam (vs median 2.8 KB of DKSH, ps 5.4 KB, the largest 89.5 KB). The one left, vertex shader
+B620001712A55EB1, reads POSITION5 and POSITION6, inputs Renut's vertex input locations do not place ("partial explicit
+stage input location assignment"): to be fixed in XenosRecomp. Later: every container of the game's files (not only
+those one run captured), and the installer page making the package from the player's files.
+
 ## Steps
 
 1. **Trace** (`app/src/d3d_trace_hook.cpp`, `nfscarbon_d3d_trace = true`): every candidate is wrapped, counted and
