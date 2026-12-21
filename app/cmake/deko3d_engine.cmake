@@ -81,6 +81,10 @@ target_include_directories(nfscarbon_deko3d PRIVATE
     # The Switch thread helpers (threading_switch.h, through renut/me/me_platform_compat.h).
     "${REXSDK_DIR}/src/core")
 target_link_libraries(nfscarbon_deko3d PRIVATE rex::runtime)
+# Dear ImGui's headers from the SDK's copy (sdk/thirdparty/imgui), whose objects the runtime already links: its
+# include folder only, not the OBJECT library (a second copy of every symbol). The engine's gpu.cmake names
+# app/thirdparty/imgui, which this tree does not carry.
+target_include_directories(nfscarbon_deko3d PRIVATE $<TARGET_PROPERTY:imgui,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_definitions(nfscarbon_deko3d PRIVATE
     NFSCARBON_MOTOR RENUT_GAME_D3D KATAMARI_RENUT_HOOKS=0 BANJO_DEKO3D=1
     # deko3d only: the engine does not try a Vulkan device of its own (the native renderer's NVK stays its own).
