@@ -56,7 +56,12 @@ inline void ClearDeviceMasks(d3d::Device *device) {
 // compares only those. A device without a slot of its own (the title devices, which two threads may use at once, and
 // any past kTouchSlots) marks a sink slot nobody reads, and is compared whole. Writes outside the setters mark their chunks with Touch*; a write nothing
 // marks (the game's own code writing a device field) is what banjo_renut_tags_check finds.
+#if defined(NFSCARBON_MOTOR)
+// nfscarbon-nx: Carbon's constants start 0x80 lower (d3d_carbon.h): the fetch constants 0x400-0x6FF, the bools 0x2700.
+constexpr u32 kTouchFetchBegin = 0x400, kTouchFetchEnd = 0x700, kTouchTailBegin = 0x2700;
+#else
 constexpr u32 kTouchFetchBegin = 0x480, kTouchFetchEnd = 0x780, kTouchTailBegin = 0x2780;
+#endif
 constexpr u32 kTouchLines = (d3d::kDeviceSnapshotSize + 63) / 64;
 static_assert(kTouchFetchBegin % 64 == 0 && kTouchFetchEnd % 64 == 0 && kTouchTailBegin % 64 == 0);
 struct TouchTable {
@@ -556,6 +561,92 @@ static_assert(off::SurfaceInfo == offsetof(d3d::Device, m_DestinationPacket) &&
 static_assert(off::TilePredication < off::RunPredication && off::RunPredication + 4 == off::Predication);
 // The tiling bit of Flags.
 constexpr u8 kFlagsTiling = 0x10;
+#elif defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-21, docs/deko3d-port.md): Need for Speed: Carbon's device (XDK 2.0.4011, d3d_carbon.h). The
+// default layout's fields with Carbon's three shifts (0x80 below the public part, 0x110 for the bound objects, 0x160
+// past them). "checked": read in Carbon's own D3D (app/src/deko3d/d3d_carbon.h); the rest follow the shift of the
+// fields around them.
+namespace off {
+constexpr u32 Ring = 0x30;                 // m_pRing (checked)
+constexpr u32 RingLimit = 0x34;            // m_pRingLimit
+constexpr u32 RingGuarantee = 0x38;        // m_pRingGuarantee (checked)
+constexpr u32 PredicatedPending2 = 0x28;   // m_Predicated_PendingMask2 (checked)
+// The state call tables run 0x40..0x400; Carbon's split is not known (the set calls end at 0x214). Only the native
+// state setters read these, which Carbon's build does not hook.
+constexpr u32 SetRenderStateCall = 0x40;
+constexpr u32 SetSamplerStateCall = 0x1C4;
+constexpr u32 GetRenderStateCall = 0x214;
+constexpr u32 GetSamplerStateCall = 0x398;
+constexpr u32 TextureFetch = 0x400;        // m_Constants.TextureFetch[26] (checked: the draw flush)
+constexpr u32 VertexFetch = 0x670;         // m_Constants.VertexFetch[18] (checked: SetStreamSource)
+constexpr u32 SurfaceInfo = 0x2800;        // m_DestinationPacket (checked)
+constexpr u32 Color0Info = 0x2804;
+constexpr u32 DepthInfo = 0x2808;
+constexpr u32 WindowOffset = 0x2840;       // m_WindowPacket
+constexpr u32 WindowScissorTL = 0x2844;
+constexpr u32 WindowScissorBR = 0x2848;
+constexpr u32 ColorMask = 0x285C;          // m_ValuesPacket (0x284C checked)
+constexpr u32 DepthControl = 0x28B4;       // m_ControlPacket (checked)
+constexpr u32 BlendControl0 = 0x28B8;
+constexpr u32 ColorControl = 0x28BC;
+constexpr u32 HiControl = 0x28C0;          // (checked: DrawIndexedVertices passes it on)
+constexpr u32 ClipControl = 0x28C4;
+constexpr u32 ModeControl = 0x28C8;
+constexpr u32 BlendControl1 = 0x28D8;
+constexpr u32 BlendControl2 = 0x28DC;
+constexpr u32 BlendControl3 = 0x28E0;
+constexpr u32 FenceCompletion = 0x2A10;    // -> the completed-fence word (src/ring_wait_hook.cpp reads it)
+constexpr u32 FenceTag = 0x2A1C;           // (checked: Fence 826DB748)
+constexpr u32 FenceNoWrite = 0x52A4;       // (Swap reads it)
+constexpr u32 FenceRingBits = 0x38D0;
+static_assert(FenceNoWrite % 4 == 0 && FenceRingBits % 4 == 0, "SetFence reads them as words");
+constexpr u32 CommandBufferTagMask = 0x2A20;
+constexpr u32 TilePredication = 0x2A34;
+constexpr u32 RunPredication = 0x2A38;
+constexpr u32 Flags = 0x2A3C;              // (checked: BeginTiling sets a bit of +3, Swap reads +1)
+constexpr u32 Flags1 = 0x2A3D;
+constexpr u32 Flags2 = 0x2A3E;             // (checked: the device's setup sets bit 0x08)
+constexpr u32 Flags3 = 0x2A3F;
+constexpr u32 ScissorRect = 0x306C;        // (BeginTiling saves the viewport and this next to it)
+constexpr u32 IndexBuffer = 0x2F7C;        // (checked)
+constexpr u32 RenderTargets = 0x2F80;      // (checked)
+constexpr u32 DepthStencil = 0x2F90;       // (checked)
+constexpr u32 StreamSources = 0x2F94;      // (checked)
+constexpr u32 StreamStrides = 0x2FD8;      // (checked)
+constexpr u32 Textures = 0x2FE8;           // (checked)
+constexpr u32 Predication = 0x308C;        // (checked: BeginTiling)
+constexpr u32 RunPredicationState = 0x3090;
+constexpr u32 PredicationSet = 0x3094;
+constexpr u32 TilingSurfaces = 0x30A0;     // (checked: SetRenderTarget compares against it)
+constexpr u32 TileCount = 0x30B4;          // (checked)
+constexpr u32 TileRects = 0x30B8;          // (checked)
+constexpr u32 TileOrigins = 0x31A8;        // (checked)
+constexpr u32 TilingExtent = 0x3264;       // (BeginTiling writes 0x325C..0x326C)
+constexpr u32 CommandBuffer = 0x3354;      // (checked)
+constexpr u32 SideBuffer = 0x3FE0;         // (checked: the device's setup stores its allocation here)
+constexpr u32 AutoDepthStencil = 0x3870;
+constexpr u32 AutoFrontBuffer = 0x3874;
+constexpr u32 AutoBackBuffer = 0x3878;
+}  // namespace off
+
+static_assert(off::Ring == offsetof(d3d::Device, m_pRing));
+static_assert(off::FenceTag == d3d::kDeviceOffsetFenceTag);
+static_assert(off::Flags1 == d3d::kDeviceOffsetSwapFlags);
+static_assert(off::IndexBuffer == d3d::kDeviceOffsetIndexBuffer);
+static_assert(off::RenderTargets == d3d::kDeviceOffsetRenderTargets);
+static_assert(off::DepthStencil == d3d::kDeviceOffsetDepthStencil);
+static_assert(off::StreamSources == d3d::kDeviceOffsetStreamSources);
+static_assert(off::StreamStrides == d3d::kDeviceOffsetStreamStrides);
+static_assert(off::Textures == d3d::kDeviceOffsetTextures);
+static_assert(off::Predication == d3d::kDeviceOffsetPredication);
+static_assert(off::CommandBuffer == d3d::kDeviceOffsetCommandBuffer);
+static_assert(off::SurfaceInfo == offsetof(d3d::Device, m_DestinationPacket) &&
+              off::WindowOffset == offsetof(d3d::Device, m_WindowPacket) &&
+              off::ColorMask == offsetof(d3d::Device, m_ValuesPacket) + 0x10 &&
+              off::DepthControl == offsetof(d3d::Device, m_ControlPacket) &&
+              off::BlendControl3 == offsetof(d3d::Device, m_ControlPacket) + 0x2C);
+// The tiling bit of Flags as the default layout has it; Carbon's BeginTiling sets 0x40 of Flags3 as well.
+constexpr u8 kFlagsTiling = 0x20;
 #else
 // Device fields used by more than one part of the runtime.
 namespace off {

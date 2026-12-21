@@ -53,6 +53,7 @@ Built only with `NFSCARBON_DEKO3D=ON` (`docs/deko3d-port.md`). Vendored in `app/
 | [uam](https://github.com/devkitPro/uam) by fincs, the patched copy those projects use (`app/thirdparty/uam`; `mesa-imported/` is Mesa's code) | zlib-style (`LICENSE`); Mesa's files MIT |
 | [deko3d](https://github.com/devkitPro/deko3d) by fincs, linked from devkitPro | zlib |
 | The base renderer of [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) by ChanseyIsTheBest, as nfsmw-nx 2.0.0 carries it (`app/renut`; its XenosRecomp shader parts are MIT) | GPL-3.0 |
+| [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev and contributors, the reblue copy nfsmw-nx carries (`app/thirdparty/reblue-XenosRecomp`), with its bundled [zstd](https://github.com/facebook/zstd) (BSD), [xxHash](https://github.com/Cyan4973/xxHash) (BSD-2-Clause) and [smol-v](https://github.com/aras-p/smol-v) (MIT) | MIT |
 | [SMAA](https://github.com/iryoku/smaa) by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez (`app/thirdparty/smaa`) | MIT |
 
 The shader chain's PC tools are fetched and built by `tools/deko3d_tools.sh` into `out/` (never committed):
