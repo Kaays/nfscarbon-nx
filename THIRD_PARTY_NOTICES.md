@@ -61,6 +61,11 @@ The shader chain's PC tools are fetched and built by `tools/deko3d_tools.sh` int
 (University of Illinois/NCSA Open Source License, LLVM), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross)
 (Apache-2.0) and uam above. `tools/deko3d_host_shader.py` and `tools/deko3d_glsl.py` come from nfsmw-nx (GPL-3.0).
 
+Carbon's layer for the renderer (`app/src/deko3d/`) is based on nfsmw-nx's `src/nfsmw_motor` (StevensND, GPL-3.0),
+rewritten for Carbon's addresses and objects; `app/cmake/deko3d_engine.cmake` on its `cmake/banjo_renut_gpu.cmake`.
+`sdk/include/rex/banjo_switch_default.h` is nfsmw-nx's SDK file; the renderer's thread helpers added to
+`sdk/src/core/threading_switch.*` follow that SDK's functions of the same names (BSD-3-Clause, as the SDK changes).
+
 ### FFmpeg and libmspack (LGPL)
 
 This port modifies these files of the SDK's third-party tree; the modified copies are in `sdk/thirdparty`:

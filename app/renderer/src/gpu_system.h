@@ -24,7 +24,8 @@ class Renderer;
 
 class GpuSystem final : public rex::system::IGraphicsSystem {
  public:
-  GpuSystem();
+  // guest_only: see factory.h (CreateGpuSystem).
+  explicit GpuSystem(bool guest_only = false);
   ~GpuSystem() override;
 
   rex::X_STATUS SetupPresentation(rex::ui::WindowedAppContext* app_context) override;
@@ -69,6 +70,10 @@ class GpuSystem final : public rex::system::IGraphicsSystem {
 
   std::unique_ptr<Renderer> renderer_;
   std::unique_ptr<CommandProcessor> command_processor_;
+
+  // Guest-only mode (factory.h): the registers the game writes and reads back, without a command processor.
+  bool guest_only_ = false;
+  std::unique_ptr<uint32_t[]> guest_registers_;
 
   std::atomic<bool> vsync_running_{false};
   rex::system::object_ref<rex::system::XHostThread> vsync_thread_;

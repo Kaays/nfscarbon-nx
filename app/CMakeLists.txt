@@ -57,16 +57,16 @@ set(NFSCARBON_SOURCES
 add_subdirectory(renderer)
 
 # The deko3d renderer at Direct3D level (docs/deko3d-port.md), work in progress on the deko3d branch. OFF leaves the
-# build exactly as it is. Step 1: plume's deko3d back end and uam (thirdparty/, as nfsmw-nx vendors them) are built
-# as libraries; nothing links them into the NRO yet.
-option(NFSCARBON_DEKO3D "Build the deko3d renderer's parts (work in progress, not linked into the NRO yet)" OFF)
+# build exactly as it is. ON (Switch): plume's deko3d back end and uam (thirdparty/, as nfsmw-nx vendors them), the
+# engine (renut/) and Carbon's layer (src/deko3d/) are linked in (cmake/deko3d_engine.cmake, below); the renderer is
+# chosen at boot with nfscarbon_renderer = "deko3d", the current one staying the default.
+option(NFSCARBON_DEKO3D "Link the deko3d renderer at Direct3D level in (work in progress; nfscarbon_renderer = deko3d)" OFF)
 if(NFSCARBON_DEKO3D AND REXGLUE_PLATFORM_SWITCH)
     set(PLUME_PLATFORM_SWITCH ON CACHE BOOL "" FORCE)
     set(PLUME_SWITCH_DEVKITPRO "${DEVKITPRO}" CACHE PATH "" FORCE)
     set(PLUME_SWITCH_UAM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/uam" CACHE PATH "" FORCE)
     set(PLUME_DEKO3D ON CACHE BOOL "" FORCE)
     add_subdirectory(thirdparty/plume "${CMAKE_BINARY_DIR}/plume")
-    message(STATUS "nfscarbon: deko3d renderer parts (plume, uam) built, not linked")
 endif()
 
 if(REXGLUE_PLATFORM_SWITCH)
@@ -83,10 +83,9 @@ if(NOT NFSCARBON_REGION STREQUAL "usa")
     list(REMOVE_ITEM NFSCARBON_SOURCES ${NFSCARBON_USA_HOOKS})
     # The same hooks translated to this edition's addresses (tools/region_sources.py, run by codegen.sh).
     file(GLOB NFSCARBON_REGION_HOOKS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src_${NFSCARBON_REGION}/*.cpp")
-    # The deko3d layer's hooks (src/deko3d/carbon_d3d_*.cpp) need the renderer at Direct3D level linked in: not yet.
-    if(NOT NFSCARBON_DEKO3D_LAYER)
-        list(FILTER NFSCARBON_REGION_HOOKS EXCLUDE REGEX "/carbon_d3d_[^/]*\\.cpp$")
-    endif()
+    # The deko3d layer's hooks (src/deko3d/carbon_d3d_*.cpp) go into the renderer's own target with DEKO3D=on
+    # (cmake/deko3d_engine.cmake) and nowhere otherwise.
+    list(FILTER NFSCARBON_REGION_HOOKS EXCLUDE REGEX "/carbon_d3d_[^/]*\\.cpp$")
     list(APPEND NFSCARBON_SOURCES ${NFSCARBON_REGION_HOOKS})
     message(STATUS "Edition ${NFSCARBON_REGION}: hooks from src_${NFSCARBON_REGION}/ (${NFSCARBON_REGION_HOOKS})")
 endif()
@@ -104,6 +103,11 @@ target_link_libraries(nfscarbon PRIVATE libavcodec libavutil)
 rexglue_setup_target(nfscarbon GPU_PLUGINS xenos)
 
 target_include_directories(nfscarbon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/renderer/src)
+
+# The deko3d renderer at Direct3D level and Carbon's layer (DEKO3D=on, Switch).
+if(NFSCARBON_DEKO3D AND REXGLUE_PLATFORM_SWITCH)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/deko3d_engine.cmake")
+endif()
 
 if(REXGLUE_PLATFORM_SWITCH)
     target_link_libraries(nfscarbon PRIVATE rexgpu-carbon glslang glslang::SPIRV xxhash)

@@ -3,7 +3,7 @@
 //
 // The model is nfsmw-nx's src/nfsmw_motor (StevensND, GPL-3.0), on which this layer is based: Carbon's own D3D keeps
 // running and its setters keep the device; only what talks to the GPU is replaced. Built only with NFSCARBON_DEKO3D,
-// active only when the renderer is chosen (nfscarbon_renderer_deko3d); otherwise every hook runs the original.
+// active only when the renderer is chosen (nfscarbon_renderer = "deko3d"); otherwise every hook runs the original.
 //
 // Addresses are the USA image's; tools/region_sources.py translates them for each edition.
 #pragma once
@@ -21,7 +21,7 @@ namespace nfscarbon::d3d {
 
 using renut::gpu::GuestPtr;
 
-// nfscarbon_renderer_deko3d, read once (the choice holds for the whole session).
+// nfscarbon_renderer == "deko3d", read once (the choice holds for the whole session).
 bool Active();
 // The renderer is up and not shutting down.
 bool Ready();

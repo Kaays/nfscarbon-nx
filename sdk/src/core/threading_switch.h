@@ -175,6 +175,25 @@ int RexSwitchCurrentCore(void);
  */
 uint64_t RexSwitchUseAllProcessCores(void);
 
+/*
+ * The calling thread's cores set to `mask` (bits of cores) with `preferred` its ideal one (-1: none), the process's
+ * cores only. False when nothing of the mask is the process's or the kernel refuses it. For the deko3d renderer's
+ * threads (app/renut, banjo_renut_record.cpp); the name is its SDK's (nfsmw-nx, banjo-nx), where the system core is
+ * also kept in the mask: this SDK does not narrow masks, so it is the same call.
+ */
+bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned mask);
+/*
+ * Also for the deko3d renderer's code (names of its SDK). This SDK has no system-core mode, so:
+ * RexSwitchProcessCoreMask is the process's core mask (InfoType_CoreMask, low four bits; 0 if unreadable);
+ * RexSwitchSystemCore is -1 (no core kept for background work: the renderer's choices fall back to its own keys);
+ * RexSwitchUnpinCurrentThread lets the calling thread run on every core of the process again, `core` preferred (-1 none);
+ * RexSwitchSystemCoreDescribe writes one line for the log.
+ */
+unsigned RexSwitchProcessCoreMask(void);
+int RexSwitchSystemCore(void);
+bool RexSwitchUnpinCurrentThread(int core);
+void RexSwitchSystemCoreDescribe(char* out, size_t out_len);
+
 #ifdef __cplusplus
 }
 #endif

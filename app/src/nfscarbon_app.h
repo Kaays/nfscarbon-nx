@@ -21,6 +21,9 @@
 #include <vector>
 
 #include "nfscarbon_switch.h"
+#if defined(NFSCARBON_DEKO3D_LAYER)
+#include "deko3d/carbon_d3d_app.h"  // the deko3d renderer at Direct3D level (nfscarbon_renderer = "deko3d")
+#endif
 
 // options_menu_hook.cpp (or its translation for another edition).
 void NfsCarbonLoadOptions();
@@ -119,6 +122,40 @@ class NfsCarbonApp : public rex::ReXApp {
     // Registered by the Xenos plugin; harmless (unregistered) with the native renderer.
     SetIfDefault("gpu_allow_invalid_fetch_constants", "true");
   }
+
+#if defined(NFSCARBON_DEKO3D_LAYER)
+  // The deko3d renderer at Direct3D level (docs/deko3d-port.md), as nfsmw-nx starts it: its drawer for the SDK's
+  // menus (the native graphics system has no presenter in that mode), its device before the game starts, its window
+  // size, its stop.
+  std::unique_ptr<rex::ui::ImmediateDrawer> OnCreateImmediateDrawer() override {
+    if (nfscarbon::switch_port::Deko3dRendererActive()) {
+      return nfscarbon::deko3d_app::CreateDrawer();
+    }
+    return rex::ReXApp::OnCreateImmediateDrawer();
+  }
+
+  std::optional<rex::PathConfig> OnFinalizePaths(const rex::PathConfig& defaults,
+                                                 std::function<void(rex::PathConfig)> resume) override {
+    if (nfscarbon::switch_port::Deko3dRendererActive() &&
+        !nfscarbon::deko3d_app::Start(app_context(), [this] { return imgui_drawer(); })) {
+      REXLOG_ERROR("[deko3d_d3d] The deko3d renderer could not create its graphics device");
+    }
+    return rex::ReXApp::OnFinalizePaths(defaults, std::move(resume));
+  }
+
+  void OnWindowPixelSizeChanged(uint32_t pixel_width, uint32_t pixel_height) override {
+    rex::ReXApp::OnWindowPixelSizeChanged(pixel_width, pixel_height);
+    if (nfscarbon::switch_port::Deko3dRendererActive()) {
+      nfscarbon::deko3d_app::Resize();
+    }
+  }
+
+  void OnShutdown() override {
+    if (nfscarbon::switch_port::Deko3dRendererActive()) {
+      nfscarbon::deko3d_app::Stop();
+    }
+  }
+#endif
 
   void OnPostLaunchModule(rex::system::XThread* thread) override {
     (void)thread;

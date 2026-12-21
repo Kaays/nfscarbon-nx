@@ -396,7 +396,10 @@ bool ReXApp::SetupPresentation() {
       }
     }
     window_->SetPresenter(presenter);
-  } else if (!graphics_system) {
+  } else if (!graphics_system || !graphics_system->presenter()) {
+    // nfscarbon-nx (2026-12-21, as nfsmw-nx's SDK): also a graphics system with no presenter (the native renderer's
+    // guest-only mode, which only gives the game its vblank and registers while the deko3d renderer at Direct3D level
+    // draws): the app presents by itself, as in detached mode.
     // Detached mode: the app brings its own renderer and drives its own paint
     // loop. ReXApp owns the returned drawer via immediate_drawer_.
     immediate_drawer_ = OnCreateImmediateDrawer();

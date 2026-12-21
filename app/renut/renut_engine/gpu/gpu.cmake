@@ -305,7 +305,8 @@ function(renut_gpu_setup TARGET)
     # nfsmw-nx (2026-12-09, docs/motor-base-plan.md): the guest D3D runtime, native, and its hooks (Katamari's XDK
     # 2.0.5632), and N&B's photo capture. NFSMW_MOTOR_BASE leaves them out: NFSMW's own D3D runs, and its layer
     # (src/nfsmw_motor) feeds the queue.
-    if(NOT NFSMW_MOTOR_BASE)
+    # nfscarbon-nx (2026-12-21): Carbon likewise (NFSCARBON_MOTOR_BASE: its own D3D runs, src/deko3d feeds the queue).
+    if(NOT NFSMW_MOTOR_BASE AND NOT NFSCARBON_MOTOR_BASE)
         target_sources(${TARGET} PRIVATE
             ${RENUT_GPU_DIR}/d3d/d3d_native_state.cpp
             ${RENUT_GPU_DIR}/d3d/hooks/device.cpp

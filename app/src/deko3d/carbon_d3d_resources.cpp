@@ -12,6 +12,8 @@
 //     elements.
 //   - D3DResource_Destroy 826DCCB8 (resource r3): the host side of a surface, texture or shader at that address is
 //     released behind the work that uses it, then the original runs.
+//   - Direct3D_CreateDevice 826E0328 (adapter r3, type r4, window r5, flags r6, parameters r7, device out r8; the trace
+//     saw (0, 1, 0, 1, parameters, pointer) once at boot): the engine is told the guest's device (Video::SetGuestDevice).
 //   - The inner unlock 826DD0B8 (resource r3, base data r4, mip data r5; D3DTexture_UnlockRect 826E2F90 jumps here with
 //     the texture): the host's texture is uploaded again at its next use.
 #include <atomic>
@@ -24,6 +26,7 @@
 
 #include "carbon_d3d.h"
 #include "renut_engine/gpu/backend/render_thread.h"
+#include "renut_engine/gpu/backend/video.h"
 #include "renut_engine/gpu/guest/resources.h"
 #include "renut_engine/gpu/render/draw.h"
 #include "renut_engine/gpu/render/surfaces.h"
@@ -111,6 +114,21 @@ extern "C" void __imp__sub_826E5900(PPCContext &__restrict ctx, uint8_t *base);
 extern "C" void __imp__sub_826E5D38(PPCContext &__restrict ctx, uint8_t *base);
 extern "C" void __imp__sub_826DCCB8(PPCContext &__restrict ctx, uint8_t *base);
 extern "C" void __imp__sub_826DD0B8(PPCContext &__restrict ctx, uint8_t *base);
+extern "C" void __imp__sub_826E0328(PPCContext &__restrict ctx, uint8_t *base);
+
+// HRESULT Direct3D_CreateDevice(..., D3DDevice **ppReturnedDeviceInterface r8) [826E0328]: with the guest's device
+// known, the SDK's menus present only when the game stops presenting (as nfsmw-nx's dispositivo.cpp).
+extern "C" REX_FUNC(sub_826E0328) {
+  const u32 out = ctx.r8.u32;
+  __imp__sub_826E0328(ctx, base);
+  if (!Active() || !out) return;
+  if (const auto *p = GuestPtr<const be_u32>(out)) {
+    if (const u32 dev = *p) {
+      REXLOG_INFO("[deko3d_d3d] Direct3D device at {:08X}", dev);
+      Video::SetGuestDevice(dev);
+    }
+  }
+}
 
 // D3DPixelShader *CreatePixelShader(const DWORD *pFunction) [826E5498]
 extern "C" REX_FUNC(sub_826E5498) {

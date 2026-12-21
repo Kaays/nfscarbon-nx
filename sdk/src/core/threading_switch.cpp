@@ -6,6 +6,7 @@
  * scheme, which is what decides whether the game stutters or not.
  */
 
+#include <cstdio>
 #include <rex/platform.h>
 
 #if REX_PLATFORM_SWITCH
@@ -313,6 +314,60 @@ uint64_t RexSwitchUseAllProcessCores() {
     svcSetThreadCoreMask(CUR_THREAD_HANDLE, -3, process_mask & 0xF);
   }
   return process_mask;
+}
+
+// See threading_switch.h.
+bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned mask) {
+  u64 process_mask = 0;
+  if (R_FAILED(svcGetInfo(&process_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0)) || !process_mask) {
+    return false;
+  }
+  mask &= unsigned(process_mask & 0xF);
+  if (mask == 0) {
+    return false;
+  }
+  if (preferred < 0 || (mask & (1u << preferred)) == 0) {
+    preferred = -1;
+  }
+  Thread* yo = threadGetSelf();
+  Handle h = (yo != nullptr) ? yo->handle : CUR_THREAD_HANDLE;
+  if (R_SUCCEEDED(svcSetThreadCoreMask(h, preferred, mask))) {
+    return true;
+  }
+  return h != CUR_THREAD_HANDLE && R_SUCCEEDED(svcSetThreadCoreMask(CUR_THREAD_HANDLE, preferred, mask));
+}
+
+// See threading_switch.h.
+unsigned RexSwitchProcessCoreMask(void) {
+  u64 process_mask = 0;
+  if (R_FAILED(svcGetInfo(&process_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) {
+    return 0;
+  }
+  return unsigned(process_mask & 0xF);
+}
+
+int RexSwitchSystemCore(void) { return -1; }
+
+bool RexSwitchUnpinCurrentThread(int core) {
+  const unsigned mask = RexSwitchProcessCoreMask();
+  if (mask == 0) {
+    return false;
+  }
+  const s32 preferred = (core >= 0 && (mask & (1u << core)) != 0) ? s32(core) : s32(-1);
+  Thread* yo = threadGetSelf();
+  const Handle h = (yo != nullptr) ? yo->handle : CUR_THREAD_HANDLE;
+  if (R_SUCCEEDED(svcSetThreadCoreMask(h, preferred, mask))) {
+    return true;
+  }
+  return h != CUR_THREAD_HANDLE && R_SUCCEEDED(svcSetThreadCoreMask(CUR_THREAD_HANDLE, preferred, mask));
+}
+
+void RexSwitchSystemCoreDescribe(char* out, size_t out_len) {
+  if (!out || !out_len) {
+    return;
+  }
+  std::snprintf(out, out_len, "process cores 0x%X, no system core (this SDK has no system-core mode)",
+                RexSwitchProcessCoreMask());
 }
 
 /*

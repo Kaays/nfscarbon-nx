@@ -22,7 +22,6 @@
 #include <chrono>
 #include <thread>
 
-#include <rex/cvar.h>
 #include <rex/frame_latency.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
@@ -43,18 +42,16 @@
 #include "renut_engine/gpu/render/textures.h"
 #include "renut_engine/perf/frame_stats.h"
 
-REXCVAR_DEFINE_BOOL(nfscarbon_renderer_deko3d, false, "NFSCarbon",
-                    "The deko3d renderer at Direct3D level (work in progress, docs/deko3d-port.md): the game's draws go "
-                    "to it instead of the GPU command ring. Only in builds made with DEKO3D=on. false: the current "
-                    "renderer")
-    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+namespace nfscarbon::switch_port {
+bool Deko3dRendererActive();  // src/nfscarbon_switch.cpp: nfscarbon_renderer == "deko3d"
+}  // namespace nfscarbon::switch_port
 
 using namespace renut::gpu;
 
 namespace nfscarbon::d3d {
 
 bool Active() {
-  static const bool on = REXCVAR_GET(nfscarbon_renderer_deko3d);
+  static const bool on = nfscarbon::switch_port::Deko3dRendererActive();
   return on;
 }
 

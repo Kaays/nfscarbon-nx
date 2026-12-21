@@ -21,8 +21,9 @@
 #endif
 
 REXCVAR_DEFINE_STRING(nfscarbon_renderer, "carbon", "Carbon",
-                      "Renderer: \"carbon\" (native Vulkan renderer) or \"xenos\" (Xenos emulation, "
-                      "much slower; only to compare)")
+                      "Renderer: \"carbon\" (native Vulkan renderer), \"deko3d\" (the deko3d renderer at "
+                      "Direct3D level, work in progress; only in builds made with DEKO3D=on, otherwise \"carbon\") "
+                      "or \"xenos\" (Xenos emulation, much slower; only to compare)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
 REXCVAR_DEFINE_STRING(nfscarbon_mesa_env, "", "Carbon",
@@ -145,9 +146,26 @@ bool NativeRendererActive() {
   return REXCVAR_GET(nfscarbon_renderer) != "xenos";
 }
 
+bool Deko3dRendererActive() {
+#if defined(NFSCARBON_DEKO3D_LAYER)
+  static const bool on = REXCVAR_GET(nfscarbon_renderer) == "deko3d";
+  return on;
+#else
+  static const bool noted = [] {
+    if (REXCVAR_GET(nfscarbon_renderer) == "deko3d") {
+      REXLOG_WARN("nfscarbon_renderer = \"deko3d\" needs a build made with DEKO3D=on: the native renderer is used");
+    }
+    return true;
+  }();
+  (void)noted;
+  return false;
+#endif
+}
+
 std::unique_ptr<rex::system::IGraphicsSystem> CreateNativeRenderer() {
 #if defined(NFSCARBON_STATIC_RENDERER)
-  return carbon::gpu::CreateGpuSystem();
+  // With the deko3d renderer, the native one only as the guest's GPU registers and vblank (factory.h).
+  return carbon::gpu::CreateGpuSystem(Deko3dRendererActive());
 #else
   return nullptr;  // PC: the renderer is the rexgpu-carbon plugin (gpu_plugin = "carbon")
 #endif

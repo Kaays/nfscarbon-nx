@@ -116,6 +116,31 @@ hooks at Carbon's addresses (USA addresses; the codegen translates them for each
 
 Open: whether Carbon's D3D records command buffers (the device has the field, 0x3354; 826F7060 sets it).
 
+## Linking the renderer in (2026-12-21)
+
+`DEKO3D=on` (Switch) now links the engine and the layer into the NRO (`app/cmake/deko3d_engine.cmake`):
+
+- **Choice**: `nfscarbon_renderer = "deko3d"` (`src/nfscarbon_switch.cpp`, read once at boot; in a build without the
+  renderer it falls back to `"carbon"` with a warning). Default `"carbon"`: nothing changes.
+- **The guest's GPU without drawing**: the native renderer's graphics system in a guest-only mode
+  (`renderer/src/gpu_system.cpp`, `CreateGpuSystem(true)`): no Vulkan device, presenter or command processor; the MMIO
+  registers (written values read back) and the vblank thread with its interrupt (the presentation callback needs
+  them; same rate setting as now, `carbon_gpu_vsync`). The SDK's `ReXApp::SetupPresentation` now takes a graphics
+  system without a presenter as the app presenting by itself (as nfsmw-nx's SDK).
+- **Start and stop** (`src/nfscarbon_app.h`, `src/deko3d/carbon_d3d_app.cpp`): the engine's drawer for the SDK's
+  menus, `StartRenderer` before the game starts, the window size, `ShutdownRenderer`. Direct3D_CreateDevice 826E0328
+  tells the engine the guest's device (`Video::SetGuestDevice`).
+- **What the engine expects of its app** (`src/deko3d/carbon_d3d_compat.cpp`): the banjo/masseffect keys it reads
+  (nfsmw-nx's values), empty profiler hooks, the base's occlusion and touch-slot pieces, an empty built-in shader
+  cache (game shaders come from the installer's package later), and SDK functions this SDK lacks (address waits;
+  no system core). Found by compiling every engine and layer source to objects and listing the symbols none of them
+  defines (scratch census; what remains is the SDK, libc, libnx and plume).
+- **SDK additions**: `rex/banjo_switch_default.h`, `rex/sys_counters.h` (RexSwitchPerfAdd only),
+  `RexSwitchSetCurrentThreadCoresWithSystem`, `RexSwitchProcessCoreMask`, `RexSwitchSystemCore` (-1),
+  `RexSwitchUnpinCurrentThread`, `RexSwitchSystemCoreDescribe`.
+- **Not verified yet**: the real toolchain's build (only the scratch aarch64 check here), and o1heap's header
+  (`guest_records.cpp`), which only the build machine has.
+
 ## Steps
 
 1. **Trace** (`app/src/d3d_trace_hook.cpp`, `nfscarbon_d3d_trace = true`): every candidate is wrapped, counted and

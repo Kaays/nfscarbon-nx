@@ -8,7 +8,9 @@
 
 namespace carbon::gpu {
 
-// The same graphics system rex_gpu_create returns from the plugin.
-std::unique_ptr<rex::system::IGraphicsSystem> CreateGpuSystem();
+// The same graphics system rex_gpu_create returns from the plugin. guest_only: neither a Vulkan device, a presenter nor
+// a command processor, only what the game's D3D needs of the GPU besides drawing (the MMIO registers and the vblank
+// interrupt): the deko3d renderer at Direct3D level draws and presents (nfscarbon_renderer = "deko3d").
+std::unique_ptr<rex::system::IGraphicsSystem> CreateGpuSystem(bool guest_only = false);
 
 }  // namespace carbon::gpu

@@ -39,7 +39,7 @@ namespace carbon::gpu {
 
 using rex::X_STATUS;
 
-GpuSystem::GpuSystem() = default;
+GpuSystem::GpuSystem(bool guest_only) : guest_only_(guest_only) {}
 
 GpuSystem::~GpuSystem() = default;
 
@@ -47,6 +47,12 @@ rex::ui::GraphicsProvider* GpuSystem::provider() const { return provider_.get();
 
 rex::X_STATUS GpuSystem::SetupPresentation(rex::ui::WindowedAppContext* app_context) {
   if (presenter_) {
+    return X_STATUS_SUCCESS;
+  }
+  if (guest_only_) {
+    // The deko3d renderer draws and presents; the SDK goes into the mode where the app presents (rex_app.cpp).
+    app_context_ = app_context;
+    REXGPU_INFO("[carbon-gpu] guest-only graphics system (deko3d renderer): MMIO registers and vblank, no Vulkan");
     return X_STATUS_SUCCESS;
   }
   if (!provider_) {
@@ -79,6 +85,23 @@ rex::X_STATUS GpuSystem::SetupGuestGpu(rex::runtime::FunctionDispatcher* functio
   memory_ = function_dispatcher->memory();
   function_dispatcher_ = function_dispatcher;
   kernel_state_ = kernel_state;
+  if (guest_only_) {
+    guest_registers_ = std::make_unique<uint32_t[]>(kRegisterCount);
+    memory_->AddVirtualMappedRange(
+        0x7FC80000, 0xFFFF0000, 0x0000FFFF, this,
+        reinterpret_cast<rex::runtime::MMIOReadCallback>(ReadRegisterThunk),
+        reinterpret_cast<rex::runtime::MMIOWriteCallback>(WriteRegisterThunk));
+    vsync_running_ = true;
+    vsync_thread_ = rex::system::object_ref<rex::system::XHostThread>(
+        new rex::system::XHostThread(kernel_state_, 128 * 1024, 0, [this]() {
+          VsyncThreadMain();
+          return 0;
+        }));
+    vsync_thread_->set_name("GPU VSync");
+    vsync_thread_->Create();
+    REXGPU_INFO("[carbon-gpu] guest-only graphics system active (deko3d renderer)");
+    return X_STATUS_SUCCESS;
+  }
   if (!provider_) {
     provider_ = rex::ui::vulkan::VulkanProvider::Create(true, false);
     if (!provider_) {
@@ -225,11 +248,15 @@ void GpuSystem::SetInterruptCallback(uint32_t callback, uint32_t user_data) {
 }
 
 void GpuSystem::InitializeRingBuffer(uint32_t ptr, uint32_t size_log2) {
-  command_processor_->InitializeRingBuffer(ptr, size_log2);
+  if (command_processor_) {  // guest-only mode: nobody reads the ring
+    command_processor_->InitializeRingBuffer(ptr, size_log2);
+  }
 }
 
 void GpuSystem::EnableReadPointerWriteBack(uint32_t ptr, uint32_t block_size_log2) {
-  command_processor_->EnableReadPointerWriteBack(ptr, block_size_log2);
+  if (command_processor_) {
+    command_processor_->EnableReadPointerWriteBack(ptr, block_size_log2);
+  }
 }
 
 void GpuSystem::InitializeShaderStorage(const std::filesystem::path& cache_root,
@@ -288,7 +315,13 @@ uint32_t GpuSystem::ReadRegister(uint32_t addr) {
     default:
       break;
   }
-  if (!command_processor_ || r >= kRegisterCount) {
+  if (r >= kRegisterCount) {
+    return 0;
+  }
+  if (guest_registers_) {
+    return guest_registers_[r];
+  }
+  if (!command_processor_) {
     return 0;
   }
   return command_processor_->registers().values[r];
@@ -296,7 +329,13 @@ uint32_t GpuSystem::ReadRegister(uint32_t addr) {
 
 void GpuSystem::WriteRegister(uint32_t addr, uint32_t value) {
   uint32_t r = (addr & 0xFFFF) / 4;
-  if (r == 0x01C5) {  // CP_RB_WPTR
+  if (guest_registers_) {  // guest-only mode: kept for reading back (CP_RB_WPTR included: nobody reads the ring)
+    if (r < kRegisterCount) {
+      guest_registers_[r] = value;
+    }
+    return;
+  }
+  if (r == 0x01C5 && command_processor_) {  // CP_RB_WPTR
     command_processor_->UpdateWritePointer(value);
   }
   if (command_processor_ && r < kRegisterCount) {
