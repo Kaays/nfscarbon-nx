@@ -35,7 +35,7 @@ namespace renut::gpu {
 // Port 761 (NFSMW-Renut, d76c8986): a port whose D3D records none (XDK 2.0.2135) sets kDeviceOffsetCommandBuffer to 0:
 // always false, where the word read at another layout's offset was something else.
 [[gnu::always_inline]] inline bool IsRecordingCommandBuffer(u32 device_va) {
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx (2026-12-09, as RecordingBuffer): NFSMW's D3D records no command buffer (one device, censo 1.1).
   (void)device_va;
   return false;

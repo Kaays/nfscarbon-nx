@@ -52,7 +52,7 @@ struct VertexDeclarationRecord {
   std::vector<GuestVertexElement> elements;  // without D3DDECL_END
   HostVertexLayout layout;
 };
-#if !defined(NFSMW_MOTOR_BASE)  // nfsmw-nx (2026-12-09): NFSMW's game makes its own declarations (12-byte header)
+#if !defined(RENUT_GAME_D3D)  // nfsmw-nx (2026-12-09): NFSMW's game makes its own declarations (12-byte header)
 static_assert(offsetof(VertexDeclarationRecord, guest_count) == 24 &&
               offsetof(VertexDeclarationRecord, guest_elements) == 52);  // port 415: the original's layout
 #endif

@@ -130,7 +130,7 @@ struct HostTexture {
   bool unlocked = false;       // D3D::UnlockResource since the last check
   uint64_t unlock_frame = 0;   // frame of the last unlock
   bool lock_driven = false;    // written between Lock and Unlock (the font cache)
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx (2026-12-09, Deko3D-NFSMW's of 2026-10-20): the same content in this many checks in a row makes a linear
   // texture lock-driven (kIgualesParaVigilar); one seen changed without an Unlock never is again (sin_lock).
   uint32_t iguales = 0;
@@ -398,12 +398,12 @@ HostTexture *GetDepthSliceScratchLocked(const HostTexture &like);
 
 // Existing host texture for a guest texture VA, or nullptr.
 HostTexture *FindHostTextureLocked(u32 texture_va);
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09, Deko3D-NFSMW's of 2026-10-20): the game's Unlock of 'resource_va', in order with the draws
 // (queued by NFSMW's layer): its texture (and stacked copy) checked again at its next use. Render thread.
 void MarkTextureUnlockedLocked(u32 resource_va);
 #endif
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09): a front buffer's texture, the resolve that wrote its memory through another header first.
 HostTexture *FindPresentTextureLocked(u32 texture_va);
 #endif

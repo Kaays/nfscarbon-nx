@@ -930,7 +930,7 @@ void SyncPendingCount() {
 }
 
 u32 RecordingBuffer(u32 device_va) {
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
   // nfsmw-nx (2026-12-09): NFSMW's D3D records no command buffer (one device, censo 1.1).
   (void)device_va;
   return 0u;

@@ -843,7 +843,7 @@ bool ContainerIsExportOnly(const uint8_t *container) {
   return ((u32(*reinterpret_cast<const be_u32 *>(container + word_offset)) >> 24) & 7) == 7;
 }
 
-#if !defined(NFSMW_MOTOR_BASE)  // nfsmw-nx (2026-12-09): records with Katamari's 24-byte header
+#if !defined(RENUT_GAME_D3D)  // nfsmw-nx (2026-12-09): records with Katamari's 24-byte header
 u32 CreateShaderRecord(const be_u32 *function, bool pixel) {
   if (!function)
     return 0;
@@ -1006,7 +1006,7 @@ void XGRegisterPixelShader_hook(u32 shader, u32 physical) {
 }
 
 // D3DVertexShader *D3DDevice_CreateVertexShader(const DWORD *pFunction) [0x826377C0]
-#if !defined(NFSMW_MOTOR_BASE)  // nfsmw-nx (2026-12-09): Katamari's creations (NFSMW's game makes its own)
+#if !defined(RENUT_GAME_D3D)  // nfsmw-nx (2026-12-09): Katamari's creations (NFSMW's game makes its own)
 u32 D3DDevice_CreateVertexShader_hook(mapped_u32 function) {
   return CreateShaderRecord(static_cast<const be_u32 *>(function), false);
 }
@@ -1164,7 +1164,7 @@ void RegisterGuestShaderContainer(u32 shader_va, const uint8_t *container, bool 
 }
 }  // namespace renut::gpu
 
-#if !defined(NFSMW_MOTOR_BASE)
+#if !defined(RENUT_GAME_D3D)
 BANJO_RENUT_HOOK(sub_824D6120, D3DDevice_CreateVertexShader_hook);  // D3DDevice_CreateVertexShader  // katamari-nx: N&B sub_826377C0, signature 0.85 (next 0.55)
 BANJO_RENUT_HOOK(sub_824D6010, D3DDevice_CreatePixelShader_hook);  // D3DDevice_CreatePixelShader  // katamari-nx: N&B sub_826375D8, D3DDevice_CreatePixelShader: CreateVertexShader takes sub_824D6120 (0.85); this one's next best, 0.66
 BANJO_RENUT_HOOK(sub_824D4C50, D3DDevice_CreateVertexDeclaration_hook);  // D3DDevice_CreateVertexDeclaration  // katamari-nx: N&B sub_826379A0, signature 0.77 (next 0.47)

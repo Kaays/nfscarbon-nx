@@ -364,7 +364,7 @@ REXCVAR_DEFINE_BOOL(sasrt_gpu_words_probe_kept, true, "SASRT/GPU",
 constexpr uint64_t kLinearVerifyFrames = 30;
 constexpr uint64_t kUnlockWatchFrames = 8;
 constexpr uint32_t kDynamicChanges = 2;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09, Deko3D-NFSMW's of 2026-10-20): checks in a row with the same content that make a linear texture
 // lock-driven (NFSMW writes its textures between LockRect and Unlock: the layer's hook marks them; the console's
 // profile had ~20 % of the render thread in ContentHash before).
@@ -2502,7 +2502,7 @@ void RefreshLinearLocked(HostTexture &t, const TextureFetch &fetch) {
       if (hash != t.content_hash) {
         upload(hash);
         t.lock_driven = watched;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
         // nfsmw-nx (Deko3D-NFSMW's): changed without an Unlock: checked at every use, and never lock-driven again for
         // standing still (kIgualesParaVigilar).
         if (!watched) {
@@ -2559,7 +2559,7 @@ void RefreshLinearLocked(HostTexture &t, const TextureFetch &fetch) {
         t.steady_checks = 0;
       } else {
         t.changes = 0;
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
         // nfsmw-nx (Deko3D-NFSMW's of 2026-10-20): the same in kIgualesParaVigilar checks in a row: lock-driven (uploaded
         // as soon as it is unlocked; checked every kLinearVerifyFrames in case the game wrote it without a lock).
         if (!t.sin_lock && ++t.iguales >= kIgualesParaVigilar) {
@@ -3023,7 +3023,7 @@ HostTexture *FindHostTextureLocked(u32 texture_va) {
   return it != g_textures.end() ? it->second.get() : nullptr;
 }
 
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 void MarkTextureUnlockedLocked(u32 resource_va) {
   // nfsmw-nx (2026-12-09, Deko3D-NFSMW's): with the texture's stacked copy (key va | 1, a 2D texture read through
   // tfetch3D); the texture epoch bumped so no kept slot answers for it before its check.
@@ -3044,7 +3044,7 @@ void MarkTextureUnlockedLocked(u32 resource_va) {
 }
 #endif
 
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09, Deko3D-NFSMW's of 2026-10-19): the texture presented for a Swap's front buffer. NFSMW resolves
 // the frame into one header and presents another of the same memory (its first run: the resolve to 4000C380, the Swap
 // of 4000C340): as when sampling (BindTextureLocked), the resolve that wrote those texels wins (ResolvedAlias).

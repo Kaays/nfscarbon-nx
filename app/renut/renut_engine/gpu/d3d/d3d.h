@@ -10,6 +10,14 @@
 
 // nfsmw-nx (2026-12-09, docs/motor-base-plan.md): Need for Speed: Most Wanted's XDK (2.0.2135) has another resource,
 // surface and device layout. NFSMW_MOTOR_BASE builds the base's renderer with it (d3d_nfsmw.h, the same names).
+// nfscarbon-nx (2026-12-21): RENUT_GAME_D3D, the model NFSMW_MOTOR_BASE and NFSCARBON_MOTOR share: the game's own D3D
+// runs (its setters keep the device), a small layer of the game's feeds the queue, and the renderer's native D3D
+// runtime is not built. NFSMW_MOTOR_BASE alone stays for what is Most Wanted's (its layout, its own features).
+// The build defines it too (so a file that tests it before including this header sees it).
+#if (defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)) && !defined(RENUT_GAME_D3D)
+#define RENUT_GAME_D3D 1
+#endif
+
 #if defined(NFSMW_MOTOR_BASE)
 #include "d3d_nfsmw.h"
 #elif defined(NFSCARBON_MOTOR)

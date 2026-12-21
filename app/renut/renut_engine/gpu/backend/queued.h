@@ -25,7 +25,7 @@ namespace renut::gpu {
 // nfsmw-nx (2026-12-09): the float constant groups (bit 63 - group) a FlushState cleared from the device's masks before
 // the draw was captured (NFSMW's layer); they follow the chain's next delta.
 void NoteFlushedConstantGroups(uint64_t vs, uint64_t ps);
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(RENUT_GAME_D3D)
 // nfsmw-nx (2026-12-09 night): the dirty tags (m_Pending words 2-4, +0x20/+0x28/+0x30) the same FlushState cleared, for
 // the marked deltas' NFSMW map (queued.cpp, NfsmwTagChunks).
 void NoteFlushedTags(uint64_t w20, uint64_t w28, uint64_t w30);
