@@ -29,8 +29,10 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <string>
 #include <vector>
 
+#include <fmt/format.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/types.h>
@@ -91,7 +93,92 @@ u32 StackArgument(const PPCContext &ctx, u32 n) {
   return L32(ctx.r1.u32 + 0x54 + (n - 8) * 8);
 }
 
+// The tiling BeginTiling is opening, on its thread, while the original runs (ClearF's hook): the whole scene's size.
+thread_local u32 t_tiling_width = 0, t_tiling_height = 0;
+
+// A few race frames' passes in the log ([deko3d_frame]): the targets with their EDRAM tiles, the draws, the clears, the
+// resolves and the tilings in order. Taken by themselves (kTraceFrames frames of more than kTraceDraws draws, one every
+// kTraceEvery), read from the game's drawing thread only. This is how a pass that leaves something for the next one is
+// found without the game's files (2026-12-22: the race's depth kept the frame before).
+constexpr u32 kTraceFrames = 3, kTraceDraws = 1500, kTraceEvery = 400;
+struct FrameTrace {
+  bool on = false;
+  u32 taken = 0, wait = 0, frame_draws = 0;
+  u32 targets[5] = {};  // colours 0-3, depth
+  u32 draws = 0, depth_writes = 0, depth_tests = 0, triangles = 0;
+  std::string text;
+};
+FrameTrace g_trace;
+
+std::string SurfaceText(u32 va) {
+  const auto *surface = va ? GuestPtr<const u8>(va) : nullptr;
+  if (!surface) return "-";
+  renut::gpu::d3d::SurfaceDesc desc;
+  std::memcpy(&desc, surface + sizeof(renut::gpu::d3d::Resource), sizeof(desc));
+  return fmt::format("{:08X}({}x{} pitch {} tile {} ms {} fmt {})", va, renut::gpu::d3d::SurfaceWidth(desc.Size),
+                     renut::gpu::d3d::SurfaceHeight(desc.Size), u32(desc.SurfaceInfo) & 0x3FFF,
+                     u32(desc.ColorInfo) & 0xFFF, (u32(desc.SurfaceInfo) >> 16) & 3, u32(desc.Format) & 0x3F);
+}
+
+void TracePassEnd() {
+  FrameTrace &t = g_trace;
+  if (t.draws)
+    t.text += fmt::format("\n  {} draws, {} triangles or so ({} test depth, {} write it) into c {} {} d {}", t.draws,
+                          t.triangles, t.depth_tests, t.depth_writes, SurfaceText(t.targets[0]),
+                          t.targets[1] ? SurfaceText(t.targets[1]) : std::string(), SurfaceText(t.targets[4]));
+  t.draws = t.depth_writes = t.depth_tests = t.triangles = 0;
+}
+
+void TraceTargets(const Device &d) {
+  u32 now[5];
+  for (u32 i = 0; i < 4; ++i) now[i] = d.W(renut::gpu::d3d::kDeviceOffsetRenderTargets + i * 4);
+  now[4] = d.W(renut::gpu::d3d::kDeviceOffsetDepthStencil);
+  if (std::memcmp(now, g_trace.targets, sizeof(now)) == 0) return;
+  TracePassEnd();
+  std::memcpy(g_trace.targets, now, sizeof(now));
+}
+
+void TraceDraw(const Device &d, u32 count) {
+  FrameTrace &t = g_trace;
+  ++t.frame_draws;
+  if (!t.on) [[likely]] return;
+  TraceTargets(d);
+  const auto *device = reinterpret_cast<const renut::gpu::d3d::Device *>(d.bytes);
+  const u32 dc = u32(device->m_ControlPacket.DepthControl);
+  ++t.draws;
+  t.triangles += count / 3;
+  t.depth_tests += (dc & 2) != 0;
+  t.depth_writes += (dc & 6) == 6;
+}
+
+void TraceEvent(const Device &d, const std::string &what) {
+  if (!g_trace.on) return;
+  TraceTargets(d);
+  TracePassEnd();
+  g_trace.text += "\n  " + what;
+}
+
 }  // namespace
+
+void TraceSwap() {
+  FrameTrace &t = g_trace;
+  if (t.on) {
+    TracePassEnd();
+    t.text += "\n";
+    REXLOG_INFO("[deko3d_frame] a race frame's passes ({} of {}), {} draws:{}", t.taken, kTraceFrames, t.frame_draws,
+                t.text);
+    t.text.clear();
+    t.on = false;
+  } else if (t.wait) {
+    --t.wait;
+  } else if (t.taken < kTraceFrames && t.frame_draws > kTraceDraws) {
+    t.on = true;
+    ++t.taken;
+    t.wait = kTraceEvery;
+    std::memset(t.targets, 0xFF, sizeof(t.targets));
+  }
+  t.frame_draws = 0;
+}
 }  // namespace nfscarbon::d3d
 
 using namespace nfscarbon::d3d;
@@ -128,6 +215,7 @@ extern "C" REX_FUNC(sub_826DF0E8) {
   call.base_vertex = 0;
   call.start_index = start;
   call.count = count;
+  TraceDraw(d, count);
   QueueDraw(dev, call, 0, 0);
 }
 
@@ -152,6 +240,7 @@ extern "C" REX_FUNC(sub_826DECF8) {
   call.primitive = primitive & 0x3F;
   call.start_vertex = start;
   call.count = count;
+  TraceDraw(d, count);
   QueueDraw(dev, call, 0, 0);
 }
 
@@ -178,6 +267,7 @@ extern "C" REX_FUNC(sub_826DE220) {
   call.up_vertices = p;
   call.up_stride = stride;
   call.up_vertex_count = count;
+  if (d) TraceDraw(d, count);
   QueueDeferredDraw(dev, call, p, u32(bytes));
 }
 
@@ -190,6 +280,26 @@ extern "C" REX_FUNC(sub_826F3EB0) {
     const bool with_rect = ReadRect(ctx.r5.u32, rect);
     float color[4] = {0, 0, 0, 0};  // without pColor: (0,0,0,0)
     ReadVector4(ctx.r6.u32, color);
+    // BeginTiling clears one tile's size, its first tile: on the Xbox 360 the others are cleared in the same EDRAM by the
+    // resolve of the tile before (EndTiling adds the clear flags itself). Here every tile has its own rows and the scene
+    // is drawn once, so what a pass between two tilings left in the other rows (depth above all) would stay under it:
+    // the whole scene is cleared at its start, as each of its tiles is on the console.
+    if (with_rect && t_tiling_height && rect.x1 == 0 && rect.y1 == 0) {
+      rect.x2 = std::max(rect.x2, i32(t_tiling_width));
+      rect.y2 = std::max(rect.y2, i32(t_tiling_height));
+    }
+    if (g_trace.on) [[unlikely]] {
+      if (Device d = DeviceAt(ctx.r3.u32))
+        TraceEvent(d, fmt::format("CLEAR {:X} {} z {} viewport {} {} {} {}: c {} d {}", ctx.r4.u32,
+                                  with_rect ? fmt::format("({},{})-({},{})", rect.x1, rect.y1, rect.x2, rect.y2)
+                                            : std::string("no rect"),
+                                  ctx.f1.f64, d.F(renut::gpu::d3d::kDeviceOffsetViewport),
+                                  d.F(renut::gpu::d3d::kDeviceOffsetViewport + 4),
+                                  d.F(renut::gpu::d3d::kDeviceOffsetViewport + 8),
+                                  d.F(renut::gpu::d3d::kDeviceOffsetViewport + 12),
+                                  SurfaceText(d.W(renut::gpu::d3d::kDeviceOffsetRenderTargets)),
+                                  SurfaceText(d.W(renut::gpu::d3d::kDeviceOffsetDepthStencil))));
+    }
     QueueClear(ctx.r3.u32, ctx.r4.u32, with_rect ? &rect : nullptr, color, float(ctx.f1.f64), ctx.r8.u32);
   }
   __imp__sub_826F3EB0(ctx, base);
@@ -210,6 +320,13 @@ extern "C" REX_FUNC(sub_826F4860) {
     }
     float color[4] = {0, 0, 0, 0};
     const bool with_color = ReadVector4(ctx.r10.u32, color);
+    if (g_trace.on) [[unlikely]] {
+      if (Device d = DeviceAt(ctx.r3.u32))
+        TraceEvent(d, fmt::format("RESOLVE {:X} {} to {:08X} at {},{} level {} slice {}", ctx.r4.u32,
+                                  with_rect ? fmt::format("({},{})-({},{})", rect.x1, rect.y1, rect.x2, rect.y2)
+                                            : std::string("no rect"),
+                                  ctx.r6.u32, x, y, ctx.r8.u32, ctx.r9.u32));
+    }
     QueueResolve(ctx.r3.u32, ctx.r4.u32, with_rect ? &rect : nullptr, ctx.r6.u32, x, y, ctx.r8.u32, ctx.r9.u32,
                  with_color ? color : nullptr, float(ctx.f1.f64), StackArgument(ctx, 9));
   }
@@ -251,14 +368,24 @@ extern "C" REX_FUNC(sub_826F19A8) {
     SetTilingExtentLocked(width, height);
     SetTilesLocked(tiles.data(), u32(tiles.size()));
   });
+  if (g_trace.on) [[unlikely]] {
+    if (Device d = DeviceAt(dev)) TraceEvent(d, fmt::format("BEGIN TILING flags {:X}, {} tiles, {}x{}", ctx.r4.u32, tiles.size(), width, height));
+  }
+  t_tiling_width = width;
+  t_tiling_height = height;
   __imp__sub_826F19A8(ctx, base);
+  t_tiling_width = t_tiling_height = 0;
 }
 
 // HRESULT EndTiling(dev r3, ResolveFlags r4, -, D3DBaseTexture *pDestTexture r6, const D3DVECTOR4 *pClearColor r7)
 // [826F1F08]: a Resolve a tile (each through Resolve's hook), then the end of the tiling.
 extern "C" REX_FUNC(sub_826F1F08) {
+  const u32 dev = ctx.r3.u32;
   __imp__sub_826F1F08(ctx, base);
   if (!Active()) return;
+  if (g_trace.on) [[unlikely]] {
+    if (Device d = DeviceAt(dev)) TraceEvent(d, "END TILING");
+  }
   render_thread::Queue([] {
     SetTilingExtentLocked(0, 0);
     SetTilesLocked(nullptr, 0);

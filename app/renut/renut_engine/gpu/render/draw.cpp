@@ -27588,6 +27588,13 @@ REXCVAR_DEFINE_BOOL(renut_clear_split_small_depth, true, "Renut",
                     "pixels. false: one framebuffer, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+#if defined(NFSCARBON_MOTOR)
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_depth_aliases, true, "Banjo/Enhancements",
+                    "deko3d renderer: a depth clear also clears the other depth targets over the same EDRAM, whole rows "
+                    "apart, as on the Xbox 360. false: the race's depth keeps the frame before (missing triangles while "
+                    "moving), for comparison only")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+#endif
 void ClearTargets(const Targets &t, u32 flags, const plume::RenderRect &rect, const float color[4],
                   float depth, u32 stencil) {
   if (S4CaptureActive()) [[unlikely]]  // S4ep2-XBLA-nx: the frame captures
@@ -27867,15 +27874,27 @@ void ClearTargets(const Targets &t, u32 flags, const plume::RenderRect &rect, co
     if (EdramCarryOn()) [[unlikely]]
       alias->carry_cleared_frame = TextureFrameLocked();  // port 179: cleared through another view: nothing carried in
   }
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
   // nfsmw-nx (2026-12-09, Deko3D-NFSMW's of 2026-10-19, the black race scene): a depth clear writes the EDRAM, which
   // other depth views see shifted by whole rows (DepthRowAliasesLocked): their rows cleared too.
+#if defined(NFSCARBON_MOTOR)
+  // nfscarbon-nx (2026-12-22): not a target made larger than its surface for a tiled scene (its rows past the surface's
+  // are the same tiles of EDRAM again, not the next ones: the shift says nothing there).
+  static const bool alias_on = REXCVAR_GET(nfscarbon_deko3d_depth_aliases);
+  const auto tiled = [](const HostSurface *d) { return d->height * 2 >= d3d::SurfaceHeight(d->size_word) * 3; };
+  if (alias_on && t.depth && (flags & 0x30) && !tiled(t.depth)) {
+#else
   if (t.depth && (flags & 0x30)) {
+#endif
     static std::vector<std::pair<HostSurface *, int32_t>> filas;
     DepthRowAliasesLocked(t.depth, filas);
     for (const auto &[alias, dy] : filas) {
       if (alias == t.depth)
         continue;
+#if defined(NFSCARBON_MOTOR)
+      if (tiled(alias))
+        continue;
+#endif
       Targets a;
       a.depth = alias;
       a.width = alias->width;
@@ -27893,6 +27912,14 @@ void ClearTargets(const Targets &t, u32 flags, const plume::RenderRect &rect, co
       const plume::RenderRect alias_host = ScaleRect(alias_rect, a.scale);
       ++alias->writes;
       cmd->clearDepthStencil((flags & 0x10) != 0, (flags & 0x20) != 0, depth, stencil & 0xFF, &alias_host, 1);
+#if defined(NFSCARBON_MOTOR)
+      static uint32_t alias_logged = 0;
+      if (alias_logged++ < 12)
+        RGPU_INFO("[renut] depth clear {:X} of {:08X} ({}x{}, EDRAM tile {}) also cleared {:08X} ({}x{}, tile {}), rows {}-{}",
+                  flags, t.depth->guest_va, t.depth->width, t.depth->height, t.depth->color_info_word & 0xFFFu,
+                  alias->guest_va, alias->width, alias->height, alias->color_info_word & 0xFFFu, alias_rect.top,
+                  alias_rect.bottom);
+#endif
     }
   }
 #endif

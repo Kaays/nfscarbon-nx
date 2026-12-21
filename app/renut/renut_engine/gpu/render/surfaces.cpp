@@ -1456,7 +1456,9 @@ void ColorAliasesLocked(const HostSurface *surface, std::vector<HostSurface *> &
 }
 
 // asura-nx (asura_renut_clear_aliases_32bpp):
-#if defined(NFSMW_MOTOR_BASE)
+// nfscarbon-nx (2026-12-22): Carbon too. Its surfaces are laid out by 82505C00: each view's colour from EDRAM tile 0,
+// its depth right after it, so the depth of a 1280x736 view is 16 tiles (one row of blocks) after a 1280x720 one's.
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
 // nfsmw-nx (2026-12-09, Deko3D-NFSMW's of 2026-10-19 and builds 281-282, the black race scene): the other depth views of
 // the same EDRAM shifted by whole rows of blocks. NFSMW has the scene's depth (1280x736, EDRAM base 1312) and another of
 // 1280x720 at base 1328, the same memory 16 rows lower: on the 360 the end-of-frame clear through the second leaves the

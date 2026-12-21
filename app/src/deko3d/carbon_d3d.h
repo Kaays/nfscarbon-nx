@@ -81,5 +81,7 @@ bool WaitStep(uint32_t caller, uint32_t blocker);
 enum class Counter { kFence, kInsertCallback, kWait, kSync, kSwap, kDraw, kClear, kResolve, kCount };
 void Count(Counter c);
 void MaybeReport(u32 dev);
+// At each Swap: ends a traced frame and starts the next one due ([deko3d_frame], carbon_d3d_draw.cpp).
+void TraceSwap();
 
 }  // namespace nfscarbon::d3d

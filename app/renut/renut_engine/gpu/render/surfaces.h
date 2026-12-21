@@ -327,7 +327,7 @@ void ColorAliasesLocked(const HostSurface *surface, std::vector<HostSurface *> &
 // asura-nx: overlapping 32bpp/7e3 colour targets at the same EDRAM base, pitch, sample count and scale as depth target
 // 'depth' (asura_renut_clear_aliases_32bpp).
 void DepthColorAliasesLocked(const HostSurface *depth, std::vector<HostSurface *> &out);
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
 // nfsmw-nx (2026-12-09): the other depth views of the same EDRAM shifted by whole rows, with the rows (surfaces.cpp).
 void DepthRowAliasesLocked(const HostSurface *surface, std::vector<std::pair<HostSurface *, int32_t>> &out);
 #endif
