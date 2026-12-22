@@ -302,7 +302,9 @@ renderer's keys. nfsmw-nx's game menu takes their place after the optimisation (
 
 Each fix made in the current renderer is checked again with the new one, and carried over where it is still needed:
 
-- the second headlight that jumps to another racer for 1-2 frames (the race flash, `carbon_gpu_headlight_guard`);
+- the second headlight that jumps to another racer for 1-2 frames (the race flash, `carbon_gpu_headlight_guard`)
+  **Back with this renderer** (the player, 2026-12-22: a random car seems to flash its headlights in a race). The guard is in
+  the old renderer only. To be fixed later, not now;
 - shadows;
 - reflections and mirrors (their quality is not lowered);
 - resolves: the picture-in-picture box and the people that went missing with redundant resolves skipped;
