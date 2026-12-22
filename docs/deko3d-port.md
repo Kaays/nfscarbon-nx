@@ -252,7 +252,7 @@ drew correctly (the player's videos). Open:
     line every 10 s says how much it answers. Not measured on the console yet.
   - Next: the recompiled code's registers. 26 % of the instructions in the hot game functions only move the guest's
     registers to and from memory, 5.2 % for r14-r31: `non_volatile_as_local`, on in nfsmw-nx, needs the functions that
-    share registers with their caller marked first. It changes the generated code, so the PGO profile is recorded after it,
+    share registers with their caller marked first (`tools/register_probe.sh` lists them without touching app/). It changes the generated code, so the PGO profile is recorded after it,
     with the renderer and plume in it.
 
 ### Settings with this renderer
