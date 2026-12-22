@@ -635,6 +635,50 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
                  (unsigned long long)mascara_nucleos, double(grados_soc), double(grados_placa),
                  hay_ts ? "" : " (ts no disponible)");
   }
+  // nfscarbon-nx: the time each core had nothing to run, and where the busy threads ran. A thread below 100 % that waits
+  // for nothing was ready without a core: this tells whether one was free. The kernel gives the idle time of the
+  // calling core only, so this thread visits each (four moves every 10 s).
+  {
+    static u64 idle_last[4], thread_last[kMaxThreads][4];
+    s32 own_core = -1;
+    u64 own_mask = 0;
+    const bool own_known = R_SUCCEEDED(svcGetThreadCoreMask(&own_core, &own_mask, CUR_THREAD_HANDLE)) && own_mask;
+    std::string line = "     cores idle:";
+    char part[96];
+    for (u32 core = 0; own_known && core < 4; ++core) {
+      if (!(own_mask >> core & 1) || R_FAILED(svcSetThreadCoreMask(CUR_THREAD_HANDLE, s32(core), 1u << core))) {
+        continue;
+      }
+      u64 idle = 0;
+      if (R_SUCCEEDED(svcGetInfo(&idle, InfoType_IdleTickCount, INVALID_HANDLE, core))) {
+        std::snprintf(part, sizeof(part), " %u: %.0f%%", core,
+                      double(idle - idle_last[core]) * 100.0 / double(tick_freq) / seconds);
+        line += part;
+        idle_last[core] = idle;
+      }
+    }
+    if (own_known) {
+      svcSetThreadCoreMask(CUR_THREAD_HANDLE, own_core, u32(own_mask));
+    }
+    line += " | ran on cores 0/1/2/3:";
+    for (size_t i : order) {
+      const Slot& s = g_slots[i];
+      double on[4]{};
+      bool ok = true;
+      for (u32 core = 0; core < 4; ++core) {
+        u64 ticks = 0;
+        ok = ok && R_SUCCEEDED(svcGetInfo(&ticks, InfoType_ThreadTickCount, s.handle.load(), core));
+        if (ticks < thread_last[i][core]) thread_last[i][core] = 0;  // the slot has another thread now
+        on[core] = double(ticks - thread_last[i][core]) * 100.0 / double(tick_freq) / seconds;
+        thread_last[i][core] = ticks;
+      }
+      if (ok && s.cpu >= 5.0) {
+        std::snprintf(part, sizeof(part), " %.14s %.0f/%.0f/%.0f/%.0f%%,", s.name, on[0], on[1], on[2], on[3]);
+        line += part;
+      }
+    }
+    std::fprintf(f, "%s\n", line.c_str());
+  }
   // libnx calls: per second, with the ms per second the calling threads spend inside.
   {
     static u64 ultimo[kLlamadasCount][3];

@@ -68,6 +68,19 @@ REXCVAR_DEFINE_INT32(audio_xma_en_trabajador, REX_XMA_EN_TRABAJADOR_POR_DEFECTO,
                      "contextos que el trabajador no haya cogido (para el PC, donde no hay esas prioridades); 3 = las 16 "
                      "primeras tramas de cada sonido en el hilo que lo pide y el resto en el trabajador");
 
+// nfscarbon-nx (2026-12-22): with the frame cache a context costs ~23 us instead of ~92, and the worker, done before the
+// next kick came, was woken 22,000-32,000 times in 10 s (7,000 before): most of what it still used (15-20 % of a core,
+// above the game's own threads) was the trip, not the sound.
+REXCVAR_DEFINE_BOOL(audio_xma_cached_inline, true, "Audio",
+                    "XMA: a context whose last frame came from the frame cache is finished by the thread that kicks it, "
+                    "without waking the XMA Decoder (modes 1 and 3)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_INT32(audio_xma_sweep_ms, 5, "Audio",
+                     "XMA Decoder: shortest time between two sweeps of all 320 contexts, the safety net for one enabled "
+                     "without a mark (0 = one before every sleep, as before)")
+    .range(0, 1000)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
 // As with normal Microsoft, there are like twelve different ways to access
 // the audio APIs. Early games use XMA*() methods almost exclusively to touch
 // decoders. Later games use XAudio*() and direct memory writes to the XMA
@@ -223,6 +236,8 @@ struct MedidaXma {
   // Work split (audio_xma_en_trabajador).
   std::atomic<uint64_t> contextos_trabajador{0};  // decoded by the XMA Decoder thread
   std::atomic<uint64_t> contextos_respaldo{0};    // the ones the kick thread had to finish
+  std::atomic<uint64_t> contextos_cache{0};       // of those, the ones expected in the frame cache
+  std::atomic<uint64_t> barridos{0};              // the worker's sweeps of every context
   std::atomic<uint64_t> trabajo_ns{0};            // time the worker spends decoding
   std::atomic<uint64_t> trabajo_max_ns{0};
   std::atomic<uint64_t> latencia_ns{0};   // from the kick until the context is decoded
@@ -312,6 +327,8 @@ void InformarXma() {
   const uint64_t lock_max = g_medida_xma.lock_max_ns.exchange(0, std::memory_order_relaxed);
   const uint64_t del_trabajador = g_medida_xma.contextos_trabajador.exchange(0, std::memory_order_relaxed);
   const uint64_t del_respaldo = g_medida_xma.contextos_respaldo.exchange(0, std::memory_order_relaxed);
+  const uint64_t de_cache = g_medida_xma.contextos_cache.exchange(0, std::memory_order_relaxed);
+  const uint64_t barridos = g_medida_xma.barridos.exchange(0, std::memory_order_relaxed);
   const uint64_t trabajo_ns = g_medida_xma.trabajo_ns.exchange(0, std::memory_order_relaxed);
   const uint64_t trabajo_max = g_medida_xma.trabajo_max_ns.exchange(0, std::memory_order_relaxed);
   const uint64_t latencia_ns = g_medida_xma.latencia_ns.exchange(0, std::memory_order_relaxed);
@@ -322,11 +339,12 @@ void InformarXma() {
               double(ahora - ultimo) / 1000.0, kicks, kick_contextos, double(kick_ns) / 1e6, double(kick_max) / 1e6,
               locks, lock_contextos, double(lock_ns) / 1e6, double(lock_max) / 1e6);
   REXLOG_INFO("[xma] reparto (modo {}): trabajador {} contextos en {:.1f} ms (maximo {:.2f} ms), respaldo del hilo "
-              "del kick {}; del kick al dato listo media {:.0f} us y maxima {:.2f} ms ({} medidas)",
+              "del kick {} ({} expected in the frame cache); del kick al dato listo media {:.0f} us y maxima {:.2f} ms ({} "
+              "medidas); {} full sweeps",
               REXCVAR_GET(audio_xma_en_trabajador), del_trabajador, double(trabajo_ns) / 1e6,
-              double(trabajo_max) / 1e6, del_respaldo,
+              double(trabajo_max) / 1e6, del_respaldo, de_cache,
               latencia_n ? double(latencia_ns) / double(latencia_n) / 1e3 : 0.0, double(latencia_max) / 1e6,
-              latencia_n);
+              latencia_n, barridos);
 }
 
 }  // namespace
@@ -340,6 +358,8 @@ void XmaDecoder::WorkerThreadMain() {
     KeepAudioThreadOffCore("XMA Decoder");  // audio_system.cpp
   }
 #endif
+  const int64_t sweep_every_ns = int64_t(REXCVAR_GET(audio_xma_sweep_ms)) * 1000000;
+  int64_t last_sweep_ns = 0;
   while (worker_running_) {
     // Okay, let's loop through XMA contexts to find ones we need to decode!
     bool did_work = false;
@@ -361,7 +381,6 @@ void XmaDecoder::WorkerThreadMain() {
         const bool worked = context.Work();
         const uint64_t ns = DesdeNs(antes);
         if (worked) {
-          context.SignalWorkDone();
           PROFILE_XMA_FRAME_DECODED();
           g_medida_xma.contextos_trabajador.fetch_add(1, std::memory_order_relaxed);
           g_medida_xma.trabajo_ns.fetch_add(ns, std::memory_order_relaxed);
@@ -382,8 +401,12 @@ void XmaDecoder::WorkerThreadMain() {
     }
     // Full sweep as a safety net: it is how it used to work, and it serves any context left enabled
     // without a mark. Only when there were no pending ones, so the 320 locks are not walked after every
-    // kick and the fast loop keeps the work being counted.
-    if (!habia_pendientes) {
+    // kick and the fast loop keeps the work being counted. nfscarbon-nx: nor before every sleep (audio_xma_sweep_ms):
+    // only a kick enables a context, and it finishes or marks each one it enables.
+    const int64_t sweep_now_ns = habia_pendientes || !sweep_every_ns ? 0 : AhoraNs();
+    if (!habia_pendientes && (!sweep_every_ns || sweep_now_ns - last_sweep_ns >= sweep_every_ns)) {
+      last_sweep_ns = sweep_now_ns;
+      g_medida_xma.barridos.fetch_add(1, std::memory_order_relaxed);
       const bool hibrido = REXCVAR_GET(audio_xma_en_trabajador) == 3;
       for (uint32_t n = 0; n < kContextCount && worker_running_; n++) {
         XmaContext& context = contexts_[n];
@@ -392,7 +415,6 @@ void XmaDecoder::WorkerThreadMain() {
         }
         bool worked = context.Work();
         if (worked) {
-          context.SignalWorkDone();
           PROFILE_XMA_FRAME_DECODED();
         }
         did_work = did_work || worked;
@@ -575,6 +597,20 @@ void XmaDecoder::WriteRegister(uint32_t addr, uint32_t value) {
         }
       }
     }
+    // The ones the frame cache most likely answers: a few microseconds here against a wake-up of the worker, and the
+    // game, which polls the context sleeping, finds the data at once. A miss is decoded here this once; the context
+    // goes to the worker until the cache answers it again.
+    static const bool cached_inline = REXCVAR_GET(audio_xma_cached_inline);
+    if (cached_inline && (modo_trabajador == 1 || modo_trabajador == 3)) {
+      uint32_t bits = kicked_value & ~en_linea;
+      for (int i = 0; bits && i < 32; ++i, bits >>= 1) {
+        if ((bits & 1) && contexts_[base_context_id + i].CacheHot()) {
+          en_linea |= 1u << i;
+          TomarPendiente(base_context_id + i);
+          g_medida_xma.contextos_cache.fetch_add(1, std::memory_order_relaxed);
+        }
+      }
+    }
     if (modo_trabajador != 0) {
       uint32_t marcados = kicked_value & ~en_linea;
       bool alguno = false;
@@ -597,7 +633,7 @@ void XmaDecoder::WriteRegister(uint32_t addr, uint32_t value) {
         auto& context = contexts_[context_id];
         // Mode 1: the worker does everything. Mode 2: only what the worker has not already taken is
         // finished here, without waiting for it (useful on the PC, where it has priority over nobody).
-        if (modo_trabajador == 1 || (modo_trabajador == 3 && !(en_linea & (1u << i)))) {
+        if ((modo_trabajador == 1 || modo_trabajador == 3) && !(en_linea & (1u << i))) {
           continue;
         }
         if (modo_trabajador == 2 && !TomarPendiente(context_id)) {
@@ -607,9 +643,7 @@ void XmaDecoder::WriteRegister(uint32_t addr, uint32_t value) {
         if (modo_trabajador != 0) {
           g_medida_xma.contextos_respaldo.fetch_add(1, std::memory_order_relaxed);
         }
-        if (context.Work()) {
-          context.SignalWorkDone();
-        }
+        context.Work();
       }
     }
     // Measurement only: how much decoding right here costs the thread requesting the kick.

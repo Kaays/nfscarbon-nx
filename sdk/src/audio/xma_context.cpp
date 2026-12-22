@@ -306,8 +306,7 @@ using stream::BitStream;
 const uint32_t XmaContext::kBitsPerPacketHeader;
 const uint32_t XmaContext::kOutputMaxSizeBytes;
 
-XmaContext::XmaContext()
-    : work_completion_event_(rex::thread::Event::CreateAutoResetEvent(false)) {}
+XmaContext::XmaContext() = default;
 
 XmaContext::~XmaContext() {
   if (av_context_) {
@@ -408,10 +407,12 @@ bool XmaContext::DecodeFrame(int prepared, int sample_rate, bool stereo) {
         // The codec does not see it: it is behind by this frame, decoded before the next one the cache cannot answer.
         CacheKeepPrev(data, uint32_t(size), hash);
         cache_behind_ = true;
+        cache_hot_.store(true, std::memory_order_relaxed);
         return true;
       }
     }
   }
+  if (!verify_hit) cache_hot_.store(false, std::memory_order_relaxed);
   bool caught_up = false;
   if (cache_behind_) {
     av_packet_->data = cache_prev_packet_.data();
@@ -689,6 +690,7 @@ void XmaContext::ResetDecoderState() {
   // next decode, which does discard the history.
   codec_rate_ = 0;
   codec_channels_ = 0;
+  cache_hot_.store(false, std::memory_order_relaxed);
   raw_frame_.fill(0);
   en_silencio_ = false;  // a new sound does not inherit the previous one's silence
   current_frame_remaining_subframes_ = 0;

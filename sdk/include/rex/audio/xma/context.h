@@ -244,18 +244,10 @@ class XmaContext {
     }
     return left != 0;
   }
+  // nfscarbon-nx: the frame cache answered this context's last frame, so the next one is most likely in it too: the
+  // thread that kicks it finishes it itself (XmaDecoder::WriteRegister, audio_xma_cached_inline).
+  bool CacheHot() const { return cache_hot_.load(std::memory_order_relaxed); }
   bool InInlinePhase() const { return inline_decodes_left_.load(std::memory_order_relaxed) != 0; }
-
-  void SignalWorkDone() {
-    if (work_completion_event_) {
-      work_completion_event_->Set();
-    }
-  }
-  void WaitForWorkDone() {
-    if (work_completion_event_) {
-      rex::thread::Wait(work_completion_event_.get(), false);
-    }
-  }
 
  private:
   static void SwapInputBuffer(XMA_CONTEXT_DATA* data);
@@ -289,7 +281,6 @@ class XmaContext {
   static void ConvertFrame(const uint8_t** samples, bool is_two_channel, uint8_t* output_buffer);
 
   memory::Memory* memory_ = nullptr;
-  std::unique_ptr<rex::thread::Event> work_completion_event_;
 
   uint32_t id_ = 0;
   uint32_t guest_ptr_ = 0;
@@ -325,6 +316,7 @@ class XmaContext {
   enum class CachePrev : uint8_t { kUnknown, kFresh, kKnown };
   CachePrev cache_prev_ = CachePrev::kUnknown;
   bool cache_behind_ = false;
+  std::atomic<bool> cache_hot_{false};
   uint32_t cache_prev_size_ = 0;
   uint64_t cache_prev_hash_ = 0;
   std::array<uint8_t, kXmaPacketMaxBytes + kXmaPacketPadding> cache_prev_packet_;

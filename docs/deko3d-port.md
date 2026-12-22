@@ -249,7 +249,7 @@ drew correctly (the player's videos). Open:
     too (audio_system.cpp).
   - **XMA frame cache** (sdk/src/audio/xma_frame_cache.h, from nfsmw-nx): a frame met before after the same previous frame
     is not decoded again. `audio_xma_cache`, `audio_xma_cache_mb` (192), `audio_xma_cache_verify`. The `[xma] frame cache:`
-    line every 10 s says how much it answers. Not measured on the console yet.
+    line every 10 s says how much it answers.
   - **The recompiled code's registers** (collector_usa, not run on the console yet). In the preparer's and the main
     thread's hot functions about 19 % of the instructions move the guest's registers to and from memory, 5-6 % of them
     r14-r31: `non_volatile_as_local` is on now. It needed 159 functions marked `share_registers` (pieces that take these
@@ -263,6 +263,19 @@ drew correctly (the player's videos). Open:
     them after a call.
   - The PGO profile does not fit code generated anew. It is recorded again when the generator's options and passes are
     done, with the renderer and plume in it; until then builds are `PGO=off`.
+
+- **With the frame cache and the new core mask (2026-12-22, fourth console run, before the register change)**: a frame
+  takes 20.4-20.9 ms per 1,000 draws against 21.1-23.0 in the run before (stretches of 1,600 to 4,100 draws a frame):
+  13.1 fps against 12.3 in the heaviest. The render thread's cost a draw is the same (15.7 us, the medians).
+  - **Sound**: 13 missing blocks in the whole session against 60, 9 of them in one stretch, none in most of the race. The
+    cache answers 80 % in the first 10 s of a race and 97-99 % later (15,500 frames, 21 MB); 0 differences in the 3,300
+    answers checked. A context costs 22-27 us (about 92 before), its data is ready in about 54 us (about 370).
+  - The XMA decoder still used 10-20 % of a core: it finished before the next kick, so it was woken 22,000-32,000 times
+    in 10 s, and swept all 320 contexts before each sleep. Now the kicking thread finishes a context the cache answered
+    last time (`audio_xma_cached_inline`), and the sweep runs at most every 5 ms (`audio_xma_sweep_ms`). Not run yet.
+  - **The limit now, as far as the figures go**: Main XThread, which executes the frame's list, runs about 63 % of the
+    time in the heaviest stretches and waits about 7 %. The rest it seems to be ready without a core. The preparer waits
+    10-14 ms a frame for it. `cores idle` in rex_perfil.log (new) will show whether a core was free.
 
 ### Settings with this renderer
 
