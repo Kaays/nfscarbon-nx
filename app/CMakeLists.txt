@@ -177,6 +177,21 @@ if(REXGLUE_PLATFORM_SWITCH)
                 target_compile_options(${target} PRIVATE -flto -fno-fat-lto-objects)
             endif()
         endforeach()
+        # The deko3d renderer and plume with it, as nfsmw-nx (2026-12-22). Out of it: the file that defines a --wrap
+        # function (the link has to see an ordinary definition) and the game shader table (data only, many MB).
+        option(NFSCARBON_DEKO3D_LTO "The deko3d renderer in the LTO too" ON)
+        if(NFSCARBON_DEKO3D AND NFSCARBON_DEKO3D_LTO)
+            foreach(target nfscarbon_deko3d plume)
+                if(TARGET ${target})
+                    target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:-flto;-fno-fat-lto-objects>")
+                endif()
+            endforeach()
+            set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/plume/plume_deko3d.cpp"
+                         TARGET_DIRECTORY plume APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+            if(EXISTS "${NFSCARBON_GAME_SHADER_TABLE}")
+                set_property(SOURCE "${NFSCARBON_GAME_SHADER_TABLE}" APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+            endif()
+        endif()
         target_link_options(nfscarbon PRIVATE -flto=2 -flto-partition=balanced)
     endif()
 

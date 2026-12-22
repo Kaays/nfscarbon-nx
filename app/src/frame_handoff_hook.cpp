@@ -45,6 +45,9 @@
 // sdk/src/core/threading_switch.cpp (its header pulls in the SDK's newlib shims).
 extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);
 extern "C" bool RexSwitchPinCurrentThreadToCore(int core);
+extern "C" bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned mask);
+extern "C" unsigned RexSwitchProcessCoreMask(void);
+extern "C" int RexSwitchCurrentCore(void);
 #endif
 
 REXCVAR_DEFINE_BOOL(nfscarbon_handoff_sleep, true, "Carbon",
@@ -87,6 +90,16 @@ REXCVAR_DEFINE_INT32(nfscarbon_executor_core, -1, "Carbon",
     .range(-1, 3)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+// The executor is the frame's limit in crowded scenes with the deko3d renderer (2026-12-22): it runs its list for 98 % of
+// the frame, and for 23 % of the time it is ready without a core (0: the preparer, 1: the renderer, 2: the audio mixer,
+// 3: the system and the rest). Two ways to place it, compared in the game itself: A is what nfscarbon_handoff_priority
+// gives, B is this priority on the cores other than the preparer's (pinned to its own, it could not leave). They take
+// turns every two seconds and the log gives the mean frame of each.
+REXCVAR_DEFINE_INT32(nfscarbon_executor_ab_priority, 0x2B, "Carbon",
+                     "Switch: the executor's priority in the B turns of the in-game comparison; 0 = no comparison")
+    .range(0, 0x3B)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
 extern "C" void __imp__sub_82943548(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_824694C0(PPCContext& __restrict ctx, uint8_t* base);
 extern "C" void __imp__sub_824F0210(PPCContext& __restrict ctx, uint8_t* base);
@@ -110,6 +123,16 @@ struct Counters {
 Counters g_preparer, g_executor;
 std::atomic<uint64_t> g_nocmd_waits{0}, g_nocmd_ns{0};
 std::atomic<int64_t> g_next_report_ms{0};
+
+// The comparison. Frames are timed by the preparer at each new list; the ones of a turn's first quarter second are left
+// out, and so are those the frame limiter may have paced (under 36 ms).
+constexpr int64_t kTurnNs = 2'000'000'000, kTurnSkipNs = 250'000'000, kPacedNs = 36'000'000, kPauseNs = 400'000'000;
+struct Turn {
+  std::atomic<uint64_t> frames{0}, ns{0};
+};
+Turn g_turns[2];
+std::atomic<uint32_t> g_executor_on[4];  // list calls seen on each core
+thread_local bool t_is_executor = false;
 
 int64_t NowNs() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -148,6 +171,59 @@ void RaisePriorityOnce(bool& done, const char* role) {
   }
 #endif
   REXLOG_INFO("[handoff] {} thread: priority left as is", role);
+}
+
+bool Comparing() {
+#if REX_PLATFORM_SWITCH
+  static const bool on = REXCVAR_GET(nfscarbon_executor_ab_priority) != 0 && REXCVAR_GET(nfscarbon_executor_core) < 0;
+  return on;
+#else
+  return false;
+#endif
+}
+
+// The executor, at the end of each list: the placement of the turn it is in.
+void PlaceExecutor() {
+#if REX_PLATFORM_SWITCH
+  if (!Comparing()) {
+    return;
+  }
+  static int placed = 0;  // (the executor's alone)
+  const int turn = int((NowNs() / kTurnNs) & 1);
+  if (turn == placed) {
+    return;
+  }
+  placed = turn;
+  const unsigned process = RexSwitchProcessCoreMask();
+  const int32_t preparer = REXCVAR_GET(nfscarbon_preparer_core);
+  if (turn == 1) {
+    const unsigned mask = preparer >= 0 ? process & ~(1u << preparer) : process;
+    RexSwitchSetCurrentThreadCoresWithSystem(-1, mask);
+    RexSwitchSetCurrentThreadPriorityOk(REXCVAR_GET(nfscarbon_executor_ab_priority));
+  } else {
+    RexSwitchSetCurrentThreadCoresWithSystem(-1, process);
+    const int32_t priority = REXCVAR_GET(nfscarbon_handoff_priority);
+    RexSwitchSetCurrentThreadPriorityOk(priority >= 0x1C ? priority : 0x3B);
+  }
+#endif
+}
+
+// The preparer, at each new list.
+void TimeFrame() {
+  if (!Comparing()) {
+    return;
+  }
+  static int64_t last = 0;
+  const int64_t now = NowNs();
+  const int64_t frame = now - last;
+  last = now;
+  const int64_t into = now % kTurnNs;
+  if (frame < kPacedNs || frame > kPauseNs || into - frame < kTurnSkipNs) {
+    return;
+  }
+  Turn& t = g_turns[(now / kTurnNs) & 1];
+  t.frames.fetch_add(1, std::memory_order_relaxed);
+  t.ns.fetch_add(uint64_t(frame), std::memory_order_relaxed);
 }
 
 // The waiter count is read under the lock: otherwise a notification can be lost and cost the timeout.
@@ -211,6 +287,25 @@ void Report() {
   REXLOG_INFO("[handoff] last 10 s: preparer {}, executor {}; executor without commands {} waits, "
               "{:.1f} ms asleep",
               p, e, g_nocmd_waits.exchange(0), double(g_nocmd_ns.exchange(0)) / 1e6);
+#if REX_PLATFORM_SWITCH
+  if (Comparing()) {
+    const auto mean = [](const Turn& t) {
+      const uint64_t n = t.frames.load(std::memory_order_relaxed);
+      return n ? double(t.ns.load(std::memory_order_relaxed)) / double(n) / 1e6 : 0.0;
+    };
+    uint32_t on[4], all = 0;
+    for (int i = 0; i < 4; ++i) {
+      all += on[i] = g_executor_on[i].exchange(0, std::memory_order_relaxed);
+    }
+    const double pct = all ? 100.0 / all : 0.0;
+    REXLOG_INFO("[handoff] executor placement, frames over 36 ms since the start: A (priority {:#x}) {} frames, mean "
+                "{:.2f} ms; B (priority {:#x}, not the preparer's core) {} frames, mean {:.2f} ms | its lists in 10 s ran "
+                "on cores 0/1/2/3: {:.0f}/{:.0f}/{:.0f}/{:.0f} %",
+                uint32_t(REXCVAR_GET(nfscarbon_handoff_priority)), g_turns[0].frames.load(), mean(g_turns[0]),
+                uint32_t(REXCVAR_GET(nfscarbon_executor_ab_priority)), g_turns[1].frames.load(), mean(g_turns[1]),
+                on[0] * pct, on[1] * pct, on[2] * pct, on[3] * pct);
+  }
+#endif
 }
 
 }  // namespace
@@ -231,6 +326,7 @@ extern "C" REX_FUNC(sub_82943548) {
     if (ret == kExecutorReturn) {
       thread_local bool raised = false;
       RaisePriorityOnce(raised, "executor");
+      t_is_executor = true;
       Wait(base, 0, g_executor);
       ctx.r3.u64 = 0;
       return;
@@ -242,6 +338,11 @@ extern "C" REX_FUNC(sub_82943548) {
 // The executor's list runner. List: +0 commands written, +4 commands run, +8 closed by the preparer,
 // +12 open. With 0 new commands on an open, unclosed list it returns at once and the game calls it again.
 extern "C" REX_FUNC(sub_824694C0) {
+#if REX_PLATFORM_SWITCH
+  if (t_is_executor) {
+    g_executor_on[RexSwitchCurrentCore() & 3].fetch_add(1, std::memory_order_relaxed);
+  }
+#endif
   static const bool enabled = REXCVAR_GET(nfscarbon_executor_no_spin);
   if (enabled && uint32_t(ctx.lr) == kCommandsReturn && ctx.r4.u32 == 0) {
     const uint32_t list = ctx.r3.u32;
@@ -267,11 +368,15 @@ extern "C" REX_FUNC(sub_824694C0) {
 // Right after the flag is set to 1 (sub_824E9A80).
 extern "C" REX_FUNC(sub_824F0210) {
   Notify();
+  TimeFrame();
   __imp__sub_824F0210(ctx, base);
 }
 
 // Right after the executor sets the flag to 0; the preparer also calls it (an extra notification is harmless).
 extern "C" REX_FUNC(sub_829439E0) {
   Notify();
+  if (t_is_executor) {
+    PlaceExecutor();
+  }
   __imp__sub_829439E0(ctx, base);
 }

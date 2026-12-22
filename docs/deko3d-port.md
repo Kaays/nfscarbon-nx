@@ -250,7 +250,7 @@ drew correctly (the player's videos). Open:
   - **XMA frame cache** (sdk/src/audio/xma_frame_cache.h, from nfsmw-nx): a frame met before after the same previous frame
     is not decoded again. `audio_xma_cache`, `audio_xma_cache_mb` (192), `audio_xma_cache_verify`. The `[xma] frame cache:`
     line every 10 s says how much it answers.
-  - **The recompiled code's registers** (collector_usa, not run on the console yet). In the preparer's and the main
+  - **The recompiled code's registers** (collector_usa; boots and races, 2026-12-22). In the preparer's and the main
     thread's hot functions about 19 % of the instructions move the guest's registers to and from memory, 5-6 % of them
     r14-r31: `non_volatile_as_local` is on now. It needed 159 functions marked `share_registers` (pieces that take these
     registers from the function that jumps to them; `tools/register_probe.sh` lists them without touching app/). Three
@@ -276,6 +276,22 @@ drew correctly (the player's videos). Open:
   - **The limit now, as far as the figures go**: Main XThread, which executes the frame's list, runs about 63 % of the
     time in the heaviest stretches and waits about 7 %. The rest it seems to be ready without a core. The preparer waits
     10-14 ms a frame for it. `cores idle` in rex_perfil.log (new) will show whether a core was free.
+
+- **Registers as locals, cached sound in the kicking thread, no PGO (2026-12-22, fifth console run)**: 18.9-20.0 ms a
+  1,000 draws in stretches of 1,600 to 4,100 draws (20.4-20.9 before, with PGO): 14.4 fps at 3,700 draws, 28.4 at 1,770. A
+  race sits near 30 except where the draws are many. The XMA decoder uses next to nothing (0-3,000 contexts in 10 s
+  against 40,000). **The player's decision: builds stay without PGO until this limit is dealt with**, then it is weighed.
+  - **What limits the heavy stretches** (stack samples of the eight 10 s stretches at 14-21 fps, about 58 ms a frame):
+    - The **executor** (Main XThread) is busy with its list for 98 % of the frame: it runs 64 %, waits for commands 8 %,
+      and for about 23 % it is ready without a core. 23 % of its time is the renderer's draw capture (QueueDraw).
+    - The **preparer**: 48 % simulation, 36 % building the list, 10 % waiting for the executor. It has core 0 to itself,
+      which is idle 2-5 %.
+    - The **simulation takes 40-47 % of the time at 14 fps and at 30 alike**: it runs fixed steps of 1/60 s, up to 8 a
+      frame (sub_82529BE0 collector). A longer frame has more steps, which make it longer still; every millisecond saved
+      elsewhere comes back larger. The step is not changed: it is the game's handling.
+  - Now: LTO for the renderer and plume (`NFSCARBON_DEKO3D_LTO`), and the executor placed in two ways that take turns
+    every 2 s (`nfscarbon_executor_ab_priority`; `[handoff] executor placement` in the log gives each one's mean frame).
+    `cores idle` in rex_perfil.log gives all four cores (it gave core 0 alone in this run). Not run yet.
 
 ### Settings with this renderer
 
