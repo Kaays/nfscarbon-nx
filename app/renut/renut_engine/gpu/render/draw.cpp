@@ -8895,6 +8895,59 @@ void TrackIndices(const IndexKey &key, u32 lo, u32 max_index) {
   g_stream_cache_bytes += bytes;
 }
 
+#if defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-22): how often the game has rewritten a draw's index list or vertices by the time the render
+// thread reads them, and by the end of the frame's work (the conversions run up to then). Carbon's layer copies the
+// indices at the call, so a changed list is only counted; changed vertices are drawn changed. One line every 10 s.
+struct LateGeometry {
+  struct Kept { const u8 *data; u32 bytes; uint64_t hash; };
+  std::vector<Kept> kept;  // the frame's sampled vertex ranges
+  uint64_t draws = 0, index_bytes = 0, index_late = 0;
+  uint64_t vertex_checks = 0, vertex_late = 0, vertex_late_by_end = 0;
+  uint32_t examples = 0;
+};
+LateGeometry g_late;
+void NoteLateGeometry(const DrawCall &call) {
+  LateGeometry &l = g_late;
+  const u32 bytes = call.count * (call.up_indices_32 ? 4 : 2);
+  ++l.draws;
+  l.index_bytes += bytes;
+  // (memory the game has given back since is not read)
+  if (!GuestBytesReadable(call.guest_indices, bytes, true) || std::memcmp(call.up_indices, call.guest_indices, bytes) != 0) {
+    ++l.index_late;
+    if (l.examples < 8) {
+      ++l.examples;
+      RGPU_INFO("[deko3d_late] an index list changed after its draw call: {} indices at physical {:08X}", call.count,
+                PhysicalOf(call.guest_indices));
+    }
+  }
+  if (call.guest_vertices) {
+    ++l.vertex_checks;
+    l.vertex_late += !GuestBytesReadable(call.guest_vertices, call.guest_vertex_bytes, true) ||
+                     banjo::renut_gpu::ContentHash64(call.guest_vertices, call.guest_vertex_bytes) != call.guest_vertex_hash;
+    l.kept.push_back({call.guest_vertices, call.guest_vertex_bytes, call.guest_vertex_hash});
+  }
+}
+// At the end of the frame's work on the render thread.
+void LateGeometryFrame() {
+  LateGeometry &l = g_late;
+  for (const auto &k : l.kept)
+    l.vertex_late_by_end +=
+        !GuestBytesReadable(k.data, k.bytes, true) || banjo::renut_gpu::ContentHash64(k.data, k.bytes) != k.hash;
+  l.kept.clear();
+  static auto next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  if (std::chrono::steady_clock::now() < next || !l.draws)
+    return;
+  next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  RGPU_INFO("[deko3d_late] in 10 s: {} draws with their indices copied at the call ({:.1f} MB); {} of them rewritten by "
+            "the game before the render thread got there; vertices of {} draws checked: {} rewritten by then, {} by the "
+            "end of the frame's work",
+            l.draws, double(l.index_bytes) / 1048576.0, l.index_late, l.vertex_checks, l.vertex_late,
+            l.vertex_late_by_end);
+  l.draws = l.index_bytes = l.index_late = l.vertex_checks = l.vertex_late = l.vertex_late_by_end = 0;
+}
+#endif
+
 bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &g) {
   const bool expand = call.primitive == kTriangleFan || call.primitive == kQuadList;
   static uint32_t rect_logged = 0;
@@ -8915,6 +8968,10 @@ bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &
       is32 = call.up_indices_32;
       endian = is32 ? 2 : 1;
       src = call.up_indices + size_t(call.start_index) * (is32 ? 4 : 2);
+#if defined(NFSCARBON_MOTOR)
+      if (call.guest_indices)
+        NoteLateGeometry(call);
+#endif
     } else {
       const auto *ib = GuestPtr<const d3d::IndexBuffer>(device.U32(d3d::kDeviceOffsetIndexBuffer));
       if (!ib)
@@ -27178,6 +27235,9 @@ void WholeCensusLocked() {
 
 void AdvanceStreamCacheFrameLocked() {
   SasrtKickCopiesFrame();  // sasrt-nx (2026-12-02, sasrt_renut_kick_stream_copies)
+#if defined(NFSCARBON_MOTOR)
+  LateGeometryFrame();
+#endif
   banjo::renut_gpu::ResolveTraceFrameStart();
   SweepUnusedTargetsLocked();  // port 145 (tw2de_nx's, banjo_renut_keep_unused_targets): nothing kept when off
   ForgetChangingRanges();  // bangaio-nx (2026-10-29, v5)
@@ -27591,8 +27651,8 @@ REXCVAR_DEFINE_BOOL(renut_clear_split_small_depth, true, "Renut",
 #if defined(NFSCARBON_MOTOR)
 REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_depth_aliases, true, "Banjo/Enhancements",
                     "deko3d renderer: a depth clear also clears the other depth targets over the same EDRAM, whole rows "
-                    "apart, as on the Xbox 360. false: the race's depth keeps the frame before (missing triangles while "
-                    "moving), for comparison only")
+                    "apart, as on the Xbox 360. false: each "
+                    "target is cleared alone, for comparison only")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 #endif
 void ClearTargets(const Targets &t, u32 flags, const plume::RenderRect &rect, const float color[4],

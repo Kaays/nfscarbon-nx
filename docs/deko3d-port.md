@@ -193,20 +193,25 @@ drew correctly (the player's videos). Open:
   copy queued earlier in the kick. Run with `banjo_renut_whole_buffers = false` and `banjo_renut_mesh_objects = false`
   so no other kept copy is drawn. If the torn geometry goes, a kept copy was stale.
   **Result (2026-12-22): no change with it on**, so no kept copy of indices or vertices is the cause.
-- **The torn race picture is stale depth (read 2026-12-22, to be confirmed on the console)**: it follows movement and
-  stops when nothing moves; in the videos the cars' shards are the car cut by itself a little further along, and one
-  frame has the road and the car gone but for the licence plate right after a good frame. That is a scene tested against
-  the depth of the frame before. Two places where the console's EDRAM is cleared and the host's targets were not:
-  - BeginTiling 826F19A8 clears only (0,0)-(one tile's size) (the largest width and height of the rectangles; 1280x256
-    in a race, three tiles). The other tiles are cleared by the resolve of the tile before (EndTiling 826F1F08 adds
-    0x100 and 0x200 itself), in the same EDRAM, right before they are drawn. Here each tile has its own rows, so what
-    is drawn into that depth after EndTiling stayed under the next scene. The hook now clears the whole scene there.
-  - 82505C00 lays each view's surfaces out from EDRAM tile 0, the depth right after the colours, so the depth of a
-    1280x736 view is one row of blocks (16 pixels) after a 1280x720 one's: Most Wanted's "black race scene"
-    (DepthRowAliasesLocked), which was built for Most Wanted only. Now for Carbon too
-    (`nfscarbon_deko3d_depth_aliases`, on; false to compare), not for targets grown for a tiled scene.
-  - `[deko3d_frame]` in the log: the passes of three race frames (targets with their EDRAM tiles, draws, depth writes,
-    clears, resolves, tilings), taken by themselves.
+- **Depth clears (2026-12-22): right for the console, not the cause of the torn picture.** Taken first for its cause;
+  the next run had both changes and the same picture, and its `[deko3d_frame]` lines show the scene's depth cleared whole
+  at the start of every frame. Kept, as they are what the EDRAM does:
+  - BeginTiling 826F19A8 clears one tile's size only; the other tiles are cleared by the resolve of the tile before
+    (EndTiling 826F1F08 adds 0x100 and 0x200 itself). The hook clears the whole scene there.
+  - 82505C00 lays each view's surfaces out from EDRAM tile 0, the depth after the colours. The log confirms it: 40061760
+    (1280x736) at tile 1312 and 40061960 (1280x720) at 1328, Most Wanted's own numbers; DepthRowAliasesLocked is built
+    for Carbon too (`nfscarbon_deko3d_depth_aliases`).
+  - `[deko3d_frame]`: three race frames' passes, taken by themselves. A race's scene is one tile of 1280x720 with
+    2,700 draws and 218,000 triangles; the start sequence's is two of 1280x368 at 2x MSAA.
+- **The torn picture is wrong index lists (2026-12-22, to be confirmed on the console)**. Two consecutive frames of the
+  start sequence: the small meshes of a car whole, the large ones with corners joined wrongly and many corners on the
+  car's origin (an index past the mesh's vertices reads zeros), the frame after perfect. The index cache held 114,000
+  different ranges after a minute of racing: Carbon makes its lists anew as the camera moves, its race prepares the next
+  frame on XThread while Main XThread draws, and the render thread reads a list up to a frame after the call. The
+  fresh-geometry test read guest memory at that same late moment, so it could not help. Now each indexed draw's indices
+  are copied at the call (`nfscarbon_deko3d_copy_indices`, on; carbon_d3d_draw.cpp, IndicesAtTheCall), and
+  `[deko3d_late]` counts every 10 s how many lists, and how many of a sample of vertex ranges, the game had rewritten by
+  the time they were read. If vertices are late too: `sasrt_renut_kick_stream_copies` is the engine's own answer.
 - **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
   uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run. A stack profile is next.
 

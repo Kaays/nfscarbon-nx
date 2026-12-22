@@ -33,6 +33,7 @@
 #include <vector>
 
 #include <fmt/format.h>
+#include <rex/cvar.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/types.h>
@@ -40,10 +41,16 @@
 #include "carbon_d3d.h"
 #include "renut_engine/gpu/backend/queued.h"
 #include "renut_engine/gpu/backend/render_thread.h"
+#include "renut_engine/gpu/banjo_renut_tuning.h"
 #include "renut_engine/gpu/render/draw.h"
 #include "renut_engine/gpu/render/surfaces.h"
 
 using namespace renut::gpu;
+
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_copy_indices, true, "NFSCarbon/deko3d",
+                    "deko3d renderer: each indexed draw's indices are copied when the game calls it. false: the render "
+                    "thread reads them later, when the game may have written the next frame's over them (torn meshes)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
 namespace nfscarbon::d3d {
 namespace {
@@ -99,7 +106,7 @@ thread_local u32 t_tiling_width = 0, t_tiling_height = 0;
 // A few race frames' passes in the log ([deko3d_frame]): the targets with their EDRAM tiles, the draws, the clears, the
 // resolves and the tilings in order. Taken by themselves (kTraceFrames frames of more than kTraceDraws draws, one every
 // kTraceEvery), read from the game's drawing thread only. This is how a pass that leaves something for the next one is
-// found without the game's files (2026-12-22: the race's depth kept the frame before).
+// found without the game's files.
 constexpr u32 kTraceFrames = 3, kTraceDraws = 1500, kTraceEvery = 400;
 struct FrameTrace {
   bool on = false;
@@ -156,6 +163,56 @@ void TraceEvent(const Device &d, const std::string &what) {
   TraceTargets(d);
   TracePassEnd();
   g_trace.text += "\n  " + what;
+}
+
+// Points an indexed draw at its indices in guest memory for QueueDraw to copy now; returns their bytes (0: left to the
+// render thread, as before). Carbon makes its index lists anew as it moves (a race asked for 114,000 different ranges in
+// a minute), its race prepares the next frame on another thread while this one draws, and the host's render thread is up
+// to a frame behind: a list read there may already be the next frame's. The torn cars and roads of 2026-12-21/22 are
+// meshes with other lists' indices (corners past the mesh's vertices fall on its origin); standing still both frames
+// have the same lists. The Xbox 360's GPU is held apart from the game by the fences; a copy at the call holds here too.
+u32 IndicesAtTheCall(const Device &d, DrawCall &call) {
+  static const bool on = REXCVAR_GET(nfscarbon_deko3d_copy_indices);
+  if (!on) return 0;
+  const auto *ib = GuestPtr<const renut::gpu::d3d::IndexBuffer>(d.W(kIndexBuffer));
+  if (!ib) return 0;
+  const u32 common = ib->resource.Common;
+  const bool wide = (common & renut::gpu::d3d::kIndexBufferCommon32Bit) != 0;
+  // The copy is read as an immediate draw's: 8-in-16 (8-in-32 for 32-bit indices), as every index buffer seen is.
+  if (renut::gpu::d3d::IndexBufferEndian(common) != (wide ? 2u : 1u)) return 0;
+  const u32 address = u32(ib->Address);
+  // As the engine reads it (render/draw.cpp, AddressPtr): a physical address, or the game's.
+  const u8 *data = !address ? nullptr : address < 0x20000000u ? GuestPhysicalPtr<const u8>(address) : GuestPtr<const u8>(address);
+  if (!data || call.count > (1u << 22)) return 0;
+  const u32 size = wide ? 4 : 2;
+  call.up_indices = data + size_t(call.start_index) * size;
+  call.up_indices_32 = wide;
+  call.guest_indices = call.up_indices;
+  call.start_index = 0;
+  // One draw in eight: its vertices' hash, so the log says whether they too are rewritten before they are read.
+  static u32 turn = 0;
+  if ((++turn & 7) == 0 && !wide) {
+    u32 lo = 0xFFFF, hi = 0;
+    const auto *p = reinterpret_cast<const be_u16 *>(call.up_indices);
+    for (u32 i = 0; i < call.count; ++i) {
+      const u32 v = u16(p[i]);
+      lo = std::min(lo, v);
+      hi = std::max(hi, v);
+    }
+    const u32 fetch = 0x670 + renut::gpu::d3d::StreamFetchIndex(0) * 8;
+    const u32 vertices = d.W(fetch) & 0x1FFFFFFC, size_bytes = d.W(fetch + 4) & 0x3FFFFFC;
+    const u32 stride = u32(d.B(renut::gpu::d3d::kDeviceOffsetStreamStrides)) * 4;
+    if (vertices && stride && lo <= hi && size_bytes > lo * stride) {
+      const u8 *first = GuestPhysicalPtr<const u8>(vertices + lo * stride);
+      const u32 bytes = std::min({(hi - lo + 1) * stride, size_bytes - lo * stride, 32768u});
+      if (first) {
+        call.guest_vertices = first;
+        call.guest_vertex_bytes = bytes;
+        call.guest_vertex_hash = banjo::renut_gpu::ContentHash64(first, bytes);
+      }
+    }
+  }
+  return call.count * size;
 }
 
 }  // namespace
@@ -216,7 +273,8 @@ extern "C" REX_FUNC(sub_826DF0E8) {
   call.start_index = start;
   call.count = count;
   TraceDraw(d, count);
-  QueueDraw(dev, call, 0, 0);
+  const u32 index_bytes = IndicesAtTheCall(d, call);
+  QueueDraw(dev, call, 0, index_bytes);
 }
 
 // void DrawVertices(dev r3, D3DPRIMITIVETYPE r4, UINT StartVertex r5, UINT VertexCount r6) [826DECF8]
