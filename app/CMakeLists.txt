@@ -180,6 +180,14 @@ if(REXGLUE_PLATFORM_SWITCH)
         target_link_options(nfscarbon PRIVATE -flto=2 -flto-partition=balanced)
     endif()
 
+    # sqrt as one instruction: without this GCC adds a call into the C library for errno, which the game's code never
+    # reads. The results are the same. On both targets, or GCC does not inline between them. From nfsmw-nx.
+    foreach(target nfscarbon_recomp nfscarbon)
+        if(TARGET ${target})
+            target_compile_options(${target} PRIVATE -fno-math-errno)
+        endif()
+    endforeach()
+
     # A/B: -O2 gives smaller code than the default -O3 (the A57 has a 48 KB
     # instruction cache). Off by default, as in nfsmw-nx.
     option(NFSCARBON_RECOMP_O2 "Compile the translated code with -O2 instead of -O3" OFF)

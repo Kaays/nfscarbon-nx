@@ -15,6 +15,7 @@ assets/
 app/generated/
 app/src_*/
 app/unregistered_targets.txt
+app/codegen_registers.txt
 
 # --- Build output -------------------------------------------------------------
 out/

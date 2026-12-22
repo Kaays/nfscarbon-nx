@@ -2,7 +2,10 @@
 # setjmp found by tools/make_edition_manifest.py (usa 0x8279D060).
 
 cr_as_local = true
-non_volatile_as_local = false
+# On since 2026-12-22 (the first try, with the USA edition in October, crashed at boot: pieces of functions got 0 for
+# the registers their function had set). Every piece that reads r14-r31, f14-f31 or v14-v127 before writing it has
+# share_registers now, here or in the manifest; tools/codegen.sh checks it after each run.
+non_volatile_as_local = true
 xer_as_local = true
 ctr_as_local = true
 
@@ -11,6 +14,18 @@ ctr_as_local = true
 "0x827D0C88" = { end = 0x827D11E0 }
 # setjmp: share_registers so the jmp_buf gets the caller's cr.
 "0x8279CE90" = { share_registers = true }
+# Its hook reads the caller's r31 (audio_server_hook.cpp, USA sub_82A4DB58); it does not touch r14-r31 itself.
+"0x82A4D988" = { share_registers = true }
+# The video decoder's constants: the two that load v64-v127, and the functions that read them.
+"0x828F2B00" = { share_registers = true }  # v69 v72
+"0x828F3138" = { share_registers = true }  # v69 v72
+"0x82AE28E0" = { share_registers = true }  # v69 v72
+"0x82AE2C88" = { share_registers = true }  # v69
+"0x82AE2F48" = { share_registers = true }  # v69 v72
+"0x82AE31B0" = { share_registers = true }  # v69
+"0x82AE4DA0" = { share_registers = true }  # v64 v65
+"0x82B046A8" = { share_registers = true }  # v64-v127
+"0x82B049F0" = { share_registers = true }  # v64-v127
 
 [[switch_tables]]
 address = 0x827D0EDC

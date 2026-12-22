@@ -34,7 +34,8 @@
 #  that receive r23-r31 from the function that jumps to them, almost all
 #  exception-handler chunks ("r12 = r31 + N"). With the option on they get 0.
 #  nfsmw-nx marks such chunks share_registers; here there are too many to check
-#  one by one, so the option stays off. With it off, the same scan finds no
+#  one by one, so the option stays off here (the collector_usa edition has them
+#  marked and the option on, 2026-12-22: tools/register_probe.sh). With it off, the same scan finds no
 #  cr/ctr/xer read before write except setjmp (marked below).
 # ----------------------------------------------------------------------------
 cr_as_local = true

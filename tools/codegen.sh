@@ -22,7 +22,7 @@ cd "$APP"
 # Start from an empty folder. The code generator skips files whose inputs did not change, and
 # direct_calls.py only rewrites calls that are not direct yet: with the old files kept, a function hooked
 # since the last run would stay called as __imp__sub_X and its hook would be silently bypassed.
-rm -rf generated/default
+rm -rf generated/default generated/REGION
 # The manifest reads assets/game_root: make it a link to this edition's folder.
 if [ -e "$ROOT/assets/game_root" ] && [ ! -L "$ROOT/assets/game_root" ]; then
   echo "assets/game_root is a real folder: rename it to game_root_usa (or the edition it holds)"; exit 1
@@ -40,6 +40,19 @@ if [ "$REGION" != usa ]; then
     echo "== no assets/guest_image_usa.bin (run tools/codegen.sh for usa once): $REGION builds without hooks"
     rm -rf "$APP/src_$REGION"
   fi
+fi
+OVERRIDES=overrides.toml
+[ "$REGION" = usa ] || OVERRIDES=overrides_$REGION.toml
+if grep -q '^non_volatile_as_local *= *true' "$OVERRIDES"; then
+  # A piece of a function that reads a register its function set gets 0 without share_registers: the game crashes or
+  # misbehaves. Stop here instead of after a build.
+  echo "== registers read before they are written"
+  "$PY" "$ROOT/tools/read_before_write.py" generated/default --toml > "$APP/codegen_registers.txt" 2> "$APP/codegen_registers.log"
+  if [ -s "$APP/codegen_registers.txt" ]; then
+    echo "$(wc -l < "$APP/codegen_registers.txt") functions need share_registers and do not have it: see app/codegen_registers.txt"
+    exit 1
+  fi
+  echo "none"
 fi
 echo "== direct calls"
 REGION=$REGION "$PY" "$ROOT/tools/direct_calls.py"

@@ -250,10 +250,19 @@ drew correctly (the player's videos). Open:
   - **XMA frame cache** (sdk/src/audio/xma_frame_cache.h, from nfsmw-nx): a frame met before after the same previous frame
     is not decoded again. `audio_xma_cache`, `audio_xma_cache_mb` (192), `audio_xma_cache_verify`. The `[xma] frame cache:`
     line every 10 s says how much it answers. Not measured on the console yet.
-  - Next: the recompiled code's registers. 26 % of the instructions in the hot game functions only move the guest's
-    registers to and from memory, 5.2 % for r14-r31: `non_volatile_as_local`, on in nfsmw-nx, needs the functions that
-    share registers with their caller marked first (`tools/register_probe.sh` lists them without touching app/). It changes the generated code, so the PGO profile is recorded after it,
-    with the renderer and plume in it.
+  - **The recompiled code's registers** (collector_usa, not run on the console yet). In the preparer's and the main
+    thread's hot functions about 19 % of the instructions move the guest's registers to and from memory, 5-6 % of them
+    r14-r31: `non_volatile_as_local` is on now. It needed 159 functions marked `share_registers` (pieces that take these
+    registers from the function that jumps to them; `tools/register_probe.sh` lists them without touching app/). Three
+    more than the scan finds only pass them on, two load the video decoder's constants, and one is the audio server's
+    wait, whose hook reads its caller's r31. Checked: every call site of a marked function has the registers written, no
+    marked function uses the save helpers, and the scan finds none in the code as it will be generated (simulated).
+    tools/codegen.sh runs the scan every time and stops if one is missing. The marks of functions the manifest declares
+    are in the manifest: its entries replace the overrides'.
+  - `non_argument_as_local` (r0, r2, r11, r12, f0, v32-v63) stays off: 2.5-3 % more, but over 40 functions read one of
+    them after a call.
+  - The PGO profile does not fit code generated anew. It is recorded again when the generator's options and passes are
+    done, with the renderer and plume in it; until then builds are `PGO=off`.
 
 ### Settings with this renderer
 
