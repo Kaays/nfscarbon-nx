@@ -306,9 +306,74 @@ using stream::BitStream;
 const uint32_t XmaContext::kBitsPerPacketHeader;
 const uint32_t XmaContext::kOutputMaxSizeBytes;
 
+// nfscarbon-nx: opened codecs, kept and shared by the contexts. A new sound needs a codec in the state avcodec_open2
+// leaves it in (ResetDecoderState), and an open costs about 0.4 ms on the thread that decodes, often the audio mixer: 500
+// in the first 10 s of a race (2026-12-22). All that a decode changes is in the decoder's own structure (priv_data; its
+// tables and the MDCT's are only read), so the bytes it had when it was opened put it back. On the PC: 12,000 resets
+// after good and broken frames, 72,000 frames the same as from a codec just opened.
+struct XmaCodec {
+  AVCodecContext* context = nullptr;
+  int rate = 0, channels = 0;
+  // The state when opened, without its zeros (nearly all of its 457 KB): 64-byte blocks and where they go.
+  static constexpr size_t kBlock = 64;
+  std::vector<uint32_t> offsets;
+  std::vector<uint8_t> blocks;
+
+  ~XmaCodec() { avcodec_free_context(&context); }
+
+  void Keep() {
+    const uint8_t* state = static_cast<const uint8_t*>(context->priv_data);
+    const size_t size = size_t(context->codec->priv_data_size);
+    static const uint8_t zeros[kBlock] = {};
+    for (size_t at = 0; at < size; at += kBlock) {
+      const size_t n = std::min(kBlock, size - at);
+      if (std::memcmp(state + at, zeros, n) != 0) {
+        offsets.push_back(uint32_t(at));
+        blocks.insert(blocks.end(), state + at, state + at + n);
+        blocks.resize(offsets.size() * kBlock);
+      }
+    }
+  }
+  void Reset() {
+    uint8_t* state = static_cast<uint8_t*>(context->priv_data);
+    const size_t size = size_t(context->codec->priv_data_size);
+    std::memset(state, 0, size);
+    for (size_t i = 0; i < offsets.size(); ++i) {
+      std::memcpy(state + offsets[i], blocks.data() + i * kBlock, std::min(kBlock, size - offsets[i]));
+    }
+  }
+};
+
+namespace {
+std::mutex g_codec_mutex;
+std::vector<std::unique_ptr<XmaCodec>> g_free_codecs;
+
+void GiveCodec(std::unique_ptr<XmaCodec> codec) {
+  if (!codec) return;
+  std::lock_guard<std::mutex> lock(g_codec_mutex);
+  g_free_codecs.push_back(std::move(codec));
+}
+std::unique_ptr<XmaCodec> TakeCodec(int rate, int channels) {
+  std::lock_guard<std::mutex> lock(g_codec_mutex);
+  for (size_t i = g_free_codecs.size(); i-- > 0;) {
+    if (g_free_codecs[i]->rate == rate && g_free_codecs[i]->channels == channels) {
+      std::unique_ptr<XmaCodec> codec = std::move(g_free_codecs[i]);
+      g_free_codecs[i] = std::move(g_free_codecs.back());
+      g_free_codecs.pop_back();
+      return codec;
+    }
+  }
+  return nullptr;
+}
+}  // namespace
+
 XmaContext::XmaContext() = default;
 
 XmaContext::~XmaContext() {
+  if (codec_) {
+    codec_.reset();
+    av_context_ = nullptr;
+  }
   if (av_context_) {
     avcodec_free_context(&av_context_);
   }
@@ -325,10 +390,10 @@ static std::string FrameCacheReport() {
   std::string out = fmt::format(
       "[xma] frame cache: {} frames answered, {} decoded ({:.1f} % answered), {} decoded again to catch the codec up, {} "
       "decoded unkeyed (after an error); checked against FFmpeg {}, different {}; {} frames kept, {:.1f} MB, {} evicted; "
-      "{} new sounds, {} codecs opened; key collisions {}",
+      "{} new sounds, {} codecs opened, {} reset; key collisions {}",
       c.answered, c.decoded, 100.0 * double(c.answered) / double(c.answered + c.decoded), c.caught_up, c.unkeyed,
       c.verified, c.differ, c.live, double(c.bytes) / 1048576.0, c.evicted, c.fresh,
-      c.opens.exchange(0, std::memory_order_relaxed), c.collisions);
+      c.opens.exchange(0, std::memory_order_relaxed), c.resets.exchange(0, std::memory_order_relaxed), c.collisions);
   c.answered = c.decoded = c.caught_up = c.unkeyed = c.verified = c.differ = c.evicted = c.fresh = 0;
   return out;
 }
@@ -354,6 +419,7 @@ bool XmaContext::DecodeFrame(int prepared, int sample_rate, bool stereo) {
     cache_behind_ = false;
   }
   auto decode = [&]() {
+    raw_frame_.fill(0);
     if (!OpenCodec()) {
       codec_open_failed_ = true;  // (Decode: error_status 4, as PrepareDecoder's failure)
       return false;
@@ -401,6 +467,7 @@ bool XmaContext::DecodeFrame(int prepared, int sample_rate, bool stereo) {
         verify_hit = true;
       } else {
         std::memcpy(raw_frame_.data(), hit->pcm(), pcm_bytes);
+        std::memset(raw_frame_.data() + pcm_bytes, 0, raw_frame_.size() - pcm_bytes);
         hit->referenced = 1;
         ++c.answered;
         if (prepared == 1) ++c.fresh;
@@ -690,6 +757,10 @@ void XmaContext::ResetDecoderState() {
   // next decode, which does discard the history.
   codec_rate_ = 0;
   codec_channels_ = 0;
+  if (codec_) {  // for the next sound that needs one, in this context or another
+    av_context_ = nullptr;
+    GiveCodec(std::move(codec_));
+  }
   cache_hot_.store(false, std::memory_order_relaxed);
   raw_frame_.fill(0);
   en_silencio_ = false;  // a new sound does not inherit the previous one's silence
@@ -1033,7 +1104,21 @@ int XmaContext::PrepareDecoder(int sample_rate, bool is_two_channel) {
 // The codec opened fresh for codec_rate_ / codec_channels_ when PrepareDecoder made a new one (codec_stale_).
 bool XmaContext::OpenCodec() {
   if (!codec_stale_) return true;
-  avcodec_free_context(&av_context_);
+  if (codec_ && (codec_->rate != codec_rate_ || codec_->channels != codec_channels_)) {
+    av_context_ = nullptr;
+    GiveCodec(std::move(codec_));
+  }
+  if (!codec_) {
+    if (av_context_) avcodec_free_context(&av_context_);  // (Setup's, never opened)
+    codec_ = TakeCodec(codec_rate_, codec_channels_);
+  }
+  if (codec_) {
+    codec_->Reset();
+    av_context_ = codec_->context;
+    codec_stale_ = false;
+    Cache().resets.fetch_add(1, std::memory_order_relaxed);
+    return true;
+  }
   av_context_ = avcodec_alloc_context3(av_codec_);
   if (!av_context_) {
     REXAPU_ERROR("XmaContext {}: Couldn't allocate context", id());
@@ -1048,6 +1133,11 @@ bool XmaContext::OpenCodec() {
     codec_rate_ = codec_channels_ = 0;
     return false;
   }
+  codec_ = std::make_unique<XmaCodec>();
+  codec_->context = av_context_;
+  codec_->rate = codec_rate_;
+  codec_->channels = codec_channels_;
+  codec_->Keep();
   codec_stale_ = false;
   Cache().opens.fetch_add(1, std::memory_order_relaxed);
   return true;
@@ -1106,7 +1196,8 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
 
   uint8_t* current_input_buffer = GetCurrentInputBuffer(data);
 
-  input_buffer_.fill(0);
+  // The second half (the next packet) only: the first is always copied below before it is read.
+  std::memset(input_buffer_.data() + kBytesPerPacketData, 0, kBytesPerPacketData);
 
   // Loop-end frame: decode it here (output limited to loop_subframe_end),
   // jump to loop_start afterwards in the next-offset step.
@@ -1223,12 +1314,12 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
   stream = BitStream(input_buffer_.data(), (kBitsPerPacket - kBitsPerPacketHeader) * 2);
   stream.SetOffset(relative_offset - kBitsPerPacketHeader);
 
-  xma_frame_.fill(0);
+  // The frame's bytes (its first byte's offset, at most 7 bits, included) and FFmpeg's padding past them.
+  std::memset(xma_frame_.data(), 0,
+              std::min(xma_frame_.size(), size_t(packet_info.current_frame_size_ + 14) / 8 + 1 + kXmaPacketPadding));
 
   const uint32_t padding_start =
       static_cast<uint8_t>(stream.Copy(xma_frame_.data() + 1, packet_info.current_frame_size_));
-
-  raw_frame_.fill(0);
 
   const int prepared = PrepareDecoder(data->sample_rate, bool(data->is_stereo));
   if (prepared < 0) {

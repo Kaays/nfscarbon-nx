@@ -14,6 +14,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <mutex>
 
 #include <rex/kernel.h>
@@ -193,6 +194,8 @@ struct kPacketInfo {
 
 static constexpr int kIdToSampleRate[4] = {24000, 32000, 44100, 48000};
 
+struct XmaCodec;
+
 class XmaContext {
  public:
   static const uint32_t kBytesPerPacket = 2048;
@@ -298,6 +301,8 @@ class XmaContext {
   AVPacket* av_packet_ = nullptr;
   AVCodec* av_codec_ = nullptr;
   AVCodecContext* av_context_ = nullptr;
+  // The opened codec av_context_ belongs to, from the pool of xma_context.cpp (null: none opened yet).
+  std::unique_ptr<XmaCodec> codec_;
   AVFrame* av_frame_ = nullptr;
 
   // Packet data buffer (two packets worth for split frame handling)

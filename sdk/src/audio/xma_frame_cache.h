@@ -80,6 +80,7 @@ struct FrameCache {
   // outside it)
   uint64_t fresh = 0;
   std::atomic<uint64_t> opens{0};
+  std::atomic<uint64_t> resets{0};  // codecs put back to the state of a fresh one instead (xma_context.cpp)
   uint64_t collisions = 0;  // key, format and sizes equal, bytes not
 };
 FrameCache& Cache() {

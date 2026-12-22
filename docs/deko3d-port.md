@@ -327,7 +327,7 @@ drew correctly (the player's videos). Open:
     yet).
   - The PGO options include the renderer and plume now (`PGO=generate` / `use`); nothing changes with `PGO=off`.
 
-- **Arguments in registers (2026-12-22, not run on the console yet)**. In the hot code of the preparer and the executor
+- **Arguments in registers (2026-12-22)**. In the hot code of the preparer and the executor
   (stack samples, 16 instructions around each) 16 % of the instructions stored guest registers in PPCContext or read them
   back; most of the stores nobody read (r3-r11, f0-f13 at the end of a function).
   - `tools/args_in_registers/`: the pass of nfsmw-nx's code generator (off there), as a step of tools/codegen.sh after the
@@ -348,6 +348,19 @@ drew correctly (the player's videos). Open:
     compares the list of hooked functions and stops.
 - **The hot functions together, for this edition** (`app/function_order_collector_usa.ld`, from the console's stack samples).
   Until now this edition was linked with the USA file, whose names are other functions here.
+
+- **Arguments in registers, function order, the log's buffer (2026-12-22, eighth console run, commit 0c40313, no PGO)**: the
+  game runs a whole race as before. Frame time per 1,000 draws 15.0 ms (16.2 before) over 2,400 draws: 18.4 fps at 3,630
+  draws (17.3), 26.2 at 2,540 (23.7), 29.9 at 1,760 (29.0).
+  - The preparer went from 88-92 % of its core to 72-82 %. **The render thread alone is the limit now**: 96-98 % of core 1
+    (idle 1-2 %), 37.5 of the 38.4 ms at 2,540 draws, 15.5 us a draw. The other cores are idle 8-20 %, 2-18 % and 8-32 %.
+  - The stutter every 10 s is gone: the report holds the game's thread for 1-5 ms (38-61 before), and where the race runs
+    at 30 the longest frame of each 10 s is 35-65 ms (74-84 before), the 1 % low mostly 23-29 fps (16-18 before).
+  - 60 silent blocks again (10 in the run before): the race's start played a fifth more sound (239,000 bus mixes in its
+    first 10 s against 200,000) and the mixer's core was full. In its samples 2 % went to opening codecs (500 in 10 s, 0.4 ms
+    each) and as much to clearing buffers. Now opened codecs are kept and put back to their first state
+    (`XmaCodec`, sdk/src/audio/xma_context.cpp; on the PC 72,000 frames the same as from a new codec) and only what is read
+    is cleared. Not run yet.
 
 ### Settings with this renderer
 
