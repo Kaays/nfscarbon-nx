@@ -88,6 +88,7 @@ nlohmann::json buildTemplateData(const rex::codegen::CodegenContext& ctx,
       {"skip_msr", cfg.skipMsr},
       {"cr_as_local", cfg.crRegistersAsLocalVariables},
       {"non_argument_as_local", cfg.nonArgumentRegistersAsLocalVariables},
+      {"scratch_as_local", cfg.scratchRegistersAsLocalVariables},
       {"non_volatile_as_local", cfg.nonVolatileRegistersAsLocalVariables},
   };
 

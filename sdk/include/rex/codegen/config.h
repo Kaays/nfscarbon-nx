@@ -95,6 +95,9 @@ struct RecompilerConfig {
   bool skipMsr = false;
   bool crRegistersAsLocalVariables = false;
   bool nonArgumentRegistersAsLocalVariables = false;
+  // nfscarbon-nx: r0, r11 and r12 alone (scratch_as_local): of nonArgument's registers, the ones a game built with
+  // link-time code generation does not hand from one function to another, but for the functions marked share_registers.
+  bool scratchRegistersAsLocalVariables = false;
   bool nonVolatileRegistersAsLocalVariables = false;
   bool generateExceptionHandlers = false;  ///< Generate SEH exception handler wrappers
 

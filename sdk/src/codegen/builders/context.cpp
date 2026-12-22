@@ -52,6 +52,9 @@ std::string BuilderContext::r(size_t index) {
   const auto& cfg = config();
   if ((cfg.nonArgumentRegistersAsLocalVariables &&
        (index == 0 || index == 2 || index == 11 || index == 12)) ||
+      // A share_registers function takes these from its owner too (a funclet's r12 is its frame pointer).
+      (cfg.scratchRegistersAsLocalVariables && !fn.sharesRegisters() &&
+       (index == 0 || index == 11 || index == 12)) ||
       (localizeNonVolatiles() && index >= 14)) {
     locals.r[index] = true;
     return fmt::format("r{}", index);
@@ -279,7 +282,7 @@ bool BuilderContext::localizesAnything() const {
     return false;
   const auto& cfg = config();
   return cfg.nonVolatileRegistersAsLocalVariables || cfg.crRegistersAsLocalVariables ||
-         cfg.ctrAsLocalVariable || cfg.xerAsLocalVariable;
+         cfg.ctrAsLocalVariable || cfg.xerAsLocalVariable || cfg.scratchRegistersAsLocalVariables;
 }
 
 void BuilderContext::emit_call_sharing_registers(const std::string& call, bool copyBack,
@@ -292,6 +295,10 @@ void BuilderContext::emit_call_sharing_registers(const std::string& call, bool c
   // fragment reads what its owner set up, and the owner set it up before jumping. Copying
   // only those keeps the cost down on indirect tail jumps, which all go through here.
   std::vector<std::string> regs;
+  if (config().scratchRegistersAsLocalVariables)
+    for (size_t i : {size_t(0), size_t(11), size_t(12)})
+      if (locals.r[i])
+        regs.push_back(r(i));
   for (size_t i = 14; i < 32; ++i)
     if (locals.r[i])
       regs.push_back(r(i));

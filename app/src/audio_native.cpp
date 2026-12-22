@@ -22,6 +22,8 @@
 //                 samples with a per-sample gain ramp, the other 192 at the final gain. VMX in the game
 //                 (vmaddfp = multiply then add, two roundings), here the same lane-wise operations on
 //                 registers instead of through the PPC context.
+//   sub_826D1678  the same ramp written instead of added: dst[i] = src[i] * gain (6 % of the mixer's time in
+//                 crowded races).
 //   sub_826CCA20  biquad over 256-sample blocks of up to 6 channels (the per-voice filter):
 //                 y = x*c8 + x1*c12 + x2*c16 - y1*c0 - y2*c4, each step a double fma rounded to single,
 //                 in the game's order (it differs for the first two samples); a 1e-18 guard is added
@@ -298,6 +300,49 @@ void RampSumCall(Ctx& ctx, uint8_t* base) {
   ctx.f11.f64 = double(r.f11);
   ctx.f10.f64 = double(r.f10);
 }
+// ---- sub_826D1678 -------------------------------------------------------------------------------
+// The same arguments, constants and gains as sub_826D1FC0, but the block is written, not added to: the game clears each
+// 128 bytes of dst (dcbzl) after reading the 128 of src. Its vectors come from another table (c - 16336 ...). Nothing it
+// leaves in the red zone below r1 is read by anyone. false = a case the game's rounding of addresses would treat
+// differently: the recompiled function runs.
+template <typename Ctx>
+bool TryRampScaleCall(Ctx& ctx, uint8_t* base) {
+  using namespace ramp;
+  const uint32_t dst = ctx.r3.u32, src = ctx.r4.u32;
+  if ((dst & 127) != 0 || (src & 15) != 0) return false;
+  const float f1 = float(ctx.f1.f64);
+  ctx.fpscr.disableFlushMode();
+  const RampScalars r = RampPrepare(base, f1, float(ctx.f2.f64));
+  ctx.fpscr.enableFlushMode();
+  const uint32_t c = uint32_t(-2113142784);
+  const simde__m128 inc = simde_mm_set1_ps(r.inc);
+  const simde__m128 step = LoadV(base, c + uint32_t(-16224));
+  simde__m128 off[8];
+  for (uint32_t k = 1; k < 8; ++k) off[k] = LoadV(base, c + uint32_t(-16352) + 16 * k);
+  simde__m128 v0 = simde_mm_setr_ps(f1, r.f10, r.l2, r.l3);
+  simde__m128 x[8];
+  for (uint32_t at = 0; at < 256; at += 128) {
+    for (uint32_t k = 0; k < 8; ++k) x[k] = LoadV(base, src + at + 16 * k);
+    StoreV(base, dst + at, Mul(v0, x[0]));
+    for (uint32_t k = 1; k < 8; ++k) {
+      StoreV(base, dst + at + 16 * k, Mul(Add(Mul(off[k], inc), v0), x[k]));  // vmaddfp, vmulfp128
+    }
+    v0 = Add(Mul(step, inc), v0);
+  }
+  const simde__m128 g = simde_mm_set1_ps(r.f11);
+  for (uint32_t at = 256; at < 1024; at += 128) {
+    for (uint32_t k = 0; k < 8; ++k) x[k] = LoadV(base, src + at + 16 * k);
+    for (uint32_t k = 0; k < 8; ++k) StoreV(base, dst + at + 16 * k, Mul(g, x[k]));
+  }
+  // The FP registers as the recompiled function leaves them.
+  const uint32_t k = uint32_t(-2113536000 + 14732);
+  ctx.f0.f64 = double(r.f11);
+  ctx.f11.f64 = double(r.f10);
+  ctx.f12.f64 = double(LoadF(base, k));
+  ctx.f13.f64 = double(LoadF(base, k + uint32_t(-22376)));
+  return true;
+}
+
 // ---- sub_826B56A8, mode 1 ------------------------------------------------------------------------
 // Ported from zofo007's NFS-Carbon-NX (src/audio_unpack_fast.h, GPL-3.0). The game reads n1 = r9
 // samples at r6 + (r7 & ~1) and n2 = r10 more from r6 (the ring wraps) into one float run at r4.
@@ -833,6 +878,13 @@ extern "C" REX_FUNC(sub_826D1FC0) {
   if (measure) {
     nfscarbon::audio_native::stats::g_ramp.ticks += nfscarbon::audio_native::stats::Ticks() - t0;
     ++nfscarbon::audio_native::stats::g_ramp.calls;
+  }
+}
+
+extern "C" void __imp__sub_826D1678(PPCContext& __restrict ctx, uint8_t* base);
+extern "C" REX_FUNC(sub_826D1678) {
+  if (!REXCVAR_GET(nfscarbon_audio_native) || !nfscarbon::audio_native::TryRampScaleCall(ctx, base)) {
+    __imp__sub_826D1678(ctx, base);
   }
 }
 

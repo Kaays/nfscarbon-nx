@@ -372,10 +372,10 @@ includes = ["overrides_collector_usa.toml"]
 0x827A4F2C = { share_registers = true }  # usa 0x827A50FC
 0x827A5210 = { share_registers = true }  # usa 0x827A53E0
 0x827A5248 = { share_registers = true }  # usa 0x827A5418
-0x827A5354 = {}  # usa 0x827A5524
+0x827A5354 = { share_registers = true }  # usa 0x827A5524
 0x827A535C = {}  # usa 0x827A552C
 0x827A5368 = {}  # usa 0x827A5538
-0x827A53DC = {}  # usa 0x827A55AC
+0x827A53DC = { share_registers = true }  # usa 0x827A55AC
 0x827A53E4 = {}  # usa 0x827A55B4
 0x827A53F0 = {}  # usa 0x827A55C0
 0x827A570C = { share_registers = true }  # usa 0x827A58DC

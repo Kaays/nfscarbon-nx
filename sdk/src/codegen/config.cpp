@@ -112,6 +112,8 @@ void ApplyToml(const toml::table& toml, RecompilerConfig& cfg, const std::string
             hasBool("cr_as_local"), "cr_as_local");
   MergeBool(cfg.nonArgumentRegistersAsLocalVariables, toml["non_argument_as_local"].value_or(false),
             hasBool("non_argument_as_local"), "non_argument_as_local");
+  MergeBool(cfg.scratchRegistersAsLocalVariables, toml["scratch_as_local"].value_or(false),
+            hasBool("scratch_as_local"), "scratch_as_local");
   MergeBool(cfg.nonVolatileRegistersAsLocalVariables, toml["non_volatile_as_local"].value_or(false),
             hasBool("non_volatile_as_local"), "non_volatile_as_local");
   MergeBool(cfg.generateExceptionHandlers, toml["generate_exception_handlers"].value_or(false),

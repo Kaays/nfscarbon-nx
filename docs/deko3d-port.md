@@ -289,9 +289,29 @@ drew correctly (the player's videos). Open:
     - The **simulation takes 40-47 % of the time at 14 fps and at 30 alike**: it runs fixed steps of 1/60 s, up to 8 a
       frame (sub_82529BE0 collector). A longer frame has more steps, which make it longer still; every millisecond saved
       elsewhere comes back larger. The step is not changed: it is the game's handling.
-  - Now: LTO for the renderer and plume (`NFSCARBON_DEKO3D_LTO`), and the executor placed in two ways that take turns
-    every 2 s (`nfscarbon_executor_ab_priority`; `[handoff] executor placement` in the log gives each one's mean frame).
-    `cores idle` in rex_perfil.log gives all four cores (it gave core 0 alone in this run). Not run yet.
+  - Next: LTO for the renderer and plume (`NFSCARBON_DEKO3D_LTO`), and the executor placed in two ways that take turns
+    every 2 s. `cores idle` in rex_perfil.log gives all four cores (it gave core 0 alone in this run).
+
+- **LTO for the renderer, the executor's placement compared (2026-12-22, sixth console run, commit 899c19e, no PGO)**, by
+  draws a frame: over 3,400, 14.8 fps (14.4 before); 2,400-2,900, 19.7 (19.4); 2,000-2,400, 24.3 (21.9); 1,600-2,000,
+  28.6 (28.4). The render thread: 15.3 us a draw (15.6).
+  - **The executor at 0x2B on every core but the preparer's won in every report**: 65.85 -> 62.49 ms a frame in the most
+    crowded race, 52.98 -> 51.97 ms over all frames above 36 ms. It is the default now (`nfscarbon_executor_priority`)
+    and the comparison is removed.
+  - **All four cores are busy in the heaviest stretches**: idle 4-9 %, 3-5 %, 1-2 % and 10-12 % (cores 0-3). Moving
+    threads around has little left to give; the work itself has to get smaller. The game's process uses 326-333 % of 400,
+    and 45-50 % of a core goes to something outside it all the time, menus included (system modules, overlays).
+  - **60 sound blocks missing** (28 in the run before), nearly all in a race's first 50 s, where the audio mixer uses
+    84-91 % of its core. By the phase of the turns about 40 fell in the old placement and 17 in the new one.
+  - Now, none of it run on the console yet:
+    - r0, r11 and r12 are C++ locals too (`scratch_as_local`, a new option of the code generator, collector_usa only). Six
+      more functions take them from their caller and are marked; tools/codegen.sh scans for others. The estimate is
+      2-2.5 % of the instructions the game runs most. `rexglue` has to be built again for it.
+    - The guest clock is read without a mutex (sdk/src/core/clock.cpp): 4 % of the mixer's time, asked once per voice.
+    - The volume ramp sub_826D1678 is native (6 % of the mixer's time). On the PC: 400,000 blocks, every bit the same as
+      the recompiled function's.
+  - Tried on the generated code and dropped: nfsmw-nx's pass that removes dead writes to the context. About 2,100 writes
+    in all of the game.
 
 ### Settings with this renderer
 

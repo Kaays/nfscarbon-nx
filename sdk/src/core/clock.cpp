@@ -10,6 +10,7 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 #include <mutex>
 
@@ -35,12 +36,33 @@ uint64_t guest_system_time_base_ = Clock::QueryHostSystemTime();
 // Computed by RecomputeGuestTickScalar.
 std::pair<uint64_t, uint64_t> guest_tick_ratio_ = std::make_pair(1, 1);
 
-// Native guest ticks.
-uint64_t last_guest_tick_count_ = 0;
-// Last sampled host tick count.
-uint64_t last_host_tick_count_ = Clock::QueryHostTickCount();
-// Mutex to ensure last_host_tick_count_ and last_guest_tick_count_ are in sync
+// nfscarbon-nx: the guest clock is base_guest + (host - base_host) * ratio, read without a lock. Upstream every query
+// took a mutex and added the time since the last one (4 % of the audio mixer's time in crowded races, and each addition
+// dropped a fraction of a tick). The base moves only when the ratio changes, under the mutex; readers retry if the
+// sequence number changed or is odd.
+std::atomic<uint32_t> tick_sequence_{0};
+std::atomic<uint64_t> base_guest_tick_count_{0};
+std::atomic<uint64_t> base_host_tick_count_{Clock::QueryHostTickCount()};
+std::atomic<uint64_t> tick_numerator_{1};
+std::atomic<uint64_t> tick_denominator_{1};
+// Mutex for the writers.
 std::mutex tick_mutex_;
+
+inline uint64_t ScaleTicks(uint64_t ticks, uint64_t numerator, uint64_t denominator) {
+  if (numerator == denominator) {
+    return ticks;
+  }
+  uint64_t product;
+  if (!__builtin_mul_overflow(ticks, numerator, &product)) {
+    return product / denominator;
+  }
+  return static_cast<uint64_t>(static_cast<unsigned __int128>(ticks) * numerator / denominator);
+}
+
+inline uint64_t GuestTicksAt(uint64_t host, uint64_t base_host, uint64_t base_guest, uint64_t numerator,
+                             uint64_t denominator) {
+  return base_guest + ScaleTicks(host > base_host ? host - base_host : 0, numerator, denominator);
+}
 
 void RecomputeGuestTickScalar() {
   // Create a rational number with numerator (first) and denominator (second)
@@ -59,32 +81,40 @@ void RecomputeGuestTickScalar() {
 
   std::lock_guard<std::mutex> lock(tick_mutex_);
   guest_tick_ratio_ = frac;
+  // The clock goes on from where the old ratio had taken it.
+  const uint32_t sequence = tick_sequence_.load(std::memory_order_relaxed);
+  tick_sequence_.store(sequence + 1, std::memory_order_relaxed);
+  std::atomic_thread_fence(std::memory_order_release);
+  const uint64_t base_host = base_host_tick_count_.load(std::memory_order_relaxed);
+  const uint64_t host = std::max(Clock::QueryHostTickCount(), base_host);
+  base_guest_tick_count_.store(
+      GuestTicksAt(host, base_host, base_guest_tick_count_.load(std::memory_order_relaxed),
+                   tick_numerator_.load(std::memory_order_relaxed), tick_denominator_.load(std::memory_order_relaxed)),
+      std::memory_order_relaxed);
+  base_host_tick_count_.store(host, std::memory_order_relaxed);
+  tick_numerator_.store(frac.first, std::memory_order_relaxed);
+  tick_denominator_.store(frac.second, std::memory_order_relaxed);
+  tick_sequence_.store(sequence + 2, std::memory_order_release);
 }
 
-// Update the guest timer for all threads.
-// Return a copy of the value so locking is reduced.
+// The guest's tick count now.
 uint64_t UpdateGuestClock() {
-  uint64_t host_tick_count = Clock::QueryHostTickCount();
-
   if (REXCVAR_GET(clock_no_scaling)) {
     // Nothing to update, calculate on the fly
-    return host_tick_count * guest_tick_ratio_.first / guest_tick_ratio_.second;
+    return Clock::QueryHostTickCount() * guest_tick_ratio_.first / guest_tick_ratio_.second;
   }
 
-  std::unique_lock<std::mutex> lock(tick_mutex_, std::defer_lock);
-  if (lock.try_lock()) {
-    // Translate host tick count to guest tick count.
-    uint64_t host_tick_delta =
-        host_tick_count > last_host_tick_count_ ? host_tick_count - last_host_tick_count_ : 0;
-    last_host_tick_count_ = host_tick_count;
-    uint64_t guest_tick_delta =
-        host_tick_delta * guest_tick_ratio_.first / guest_tick_ratio_.second;
-    last_guest_tick_count_ += guest_tick_delta;
-    return last_guest_tick_count_;
-  } else {
-    // Wait until another thread has finished updating the clock.
-    lock.lock();
-    return last_guest_tick_count_;
+  while (true) {
+    const uint32_t before = tick_sequence_.load(std::memory_order_acquire);
+    const uint64_t base_host = base_host_tick_count_.load(std::memory_order_relaxed);
+    const uint64_t base_guest = base_guest_tick_count_.load(std::memory_order_relaxed);
+    const uint64_t numerator = tick_numerator_.load(std::memory_order_relaxed);
+    const uint64_t denominator = tick_denominator_.load(std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_acquire);
+    if (!(before & 1) && tick_sequence_.load(std::memory_order_relaxed) == before) {
+      // The host's counter is read after the base, so it is never behind it.
+      return GuestTicksAt(Clock::QueryHostTickCount(), base_host, base_guest, numerator, denominator);
+    }
   }
 }
 

@@ -6,6 +6,8 @@ cr_as_local = true
 # the registers their function had set). Every piece that reads r14-r31, f14-f31 or v14-v127 before writing it has
 # share_registers now, here or in the manifest; tools/codegen.sh checks it after each run.
 non_volatile_as_local = true
+# r0, r11 and r12 too (2026-12-22). Not non_argument_as_local: over 30 functions read f0 after a call.
+scratch_as_local = true
 xer_as_local = true
 ctr_as_local = true
 
@@ -16,6 +18,12 @@ ctr_as_local = true
 "0x8279CE90" = { share_registers = true }
 # Its hook reads the caller's r31 (audio_server_hook.cpp, USA sub_82A4DB58); it does not touch r14-r31 itself.
 "0x82A4D988" = { share_registers = true }
+# The stack probe: takes the frame's size in r12.
+"0x82A4A744" = { share_registers = true }
+# Exception filters and pieces that start with r11; nothing calls them directly.
+"0x825C8CC0" = { share_registers = true }
+"0x825CE4F0" = { share_registers = true }
+"0x82A516C4" = { share_registers = true }
 # The video decoder's constants: the two that load v64-v127, and the functions that read them.
 "0x828F2B00" = { share_registers = true }  # v69 v72
 "0x828F3138" = { share_registers = true }  # v69 v72

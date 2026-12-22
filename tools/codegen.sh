@@ -43,11 +43,21 @@ if [ "$REGION" != usa ]; then
 fi
 OVERRIDES=overrides.toml
 [ "$REGION" = usa ] || OVERRIDES=overrides_$REGION.toml
+if grep -q '^scratch_as_local *= *true' "$OVERRIDES" && ! grep -rqE '^\s*PPCRegister r11\{\};' generated/default --include='*.cpp'; then
+  # A code generator built before this option ignores it without a word.
+  echo "$REXGLUE does not know scratch_as_local: run tools/build_rexglue_wsl.sh, then this again"
+  exit 1
+fi
 if grep -q '^non_volatile_as_local *= *true' "$OVERRIDES"; then
   # A piece of a function that reads a register its function set gets 0 without share_registers: the game crashes or
   # misbehaves. Stop here instead of after a build.
   echo "== registers read before they are written"
   "$PY" "$ROOT/tools/read_before_write.py" generated/default --toml > "$APP/codegen_registers.txt" 2> "$APP/codegen_registers.log"
+  if grep -q '^scratch_as_local *= *true' "$OVERRIDES"; then
+    # Without the save/restore helpers (__restfpr_14 becomes "0xstfpr_14"): the generator leaves out every call to them.
+    "$PY" "$ROOT/tools/read_before_write.py" generated/default --volatile --toml 2>> "$APP/codegen_registers.log" |
+      { grep -vE '^"0x(st|ve)' || true; } >> "$APP/codegen_registers.txt"
+  fi
   if [ -s "$APP/codegen_registers.txt" ]; then
     echo "$(wc -l < "$APP/codegen_registers.txt") functions need share_registers and do not have it: see app/codegen_registers.txt"
     exit 1
