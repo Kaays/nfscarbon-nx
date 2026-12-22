@@ -33,6 +33,35 @@ REXCVAR_DEFINE_BOOL(audio_diag_prioridad_critica, false, "Audio",
                     "como en la Switch, donde van por encima de los hilos del juego y no ceden el "
                     "nucleo mientras tienen trabajo");
 
+#if REX_PLATFORM_SWITCH
+// sdk/src/core/threading_switch.cpp
+extern "C" bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned mask);
+extern "C" unsigned RexSwitchProcessCoreMask(void);
+// nfscarbon-nx (2026-12-22): Horizon runs a woken thread on the core it last ran on, and both audio workers are above a
+// renderer's thread (0x2B against 0x2C): in Carbon's races with the most sound the XMA decoder took over a third of a
+// core and the render thread, with work waiting, was off its core for a fifth of the time. This keeps both off that core.
+REXCVAR_DEFINE_INT32(audio_threads_avoid_core, -1, "Audio",
+                     "Switch: the Audio Worker and the XMA Decoder never run on this core (0-3); -1 = any core")
+    .range(-1, 3)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+#endif
+
+namespace rex::audio {
+void KeepAudioThreadOffCore(const char* name) {
+#if REX_PLATFORM_SWITCH
+  const int32_t core = REXCVAR_GET(audio_threads_avoid_core);
+  if (core < 0) {
+    return;
+  }
+  const unsigned mask = RexSwitchProcessCoreMask() & ~(1u << core);
+  const bool ok = mask != 0 && RexSwitchSetCurrentThreadCoresWithSystem(-1, mask);
+  REXLOG_INFO("[audio] {} kept off core {} (cores 0x{:X}){}", name, core, mask, ok ? "" : ": NOT accepted");
+#else
+  (void)name;
+#endif
+}
+}  // namespace rex::audio
+
 // As with normal Microsoft, there are like twelve different ways to access
 // the audio APIs. Early games use XMA*() methods almost exclusively to touch
 // decoders. Later games use XAudio*() and direct memory writes to the XMA
@@ -114,6 +143,7 @@ X_STATUS AudioSystem::Setup(system::KernelState* kernel_state) {
 }
 
 void AudioSystem::WorkerThreadMain() {
+  KeepAudioThreadOffCore("Audio Worker");
   // Initialize driver and ringbuffer.
   Initialize();
 

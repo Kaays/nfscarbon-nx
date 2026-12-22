@@ -28,10 +28,8 @@
 //     collector's edition). As nfsmw-nx does at 825AAC08: the count is left as it was.
 #include <algorithm>
 #include <atomic>
-#include <bit>
 #include <cstring>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -55,10 +53,10 @@ REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_copy_indices, true, "NFSCarbon/deko3d",
                     "deko3d renderer: each indexed draw's indices are copied when the game calls it. false: the render "
                     "thread finds and reads them later, which drew torn meshes in races")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-
-// The game's Options > Video rows (src/options_menu_hook.cpp), defined with the renderer they were made for.
-REXCVAR_DECLARE(bool, carbon_gpu_motion_blur);
-REXCVAR_DECLARE(int32_t, carbon_gpu_max_anisotropy);
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_skip_ring_copies, true, "NFSCarbon/deko3d",
+                    "deko3d renderer: the game's draws do not copy their shader constants into the GPU command ring, which "
+                    "nobody reads with this renderer. false: they do, as on the Xbox 360")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
 namespace nfscarbon::d3d {
 namespace {
@@ -67,51 +65,7 @@ namespace {
 std::mutex g_pixel_shaders_mutex;
 std::unordered_map<u32, u64> g_pixel_shaders;
 
-// The speed blur (Options > Video > Motion Blur): a full-screen blend at the end of the bloom chain, colour = sharp +
-// (blurred - sharp) * c0.x * alpha, c0.x the amount the game sets each frame. With the option off its draw is queued
-// with c0.x = 0, so the sharp frame goes through; the chain itself still runs, as the pause screen and the cutscenes in
-// races read it (as the other renderer does, renderer.cpp kSpeedBlurBlendPs, the same shader's microcode).
-constexpr u64 kSpeedBlurBlend = 0x3B8A8C3126B9085Cull;
-constexpr u32 kPixelShader = 0x307C, kPixelConstants = 0x1700;  // d3d_carbon.h
-constexpr u32 kSpeedBlurObjects = 4;
-std::atomic<u32> g_speed_blur[kSpeedBlurObjects] = {};  // the objects with that shader
-std::atomic<bool> g_speed_blur_known{false};
-
-// Around a draw's QueueDraw / QueueDeferredDraw (both take the device's constants before they return): c0.x is 0 for a
-// speed blur's draw with the option off, and the game's again after it.
-class SpeedBlurOff {
- public:
-  explicit SpeedBlurOff(const Device &d) {
-    if (!g_speed_blur_known.load(std::memory_order_relaxed)) return;
-    const u32 ps = d.W(kPixelShader);
-    bool blur = false;
-    for (const auto &object : g_speed_blur) blur |= ps != 0 && object.load(std::memory_order_relaxed) == ps;
-    if (!blur || REXCVAR_GET(carbon_gpu_motion_blur)) return;
-    word_ = reinterpret_cast<be_u32 *>(d.bytes + kPixelConstants);
-    amount_ = *word_;
-    Set(0);
-    static bool noted = false;
-    if (!noted) {
-      noted = true;
-      REXLOG_INFO("[deko3d_d3d] motion blur off: the speed blur's blend is drawn with amount 0 (the game's was {:.3f})",
-                  std::bit_cast<float>(amount_));
-    }
-  }
-  ~SpeedBlurOff() {
-    if (word_) Set(amount_);
-  }
-  SpeedBlurOff(const SpeedBlurOff &) = delete;
-  SpeedBlurOff &operator=(const SpeedBlurOff &) = delete;
-
- private:
-  void Set(u32 value) {
-    *word_ = value;
-    NoteFlushedConstantGroups(0, u64(1) << 63);  // pixel constants c0-c3: compared by the next capture
-  }
-  be_u32 *word_ = nullptr;
-  u32 amount_ = 0;
-};
-
+constexpr u32 kPixelShader = 0x307C;  // d3d_carbon.h
 constexpr u32 kIndexBuffer = 0x2F7C;  // the bound index buffer (d3d_carbon.h)
 constexpr u32 kTriangleList = 4;
 constexpr u32 kMaxTiles = 15;  // the device keeps 15 tile rectangles (0x30B8..0x31A8)
@@ -122,6 +76,18 @@ struct PendingMasks {
 
 PendingMasks ReadMasks(const Device &d) {
   return {d.Q(0x00), d.Q(0x08), d.Q(0x10), d.Q(0x18), d.Q(0x20)};
+}
+
+// Before one of Carbon's draws: the constants and the register groups of masks 0, 1, 3 and 4 marked as sent already, so
+// its FlushState does not copy them into the ring nobody reads (up to 8 KB of constants a draw). Mask 2's stay: its path
+// (826FCC20) also writes the device. Checked by running the three draws of the console build in an emulator, 180 random
+// states each way: the device ends the same, byte for byte, but for the ring's own pointers. A shorter ring also means
+// fewer of its segments' fences, each of which makes the host check its copies again.
+void SkipRingCopies(const Device &d) {
+  static const bool on = REXCVAR_GET(nfscarbon_deko3d_skip_ring_copies);
+  if (!on) return;
+  std::memset(d.bytes + 0x00, 0, 16);
+  std::memset(d.bytes + 0x18, 0, 16);
 }
 
 // What the inlined FlushState cleaned (it clears only what was set, so the masks before are what it flushed).
@@ -238,7 +204,8 @@ void TraceEvent(const Device &d, const std::string &what) {
 // (corners past the mesh's vertices fall on its origin), right again standing still. The Xbox 360's GPU takes a draw's
 // index address from its packet, written at the call; the engine reads the index buffer's header on the render thread, up
 // to a frame later, while Carbon's race prepares its next frame on another thread. The lists' own bytes do not change
-// in between (0 of 3.2 million, the first run with the copy); whether the header does is counted ([deko3d_late]).
+// in between (0 of 3.2 million), but the headers do: 45 of 20,552 looked at in one stretch of a race pointed at another
+// list by the time of their draw (the console, 2026-12-22).
 u32 IndicesAtTheCall(const Device &d, DrawCall &call) {
   static const bool on = REXCVAR_GET(nfscarbon_deko3d_copy_indices);
   if (!on) return 0;
@@ -256,11 +223,6 @@ u32 IndicesAtTheCall(const Device &d, DrawCall &call) {
   call.up_indices = data + size_t(call.start_index) * size;
   call.up_indices_32 = wide;
   call.start_index = 0;
-  static u32 turn = 0;
-  if ((++turn & 15) == 0) {
-    call.guest_index_buffer = d.W(kIndexBuffer);
-    call.guest_index_address = address;
-  }
   return call.count * size;
 }
 
@@ -287,33 +249,8 @@ void TraceSwap() {
 }
 
 void NotePixelShader(u32 object, u64 hash) {
-  {
-    std::lock_guard lock(g_pixel_shaders_mutex);
-    g_pixel_shaders[object] = hash;
-  }
-  // The object's memory may have been another shader's.
-  for (auto &slot : g_speed_blur) {
-    u32 same = object;
-    slot.compare_exchange_strong(same, 0);
-  }
-  if (hash != kSpeedBlurBlend) return;
-  for (auto &slot : g_speed_blur) {
-    u32 empty = 0;
-    if (slot.compare_exchange_strong(empty, object)) break;
-  }
-  g_speed_blur_known.store(true);
-}
-
-void ApplyVideoOptions() {
-  // Anisotropic Filtering: "Off" is the game's own request, the others at least that much on every mipmapped texture.
-  static int32_t anisotropy = -1;
-  const int32_t now = REXCVAR_GET(carbon_gpu_max_anisotropy);
-  if (now == anisotropy) [[likely]] return;
-  anisotropy = now;
-  const std::string value = now >= 16 ? "16x" : now >= 8 ? "8x" : now >= 4 ? "4x" : now >= 2 ? "2x" : "Game";
-  // On the render thread, which reads it (graphics_options.cpp latches it once a frame).
-  render_thread::Queue([value] { rex::cvar::SetFlagByName("renut_anisotropic_filtering", value); });
-  REXLOG_INFO("[deko3d_d3d] anisotropic filtering: {}", value);
+  std::lock_guard lock(g_pixel_shaders_mutex);
+  g_pixel_shaders[object] = hash;
 }
 }  // namespace nfscarbon::d3d
 
@@ -342,6 +279,7 @@ extern "C" REX_FUNC(sub_826DF0E8) {
   }
   Count(Counter::kDraw);
   const PendingMasks before = ReadMasks(d);
+  SkipRingCopies(d);
   __imp__sub_826DF0E8(ctx, base);
   NoteFlushed(before);
   if (!Ready() || !count || !d.W(kIndexBuffer)) return;
@@ -353,7 +291,6 @@ extern "C" REX_FUNC(sub_826DF0E8) {
   call.count = count;
   TraceDraw(d, count);
   const u32 index_bytes = IndicesAtTheCall(d, call);
-  const SpeedBlurOff blur(d);
   QueueDraw(dev, call, 0, index_bytes);
 }
 
@@ -371,6 +308,7 @@ extern "C" REX_FUNC(sub_826DECF8) {
   }
   Count(Counter::kDraw);
   const PendingMasks before = ReadMasks(d);
+  SkipRingCopies(d);
   __imp__sub_826DECF8(ctx, base);
   NoteFlushed(before);
   if (!Ready() || !count) return;
@@ -379,7 +317,6 @@ extern "C" REX_FUNC(sub_826DECF8) {
   call.start_vertex = start;
   call.count = count;
   TraceDraw(d, count);
-  const SpeedBlurOff blur(d);
   QueueDraw(dev, call, 0, 0);
 }
 
@@ -394,6 +331,7 @@ extern "C" REX_FUNC(sub_826DE220) {
   FlushDeferredVertices(dev);
   Device d = DeviceAt(dev);
   const PendingMasks before = d ? ReadMasks(d) : PendingMasks{};
+  if (d) SkipRingCopies(d);
   __imp__sub_826DE220(ctx, base);
   if (d) NoteFlushed(before);
   const u32 data = ctx.r3.u32;
@@ -407,8 +345,6 @@ extern "C" REX_FUNC(sub_826DE220) {
   call.up_stride = stride;
   call.up_vertex_count = count;
   if (d) TraceDraw(d, count);
-  std::optional<SpeedBlurOff> blur;
-  if (d) blur.emplace(d);
   QueueDeferredDraw(dev, call, p, u32(bytes));
 }
 

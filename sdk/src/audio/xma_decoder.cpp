@@ -93,6 +93,7 @@ REXCVAR_DEFINE_INT32(audio_xma_en_trabajador, REX_XMA_EN_TRABAJADOR_POR_DEFECTO,
 // using the XMA* functions.
 
 namespace rex::audio {
+void KeepAudioThreadOffCore(const char* name);  // audio_system.cpp
 
 XmaDecoder::XmaDecoder(runtime::FunctionDispatcher* function_dispatcher)
     : memory_(function_dispatcher->memory()), function_dispatcher_(function_dispatcher) {}
@@ -335,6 +336,8 @@ void XmaDecoder::WorkerThreadMain() {
   if (const int32_t nucleo = REXCVAR_GET(audio_xma_trabajador_nucleo); nucleo >= 0) {
     const bool fijado = RexSwitchPinCurrentThreadToCore(int(nucleo));
     REXLOG_INFO("[xma] XMA Decoder {} al nucleo {}", fijado ? "fijado" : "NO fijado", nucleo);
+  } else {
+    KeepAudioThreadOffCore("XMA Decoder");  // audio_system.cpp
   }
 #endif
   while (worker_running_) {

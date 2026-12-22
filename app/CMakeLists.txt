@@ -44,8 +44,6 @@ set(NFSCARBON_SOURCES
     # Videos (cutscenes and the in-race picture-in-picture faces) through FFmpeg's WMV3 decoder.
     src/video_hook.cpp
     src/video_wmv3.cpp
-    # Port settings as rows of the game's Options screen (nfscarbon_options.txt).
-    src/options_menu_hook.cpp
     # achievements/names.toml (names, texts, gamerscore from the XDBF) for store apps such as PortZone.
     src/achievement_names.cpp
     # PGO: profile dump of the instrumented build (empty unless NFSCARBON_PGO=generate).

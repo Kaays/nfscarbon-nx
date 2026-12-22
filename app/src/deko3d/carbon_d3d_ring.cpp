@@ -43,7 +43,7 @@
 #include "renut_engine/gpu/render/textures.h"
 #include "renut_engine/perf/frame_stats.h"
 
-REXCVAR_DECLARE(int32_t, carbon_gpu_fps_cap);  // renderer.cpp: the video menu's FPS Limit
+REXCVAR_DECLARE(int32_t, carbon_gpu_fps_cap);  // renderer.cpp; nfscarbon.toml
 
 namespace nfscarbon::switch_port {
 bool Deko3dRendererActive();  // src/nfscarbon_switch.cpp: nfscarbon_renderer == "deko3d"
@@ -130,7 +130,7 @@ constexpr u32 kLastFlipVblank = 0x3F34;  // the vblank the last frame was (or wi
 thread_local u32 t_present_param = 0;
 thread_local bool t_present_seen = false;
 
-// The video menu's FPS Limit (carbon_gpu_fps_cap, read every frame), as the default renderer holds it
+// The frame rate limit (carbon_gpu_fps_cap, read every frame), as the default renderer holds it
 // (renderer.cpp's frame rate cap): the game thread waits at Swap for its frame's time; a frame more than two periods
 // late starts over from now without waiting. The default renderer's own cap is never reached in this mode (the
 // guest-only graphics system's vblank runs at 1 kHz for it), so without this the menus ran at 60 at every setting.
@@ -264,7 +264,6 @@ extern "C" REX_FUNC(sub_826E3A28) {
   Count(Counter::kSwap);
   MaybeReport(ctx.r3.u32);
   TraceSwap();
-  ApplyVideoOptions();
   LimitFrameRate();
   renut::frame_stats::OnGameFrame();
   rex::latency::NoteGuestSwap();

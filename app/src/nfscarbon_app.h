@@ -25,8 +25,6 @@
 #include "deko3d/carbon_d3d_app.h"  // the deko3d renderer at Direct3D level (nfscarbon_renderer = "deko3d")
 #endif
 
-// options_menu_hook.cpp (or its translation for another edition).
-void NfsCarbonLoadOptions();
 // achievement_names.cpp: achievements/names.toml for store apps (PortZone).
 void NfsCarbonWriteAchievementNames(rex::Runtime* runtime);
 
@@ -107,11 +105,14 @@ class NfsCarbonApp : public rex::ReXApp {
   void OnPostInitLogging() override {
     // The toml has been read; Vulkan is created later, in SetupPresentation.
     nfscarbon::switch_port::ApplyEarlySettings();
-    // Settings changed in the game's Options screen win over the toml (options_menu_hook.cpp).
-    NfsCarbonLoadOptions();
     if (!nfscarbon::switch_port::NativeRendererActive()) {
       SetIfDefault("gpu_plugin", "xenos");
     }
+#if REX_PLATFORM_SWITCH && defined(NFSCARBON_DEKO3D_LAYER)
+    if (nfscarbon::switch_port::Deko3dRendererActive()) {
+      SetIfDefault("audio_threads_avoid_core", "1");  // the render thread's
+    }
+#endif
 #if !REX_PLATFORM_SWITCH
     // Keyboard and mouse besides the gamepad; the Switch has neither.
     SetIfDefault("mnk_mode", "true");

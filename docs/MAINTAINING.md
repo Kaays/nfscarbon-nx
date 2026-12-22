@@ -79,9 +79,7 @@ Renderer debug cvars (toml or command line):
 | `carbon_gpu_post_census` | lists the full-screen post-processing draws |
 
 Tracing writes thousands of lines per traced frame to the SD card and stalls the game for seconds at each one
-(sound runs ahead of cutscenes meanwhile): use it only for the scene being looked at. For a scene deep in the game,
-a temporary Options > Video row that sets these cvars (`app/src/options_menu_hook.cpp`, rows are
-`{text, "cvar=v;cvar=v"}`) lets the tester turn it on right before it; remove the row before a release.
+(sound runs ahead of cutscenes meanwhile): use it only for the scene being looked at.
 
 ## How the past problems were solved (and what they teach)
 

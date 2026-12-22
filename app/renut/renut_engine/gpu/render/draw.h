@@ -62,12 +62,6 @@ struct DrawCall {
   u32 up_vertex_count = 0;
   const u8 *up_indices = nullptr;
   bool up_indices_32 = false;
-#if defined(NFSCARBON_MOTOR)
-  // nfscarbon-nx (2026-12-22): up_indices is Carbon's layer's copy of an index buffer's range, taken at the call; for
-  // one draw in sixteen, the index buffer and the address its header held at the call (NoteLateGeometry).
-  u32 guest_index_buffer = 0;
-  u32 guest_index_address = 0;
-#endif
 };
 
 // Reads the guest vertex buffers (and vertex fetch buffers) the draws recorded

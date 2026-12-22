@@ -210,8 +210,9 @@ drew correctly (the player's videos). Open:
   right. **Why is not proven.** The first explanation, lists rewritten by the game before the render thread read them,
   was wrong: 0 of 3.2 million lists and 0 of 400,000 sampled vertex ranges had changed. What is left is where the list
   is looked for: the Xbox 360's GPU takes the address from the draw's packet, written at the call; the engine reads the
-  index buffer's header up to a frame later. `[deko3d_late]` now counts the headers that point elsewhere by then (one
-  draw in sixteen; the byte comparisons are gone).
+  index buffer's header up to a frame later. That does happen: of the headers looked at in a race (one draw in
+  sixteen), 45 of 20,552 in one 10 s stretch, all within one moment, pointed at another list by the time of their draw,
+  and none in the other stretches. So rare a case explains bursts, not all that was seen; the copy stays.
 - **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run
   also made 135 uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run.
 - **Race speed (2026-12-22, stock clocks, 720p)**: 10 to 25 fps, about 2,300 draws a frame; the render thread is the
@@ -227,19 +228,29 @@ drew correctly (the player's videos). Open:
     skipped as there (it answered 0 checks of 172,586); the bloom chain in the game's own formats.
   - The 2D pass at the end of a race frame is 493 draws for 1,608 triangles.
 
+- **After it (2026-12-22, the next console run; races of 2,200 to 4,300 draws a frame)**: 18.4 us a draw against 22.5 (the
+  medians of each run's race stretches); the wait for the cleaner's lock is gone. 10 to 26 fps: these races had more
+  draws a frame. Now three threads are near a whole core each: the render thread, Main XThread (the game's draws) and
+  the preparer (XThread). Found in it and changed:
+  - **The audio decoder took the render thread's core.** In the stretches of 10-11 fps the render thread had work for
+    82-84 % of the time and ran for about 63 %; in a stretch with little sound the two agree within 2 %. The XMA decoder
+    (0x2B, any core) used about 36 % of a core there. `audio_threads_avoid_core` (1 with this renderer) keeps it and the
+    Audio Worker off that core. Inferred from the two numbers, not seen directly.
+  - **Constants copied into the unread ring** by each draw of the game: `nfscarbon_deko3d_skip_ring_copies`
+    (carbon_d3d_draw.cpp, SkipRingCopies), checked with the console build's own code in an emulator.
+  - Next: the store cards, then LTO and a PGO profile of the renderer, which nfsmw-nx's has and this build's does not.
+
 ### Settings with this renderer
 
-The rows added to Options > Video set the old renderer's `carbon_gpu_*` keys. Here:
+The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old
+renderer's keys. nfsmw-nx's game menu takes their place after the optimisation (roadmap 11). What it can set here:
 
-| Row | With deko3d |
+| Setting | In the engine |
 |---|---|
-| Motion Blur | works (2026-12-22): the blend shader 3B8A8C3126B9085C is drawn with amount 0 |
-| Anisotropic Filtering | works (2026-12-22): `renut_anisotropic_filtering` |
-| FPS Limit, Scene Detail | work |
-| Anti-Aliasing, Resolution | the engine has both (`renut_aa_handheld` / `_docked`, `banjo_renut_render_height_handheld` / `_docked`) but needs the pixel shader of Carbon's final composite (`banjo_renut_smaa_after_ps`); `[deko3d_frame]` now names each pass's shaders |
-| Car Reflections, Rear-View Mirror | not yet; at full quality and full rate |
-
-They move to nfsmw-nx's game menu (roadmap 11), and the rows leave Options > Video then.
+| Motion blur | the speed blur's blend is the pixel shader 3B8A8C3126B9085C, amount in its constant c0.x. Drawing it with 0 did not take the blur away for the player: another pass makes at least part of it |
+| Anisotropic filtering | `renut_anisotropic_filtering` |
+| Anti-aliasing, resolution | `renut_aa_handheld` / `_docked`, `banjo_renut_render_height_handheld` / `_docked`; both need the pixel shader of the final composite in `banjo_renut_smaa_after_ps`. In the traced race frames 12BA66BD88654AD6 draws the 1280x720 picture right before the HUD |
+| FPS limit, scene detail | `carbon_gpu_fps_cap`, `nfscarbon_lod_bias` |
 
 ## Steps
 

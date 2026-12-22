@@ -32,7 +32,7 @@ native Vulkan renderer running on NVK (Mesa).
 > **Playable.** The game boots, the menus, career, cutscenes and races all work, with sound and videos. At the
 > Switch's stock clocks it runs at about 28 FPS in races at 540p, with dips at crowded race starts; an overclock
 > brings it to a steady 30 FPS outside the heaviest moments (see [Performance](#performance)). Video settings
-> (resolution, FPS limit, motion blur, anti-aliasing and more) are in the game's own **Options > Video** screen.
+> (resolution, FPS limit, motion blur, anti-aliasing and more) are in `nfscarbon.toml` (see [Settings](#settings)).
 > Editions: **USA**, **Europe**, **Europe (Nordic)**, **France**, **Italy**, **Germany**, **Spain** and both
 > **Collector's Editions** (see [Edition](#edition)). Latest version: see [Releases](../../releases).
 
@@ -65,7 +65,7 @@ below. All nine editions run the same code and perform the same.
 
 - **Race starts are CPU-bound**: the game's own frame preparation runs on one core, so there only the CPU clock
   helps, and the resolution makes little difference.
-- **The rest of the race at 720p is GPU-bound**: 540p ("Balanced" in Options > Video) gives about 3 FPS more at
+- **The rest of the race at 720p is GPU-bound**: 540p (`carbon_gpu_render_scale = 75`) gives about 3 FPS more at
   the same clocks, and a higher GPU clock helps.
 - **Sound** is clean from the first overclock rows on. At stock clocks it can crackle at crowded race starts,
   when the frame rate drops.
@@ -79,7 +79,7 @@ the Switch with this game:
   setup, recompiled from the Xbox 360's PowerPC code. Even at the highest clocks in the table this takes most of a
   33 ms frame at race starts. 60 FPS would need every frame done in 16.7 ms: about twice the CPU the Switch has.
 - **A steady 30 feels better than an unsteady 40-60.** Frame pacing jumping between 16 and 33 ms looks worse than a
-  locked 30, so the cap (`carbon_gpu_fps_cap = 30`, also Options > Video > FPS Limit) stays.
+  locked 30, so the cap (`carbon_gpu_fps_cap = 30`) stays.
 
 ### Known issues
 
@@ -208,10 +208,6 @@ at `sdmc:/atmosphere/contents/<forwarder title id>/exefs/main.npdm`.
 Core 3 is shared with the system (HOME menu, overlays, background services): not tested in long sessions.
 
 ## Settings
-
-Most visual settings are also in the game itself, under **Options > Video** (Motion Blur, Anti-Aliasing, Scene
-Detail, Car Reflections, Anisotropic Filtering, Resolution, FPS Limit, Rear-View Mirror). What you choose there is saved in
-`nfscarbon_options.txt` next to the NRO and wins over the toml; Resolution applies after a restart.
 
 `nfscarbon.toml` describes each setting. The main ones:
 

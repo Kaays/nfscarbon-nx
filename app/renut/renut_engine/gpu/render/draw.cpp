@@ -8896,44 +8896,6 @@ void TrackIndices(const IndexKey &key, u32 lo, u32 max_index) {
   g_stream_cache_bytes += bytes;
 }
 
-#if defined(NFSCARBON_MOTOR)
-// nfscarbon-nx (2026-12-22): why Carbon's layer copies the indices at the call. Left to the render thread, races drew
-// torn meshes; a run that compared the bytes found no list rewritten in 3.2 million draws, so what differs is not the
-// list's memory. This counts the index buffers whose header points somewhere else by the time the render thread gets to
-// the draw (one draw in sixteen). One line every 10 s while there are any draws.
-struct LateGeometry {
-  uint64_t checks = 0, moved = 0;
-  uint32_t examples = 0;
-};
-LateGeometry g_late;
-void NoteLateGeometry(const DrawCall &call) {
-  LateGeometry &l = g_late;
-  const auto *ib = GuestPtr<const d3d::IndexBuffer>(call.guest_index_buffer);
-  ++l.checks;
-  if (ib && GuestBytesReadable(reinterpret_cast<const u8 *>(ib), sizeof(*ib), false) &&
-      u32(ib->Address) == call.guest_index_address)
-    return;
-  ++l.moved;
-  if (l.examples < 8) {
-    ++l.examples;
-    RGPU_INFO("[deko3d_late] index buffer {:08X} pointed at {:08X} when its draw was called ({} indices), no longer when "
-              "the render thread got to it",
-              call.guest_index_buffer, call.guest_index_address, call.count);
-  }
-}
-void LateGeometryFrame() {
-  LateGeometry &l = g_late;
-  static auto next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-  const auto now = std::chrono::steady_clock::now();
-  if (now < next || !l.checks)
-    return;
-  next = now + std::chrono::seconds(10);
-  RGPU_INFO("[deko3d_late] in 10 s: {} index buffers looked at, {} pointed somewhere else by the time of their draw",
-            l.checks, l.moved);
-  l.checks = l.moved = 0;
-}
-#endif
-
 bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &g) {
   const bool expand = call.primitive == kTriangleFan || call.primitive == kQuadList;
   static uint32_t rect_logged = 0;
@@ -8954,10 +8916,6 @@ bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &
       is32 = call.up_indices_32;
       endian = is32 ? 2 : 1;
       src = call.up_indices + size_t(call.start_index) * (is32 ? 4 : 2);
-#if defined(NFSCARBON_MOTOR)
-      if (call.guest_index_buffer) [[unlikely]]
-        NoteLateGeometry(call);
-#endif
     } else {
       const auto *ib = GuestPtr<const d3d::IndexBuffer>(device.U32(d3d::kDeviceOffsetIndexBuffer));
       if (!ib)
@@ -27221,9 +27179,6 @@ void WholeCensusLocked() {
 
 void AdvanceStreamCacheFrameLocked() {
   SasrtKickCopiesFrame();  // sasrt-nx (2026-12-02, sasrt_renut_kick_stream_copies)
-#if defined(NFSCARBON_MOTOR)
-  LateGeometryFrame();
-#endif
   banjo::renut_gpu::ResolveTraceFrameStart();
   SweepUnusedTargetsLocked();  // port 145 (tw2de_nx's, banjo_renut_keep_unused_targets): nothing kept when off
   ForgetChangingRanges();  // bangaio-nx (2026-10-29, v5)
