@@ -39,9 +39,12 @@ extern "C" bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned
 extern "C" unsigned RexSwitchProcessCoreMask(void);
 // nfscarbon-nx (2026-12-22): Horizon runs a woken thread on the core it last ran on, and both audio workers are above a
 // renderer's thread (0x2B against 0x2C): in Carbon's races with the most sound the XMA decoder took over a third of a
-// core and the render thread, with work waiting, was off its core for a fifth of the time. This keeps both off that core.
+// core and the render thread, with work waiting, was off its core for a fifth of the time. This keeps both off that core. With four cores also off the mixer's (core 2,
+// RWAudioCore Dac, 0x2A, app/src/audio_server_hook.cpp): under it a decoder waits, and the first run without core 1 had
+// a sound's data twice as late (150-200 us before, 300-470 after) and more missing blocks.
 REXCVAR_DEFINE_INT32(audio_threads_avoid_core, -1, "Audio",
-                     "Switch: the Audio Worker and the XMA Decoder never run on this core (0-3); -1 = any core")
+                     "Switch: the Audio Worker and the XMA Decoder never run on this core (0-3), nor, with four cores, on the "
+                     "mixer's (2); -1 = any core")
     .range(-1, 3)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 #endif
@@ -53,7 +56,12 @@ void KeepAudioThreadOffCore(const char* name) {
   if (core < 0) {
     return;
   }
-  const unsigned mask = RexSwitchProcessCoreMask() & ~(1u << core);
+  constexpr unsigned kMixerCore = 1u << 2;
+  const unsigned process = RexSwitchProcessCoreMask();
+  unsigned mask = process & ~(1u << core);
+  if (process & (1u << 3)) {
+    mask &= ~kMixerCore;
+  }
   const bool ok = mask != 0 && RexSwitchSetCurrentThreadCoresWithSystem(-1, mask);
   REXLOG_INFO("[audio] {} kept off core {} (cores 0x{:X}){}", name, core, mask, ok ? "" : ": NOT accepted");
 #else

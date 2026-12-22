@@ -312,9 +312,31 @@ class XmaContext {
   // Packet data buffer (two packets worth for split frame handling)
   std::array<uint8_t, kBytesPerPacketData * 2> input_buffer_;
   // First byte contains bit offset information
-  std::array<uint8_t, 1 + 4096> xma_frame_;
+  static constexpr size_t kXmaPacketMaxBytes = 1 + 4097;
+  static constexpr size_t kXmaPacketPadding = 64;  // AV_INPUT_BUFFER_PADDING_SIZE (static_assert in xma_context.cpp)
+  std::array<uint8_t, kXmaPacketMaxBytes + kXmaPacketPadding> xma_frame_;
   // Conversion buffer for up to 2-channel frame
   std::array<uint8_t, kBytesPerFrameChannel * 2> raw_frame_;
+
+  // The frame cache (sdk/src/audio/xma_frame_cache.h, DecodeFrame; from nfsmw-nx): the context's previous frame since
+  // its codec was opened (kFresh: none; kUnknown: after an error, nothing keyed), a copy of its packet and its hash, and
+  // whether the codec is behind by it (the cache answered it: it is decoded before the next frame the cache cannot
+  // answer).
+  enum class CachePrev : uint8_t { kUnknown, kFresh, kKnown };
+  CachePrev cache_prev_ = CachePrev::kUnknown;
+  bool cache_behind_ = false;
+  uint32_t cache_prev_size_ = 0;
+  uint64_t cache_prev_hash_ = 0;
+  std::array<uint8_t, kXmaPacketMaxBytes + kXmaPacketPadding> cache_prev_packet_;
+  void CacheKeepPrev(const uint8_t* data, uint32_t size, uint64_t hash);
+  // The codec's format (0: none yet, or a new sound), whether it still has to be opened fresh for it, and an open that
+  // failed inside DecodeFrame.
+  int codec_rate_ = 0;
+  int codec_channels_ = 0;
+  bool codec_stale_ = false;
+  bool codec_open_failed_ = false;
+  bool OpenCodec();
+  bool DecodeFrame(int prepared, int sample_rate, bool stereo);
 
   // Output buffer tracking
   int32_t remaining_subframe_blocks_in_output_buffer_ = 0;

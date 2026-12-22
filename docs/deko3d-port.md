@@ -238,7 +238,22 @@ drew correctly (the player's videos). Open:
     Audio Worker off that core. Inferred from the two numbers, not seen directly.
   - **Constants copied into the unread ring** by each draw of the game: `nfscarbon_deko3d_skip_ring_copies`
     (carbon_d3d_draw.cpp, SkipRingCopies), checked with the console build's own code in an emulator.
-  - Next: the store cards, then LTO and a PGO profile of the renderer, which nfsmw-nx's has and this build's does not.
+
+- **After that (2026-12-22, third console run)**: 16.1 us a draw, 4.2 kicks a frame (8.3 before). 28.5-29.4 fps at
+  1,400-1,600 draws a frame, 11.7-14 at 3,500-3,960; the GPU 22-26 ms. **The render thread is no longer the limit**: it
+  waits for work 38 % of the time, about 55 ms of work in an 85 ms frame in the heaviest stretch. What is left is the
+  game's own code: the preparer uses about 93 % of core 0, all threads 345-360 % of four cores, and the profile is flat
+  (no function over 3 %). So the store cards are no longer next.
+  - **Sound** suffers in the same stretches. The mixer reaches 85-88 % of its core, the XMA decoder 36 % of one, and
+    `audio_threads_avoid_core` made it worse in part: the decoder could land on core 2 under the mixer. Now off that core
+    too (audio_system.cpp).
+  - **XMA frame cache** (sdk/src/audio/xma_frame_cache.h, from nfsmw-nx): a frame met before after the same previous frame
+    is not decoded again. `audio_xma_cache`, `audio_xma_cache_mb` (192), `audio_xma_cache_verify`. The `[xma] frame cache:`
+    line every 10 s says how much it answers. Not measured on the console yet.
+  - Next: the recompiled code's registers. 26 % of the instructions in the hot game functions only move the guest's
+    registers to and from memory, 5.2 % for r14-r31: `non_volatile_as_local`, on in nfsmw-nx, needs the functions that
+    share registers with their caller marked first. It changes the generated code, so the PGO profile is recorded after it,
+    with the renderer and plume in it.
 
 ### Settings with this renderer
 

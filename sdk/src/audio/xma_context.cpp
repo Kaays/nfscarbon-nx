@@ -70,6 +70,20 @@ REXCVAR_DEFINE_INT32(audio_volcado_xma_mb, 32, "Audio",
                      "Diagnostico: megas como mucho de audio XMA acumulado sin escribir");
 REXCVAR_DEFINE_INT32(audio_volcado_xma_min_s, 2, "Audio",
                      "Diagnostico: segundos minimos de un sonido XMA que se guardan cuando termina");
+REXCVAR_DEFINE_BOOL(audio_xma_cache, true, "Audio",
+                    "XMA: a frame met before right after the same previous frame, in the same format, takes the samples "
+                    "decoded then instead of FFmpeg's decode (exact, one malformed case aside: "
+                    "sdk/src/audio/xma_frame_cache.h, from nfsmw-nx)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(audio_xma_cache_verify, false, "Audio",
+                    "XMA frame cache: decode every frame anyway and compare (one answer in 128 is always compared); the "
+                    "log counts the differences every 10 s")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_INT32(audio_xma_cache_mb, 192, "Audio",
+                     "XMA frame cache: memory for the decoded frames (2 to 4 KB each); full, the least answered make room")
+    .range(1, 512);
+
+#include "xma_frame_cache.h"
 
 namespace {
 
@@ -302,6 +316,141 @@ XmaContext::~XmaContext() {
   if (av_frame_) {
     av_frame_free(&av_frame_);
   }
+}
+
+// The 10 s line. Under no lock.
+static std::string FrameCacheReport() {
+  FrameCache& c = Cache();
+  std::lock_guard<std::mutex> lock(c.mutex);
+  if (!c.answered && !c.decoded) return {};
+  std::string out = fmt::format(
+      "[xma] frame cache: {} frames answered, {} decoded ({:.1f} % answered), {} decoded again to catch the codec up, {} "
+      "decoded unkeyed (after an error); checked against FFmpeg {}, different {}; {} frames kept, {:.1f} MB, {} evicted; "
+      "{} new sounds, {} codecs opened; key collisions {}",
+      c.answered, c.decoded, 100.0 * double(c.answered) / double(c.answered + c.decoded), c.caught_up, c.unkeyed,
+      c.verified, c.differ, c.live, double(c.bytes) / 1048576.0, c.evicted, c.fresh,
+      c.opens.exchange(0, std::memory_order_relaxed), c.collisions);
+  c.answered = c.decoded = c.caught_up = c.unkeyed = c.verified = c.differ = c.evicted = c.fresh = 0;
+  return out;
+}
+
+// This frame as the context's previous one: its bytes and FFmpeg's zero padding past them.
+void XmaContext::CacheKeepPrev(const uint8_t* data, uint32_t size, uint64_t hash) {
+  static_assert(kXmaPacketPadding == AV_INPUT_BUFFER_PADDING_SIZE);
+  std::memcpy(cache_prev_packet_.data(), data, size);
+  std::memset(cache_prev_packet_.data() + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+  cache_prev_size_ = size;
+  cache_prev_hash_ = hash;
+  cache_prev_ = CachePrev::kKnown;
+}
+
+// The frame in av_packet_ (PreparePacket) decoded into raw_frame_, from the cache when it can answer (xma_frame_cache.h;
+// nfsmw-nx's DecodeFrame). 'prepared' is PrepareDecoder's result (1: a fresh codec). One answer in 128 is decoded all the
+// same and compared.
+bool XmaContext::DecodeFrame(int prepared, int sample_rate, bool stereo) {
+  static const bool on = REXCVAR_GET(audio_xma_cache);
+  static const bool verify_all = REXCVAR_GET(audio_xma_cache_verify);
+  if (prepared == 1) {
+    cache_prev_ = CachePrev::kFresh;
+    cache_behind_ = false;
+  }
+  auto decode = [&]() {
+    if (!OpenCodec()) {
+      codec_open_failed_ = true;  // (Decode: error_status 4, as PrepareDecoder's failure)
+      return false;
+    }
+    if (!DecodePacket(av_context_, av_packet_, av_frame_)) return false;
+    ConvertFrame(reinterpret_cast<const uint8_t**>(&av_frame_->data), stereo, raw_frame_.data());
+    av_frame_unref(av_frame_);
+    return true;
+  };
+  if (!on) return decode();
+  static std::atomic<uint32_t> frames{0};
+  const uint32_t frame = frames.fetch_add(1, std::memory_order_relaxed);
+  if ((frame & 63) == 0) {
+    static std::atomic<int64_t> last_ns{0};
+    const int64_t now_ns =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    int64_t prev_ns = last_ns.load(std::memory_order_relaxed);
+    if (prev_ns == 0) {
+      last_ns.compare_exchange_strong(prev_ns, now_ns, std::memory_order_relaxed);
+    } else if (now_ns - prev_ns >= 10'000'000'000LL &&
+               last_ns.compare_exchange_strong(prev_ns, now_ns, std::memory_order_relaxed)) {
+      if (const std::string r = FrameCacheReport(); !r.empty()) REXLOG_INFO("{}", r);
+    }
+  }
+  const bool verify = verify_all || (frame & 127) == 0;
+  const uint32_t pcm_bytes = kBytesPerFrameChannel << uint32_t(stereo);
+  const uint64_t format = FormatKey(sample_rate, stereo);
+  uint8_t* const data = av_packet_->data;
+  const int size = av_packet_->size;
+  // The key, outside the lock: this packet's hash with the previous one's. Unkeyed after an error (kUnknown), and for a
+  // packet larger than the context keeps (none is: a frame's size has 15 bits).
+  const bool keyed = cache_prev_ != CachePrev::kUnknown && size_t(size) <= kXmaPacketMaxBytes;
+  const uint32_t prev_size = cache_prev_ == CachePrev::kKnown ? cache_prev_size_ : 0;
+  const uint64_t hash = keyed ? PacketKey(format, data, size_t(size)) : 0;
+  const uint64_t key = PairKey(prev_size ? cache_prev_hash_ : 0, hash);
+  FrameCache& c = Cache();
+  bool verify_hit = false;
+  std::array<uint8_t, kBytesPerFrameChannel * 2> verify_pcm;
+  if (keyed) {
+    std::lock_guard<std::mutex> lock(c.mutex);
+    if (FrameNode* hit =
+            FindNode(c, key, format, cache_prev_packet_.data(), prev_size, data, uint32_t(size), pcm_bytes)) {
+      if (verify) {
+        std::memcpy(verify_pcm.data(), hit->pcm(), pcm_bytes);
+        verify_hit = true;
+      } else {
+        std::memcpy(raw_frame_.data(), hit->pcm(), pcm_bytes);
+        hit->referenced = 1;
+        ++c.answered;
+        if (prepared == 1) ++c.fresh;
+        // The codec does not see it: it is behind by this frame, decoded before the next one the cache cannot answer.
+        CacheKeepPrev(data, uint32_t(size), hash);
+        cache_behind_ = true;
+        return true;
+      }
+    }
+  }
+  bool caught_up = false;
+  if (cache_behind_) {
+    av_packet_->data = cache_prev_packet_.data();
+    av_packet_->size = int(cache_prev_size_);
+    const bool ok = OpenCodec() && DecodePacket(av_context_, av_packet_, av_frame_);
+    av_frame_unref(av_frame_);
+    av_packet_->data = data;
+    av_packet_->size = size;
+    cache_behind_ = false;
+    caught_up = true;
+    if (!ok) cache_prev_ = CachePrev::kUnknown;
+  }
+  const uint32_t errors_before = g_xma_ffmpeg_errors;
+  const bool ok = decode();
+  if (ok && g_xma_ffmpeg_errors != errors_before) cache_prev_ = CachePrev::kUnknown;  // decoded, but not as a key says
+  if (!ok) cache_prev_ = CachePrev::kUnknown;  // an error: the codec's state from here is not one a key describes
+  const bool add = ok && keyed && cache_prev_ != CachePrev::kUnknown && !verify_hit;
+  {
+    std::lock_guard<std::mutex> lock(c.mutex);
+    if (caught_up) ++c.caught_up;
+    if (prepared == 1) ++c.fresh;
+    if (!ok) return false;
+    ++c.decoded;
+    if (!keyed) ++c.unkeyed;
+    if (verify_hit) {
+      ++c.verified;
+      if (std::memcmp(raw_frame_.data(), verify_pcm.data(), pcm_bytes) != 0) {
+        ++c.differ;
+        static std::atomic<uint32_t> logged{0};
+        if (logged.fetch_add(1, std::memory_order_relaxed) < 16)
+          REXLOG_ERROR("[xma] frame cache: context {}: a kept frame differs from FFmpeg's decode", id_);
+      }
+    }
+    if (add)
+      AddNode(c, key, format, cache_prev_packet_.data(), prev_size, data, uint32_t(size), raw_frame_.data(), pcm_bytes);
+  }
+  if (cache_prev_ != CachePrev::kUnknown && size_t(size) <= kXmaPacketMaxBytes) CacheKeepPrev(data, uint32_t(size), hash);
+  else cache_prev_ = CachePrev::kUnknown;
+  return true;
 }
 
 int XmaContext::Setup(uint32_t id, memory::Memory* memory, uint32_t guest_ptr) {
@@ -538,10 +687,8 @@ void XmaContext::ResetDecoderState() {
   // flush callback, so the call never reaches the code clearing channel[].out.
   // Invalidating the cached format makes PrepareDecoder reopen the codec on the
   // next decode, which does discard the history.
-  if (av_context_) {
-    av_context_->sample_rate = 0;
-    av_context_->channels = 0;
-  }
+  codec_rate_ = 0;
+  codec_channels_ = 0;
   raw_frame_.fill(0);
   en_silencio_ = false;  // a new sound does not inherit the previous one's silence
   current_frame_remaining_subframes_ = 0;
@@ -866,25 +1013,42 @@ uint32_t XmaContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DA
 int XmaContext::PrepareDecoder(int sample_rate, bool is_two_channel) {
   sample_rate = GetSampleRate(sample_rate);
 
-  uint32_t channels = is_two_channel ? 2 : 1;
-  if (av_context_->sample_rate != sample_rate ||
-      av_context_->channels != static_cast<int>(channels)) {
-    REXAPU_NOISY_DEBUG("XmaContext {}: Codec reinit: rate {} -> {}, channels {} -> {}", id(),
-                       av_context_->sample_rate, sample_rate, av_context_->channels, channels);
-    avcodec_free_context(&av_context_);
-    av_context_ = avcodec_alloc_context3(av_codec_);
-
-    av_context_->sample_rate = sample_rate;
-    av_context_->channels = channels;
-    av_context_->flags2 |= AV_CODEC_FLAG2_SKIP_MANUAL;
-
-    if (avcodec_open2(av_context_, av_codec_, NULL) < 0) {
-      REXAPU_ERROR("XmaContext: Failed to reopen FFmpeg context");
-      return -1;
-    }
+  const int channels = is_two_channel ? 2 : 1;
+  if (codec_rate_ != sample_rate || codec_channels_ != channels) {
+    REXAPU_NOISY_DEBUG("XmaContext {}: Codec reinit: rate {} -> {}, channels {} -> {}", id(), codec_rate_, sample_rate,
+                       codec_channels_, channels);
+    codec_rate_ = sample_rate;
+    codec_channels_ = channels;
+    codec_stale_ = true;
+    // With the frame cache the codec is opened before its first decode (OpenCodec): a sound the cache answers whole
+    // never opens one (nfsmw-nx; an open is a 140 KB context and its tables, 4 % of the audio mixer's thread here).
+    if (!REXCVAR_GET(audio_xma_cache) && !OpenCodec()) return -1;
     return 1;
   }
   return 0;
+}
+
+// The codec opened fresh for codec_rate_ / codec_channels_ when PrepareDecoder made a new one (codec_stale_).
+bool XmaContext::OpenCodec() {
+  if (!codec_stale_) return true;
+  avcodec_free_context(&av_context_);
+  av_context_ = avcodec_alloc_context3(av_codec_);
+  if (!av_context_) {
+    REXAPU_ERROR("XmaContext {}: Couldn't allocate context", id());
+    codec_rate_ = codec_channels_ = 0;  // (the next frame tries again)
+    return false;
+  }
+  av_context_->sample_rate = codec_rate_;
+  av_context_->channels = codec_channels_;
+  av_context_->flags2 |= AV_CODEC_FLAG2_SKIP_MANUAL;
+  if (avcodec_open2(av_context_, av_codec_, NULL) < 0) {
+    REXAPU_ERROR("XmaContext: Failed to reopen FFmpeg context");
+    codec_rate_ = codec_channels_ = 0;
+    return false;
+  }
+  codec_stale_ = false;
+  Cache().opens.fetch_add(1, std::memory_order_relaxed);
+  return true;
 }
 
 void XmaContext::PreparePacket(uint32_t frame_size, uint32_t frame_padding) {
@@ -1064,13 +1228,15 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
 
   raw_frame_.fill(0);
 
-  if (PrepareDecoder(data->sample_rate, bool(data->is_stereo)) < 0) {
+  const int prepared = PrepareDecoder(data->sample_rate, bool(data->is_stereo));
+  if (prepared < 0) {
     data->error_status = 4;
     return;
   }
   PreparePacket(packet_info.current_frame_size_, padding_start);
   const uint32_t errors_before = g_xma_ffmpeg_errors;
-  const bool decoded = DecodePacket(av_context_, av_packet_, av_frame_);
+  // Decoded, or answered by the frame cache; raw_frame_ holds its samples either way.
+  const bool decoded = DecodeFrame(prepared, GetSampleRate(data->sample_rate), bool(data->is_stereo));
   if (g_xma_ffmpeg_errors != errors_before) {
     // nfscarbon-nx: the first music decode after boot sometimes fails ("would have to skip N bits") and
     // then the game's audio stops and races never load. Dump what was decoded, to find out why.
@@ -1094,9 +1260,12 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
                                                            : std::string("?"));
     }
   }
+  if (codec_open_failed_) {
+    codec_open_failed_ = false;
+    data->error_status = 4;
+    return;
+  }
   if (decoded) {
-    ConvertFrame(reinterpret_cast<const uint8_t**>(&av_frame_->data), bool(data->is_stereo),
-                 raw_frame_.data());
     // Diagnostic (audio_volcado_xma_s): the whole frame as it comes out of FFmpeg.
     VolcarXma(id(), 0, GetSampleRate(data->sample_rate), data->is_stereo ? 2 : 1, raw_frame_.data(),
               size_t(kBytesPerFrameChannel) << data->is_stereo);
@@ -1188,6 +1357,33 @@ void XmaContext::ConvertFrame(const uint8_t** samples, bool is_two_channel,
       out_mm = _mm_shuffle_epi8(out_mm, shufmask);
       // Store, as [out + i * 2] movdqu.
       _mm_storeu_si128(reinterpret_cast<__m128i*>(&out[i]), out_mm);
+    }
+  }
+#elif defined(__aarch64__)
+  // NEON, bit-identical to the scalar loop below: clamp_float (isgreater/isless selects, so NaN becomes the
+  // lower bound), multiply by 32767, truncate toward zero, big-endian int16, channels interleaved.
+  static_assert(kSamplesPerFrame % 4 == 0);
+  const float32x4_t lo = vdupq_n_f32(-1.0f);
+  const float32x4_t hi = vdupq_n_f32(1.0f);
+  const float32x4_t scale_v = vdupq_n_f32(scale);
+  const auto convert4 = [&](const float* in) {
+    float32x4_t x = vld1q_f32(in);
+    x = vbslq_f32(vcgtq_f32(x, lo), x, lo);  // std::isgreater(x, lo) ? x : lo
+    x = vbslq_f32(vcltq_f32(x, hi), x, hi);  // std::isless(x, hi) ? x : hi
+    return vmovn_s32(vcvtq_s32_f32(vmulq_f32(x, scale_v)));
+  };
+  const auto in_channel_0 = reinterpret_cast<const float*>(samples[0]);
+  if (is_two_channel) {
+    const auto in_channel_1 = reinterpret_cast<const float*>(samples[1]);
+    for (uint32_t i = 0; i < kSamplesPerFrame; i += 4) {
+      const int16x4x2_t z = vzip_s16(convert4(&in_channel_0[i]), convert4(&in_channel_1[i]));
+      const int16x8_t both = vcombine_s16(z.val[0], z.val[1]);
+      vst1q_u8(reinterpret_cast<uint8_t*>(&out[i * 2]), vrev16q_u8(vreinterpretq_u8_s16(both)));
+    }
+  } else {
+    for (uint32_t i = 0; i < kSamplesPerFrame; i += 4) {
+      vst1_u8(reinterpret_cast<uint8_t*>(&out[i]),
+              vrev16_u8(vreinterpret_u8_s16(convert4(&in_channel_0[i]))));
     }
   }
 #else
