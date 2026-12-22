@@ -303,7 +303,7 @@ drew correctly (the player's videos). Open:
     and 45-50 % of a core goes to something outside it all the time, menus included (system modules, overlays).
   - **60 sound blocks missing** (28 in the run before), nearly all in a race's first 50 s, where the audio mixer uses
     84-91 % of its core. By the phase of the turns about 40 fell in the old placement and 17 in the new one.
-  - Now, none of it run on the console yet:
+  - Next (run in the seventh, below):
     - r0, r11 and r12 are C++ locals too (`scratch_as_local`, a new option of the code generator, collector_usa only). Six
       more functions take them from their caller and are marked; tools/codegen.sh scans for others. The estimate is
       2-2.5 % of the instructions the game runs most. `rexglue` has to be built again for it.
@@ -312,6 +312,20 @@ drew correctly (the player's videos). Open:
       the recompiled function's.
   - Tried on the generated code and dropped: nfsmw-nx's pass that removes dead writes to the context. About 2,100 writes
     in all of the game.
+
+- **Scratch registers as locals, native ramp, lock-free clock, the executor off the preparer's core (2026-12-22, seventh
+  console run, commit d77941f, no PGO)**, with Status Monitor and four system modules (MissionControl, sys-con, emuiibo,
+  ldn_mitm) off: over 3,400 draws 17.3 fps (14.8 before), 2,400-2,900 23.7 (19.7), 2,000-2,400 27.5 (24.3), under 2,000
+  29-30. The two causes are not separated; what runs outside the game went from 48-53 % of a core to 35-42 %.
+  - 7 missing requests in the mixer, 10 silent blocks (227 and 60 before); 3 of the 10 in the menus.
+  - **The render thread is the limit from 2,000 to 3,400 draws now**: 39.4 of the frame's 42.4 ms at 2,600 draws (15.2 us
+    a draw, as before). Its own time is spread (stack samples of an earlier build): FastDrawLocked 25 %, the content
+    hashes 12 %, PrepareGeometry 7 %, DeviceForDraw 6 %, FillTextures 5 %. Core 1 is idle 2-10 %.
+  - **The renderer's report made a stutter every 10 s**: it holds the game's thread for 38-61 ms and is in the longest
+    frame of nearly every 10 s (75-110 ms, also where the race runs at 30). Most of it is waiting for the SD, once for
+    each KB of newlib's stdio buffer. The log file has a buffer of 128 KB now, and warnings no longer flush it (not run
+    yet).
+  - The PGO options include the renderer and plume now (`PGO=generate` / `use`); nothing changes with `PGO=off`.
 
 ### Settings with this renderer
 

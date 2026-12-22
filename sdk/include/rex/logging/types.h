@@ -95,8 +95,11 @@ struct LogConfig {
    * keeping if the game hangs. Normal lines accumulate in the stdio buffer and the periodic flush
    * (log_flush_interval, 1 s by default) writes them from its own thread, not from the game's. The
    * worst that can be lost in a hard hang is one second of informational lines.
+   *
+   * nfscarbon-nx: errors only. The audio mixer's warning of a missing block flushed on the mixer itself, the thread
+   * that was already late (17 of them in one second, 2026-12-22).
    */
-  spdlog::level::level_enum flush_level = spdlog::level::warn;
+  spdlog::level::level_enum flush_level = spdlog::level::err;
 
   /**
    * Per-category log level overrides.

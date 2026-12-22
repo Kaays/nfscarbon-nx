@@ -17,6 +17,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include <cstdio>
+
 #include <spdlog/async.h>
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
@@ -291,9 +293,14 @@ void InitLogging(const LogConfig& config) {
     resolved_path = NextSequentialLogPath(log_dir, config.app_name).string();
   }
   if (!resolved_path.empty()) {
+    // nfscarbon-nx: a stdio buffer of 128 KB. With newlib's 1 KB the thread that logs waited for the SD about once per
+    // KB: the renderer's report (25 KB, every 10 s) held the game's thread for 40-60 ms, the longest frame of nearly
+    // every 10 s (75-110 ms, 2026-12-22). Now the lines only go to memory and the periodic flush writes them.
+    spdlog::file_event_handlers handlers;
+    handlers.after_open = [](spdlog::filename_t, std::FILE* file) { std::setvbuf(file, nullptr, _IOFBF, 128 * 1024); };
     auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
         resolved_path, static_cast<size_t>(REXCVAR_GET(log_max_file_size_mb)) * 1024 * 1024,
-        static_cast<size_t>(REXCVAR_GET(log_max_files)), false);
+        static_cast<size_t>(REXCVAR_GET(log_max_files)), false, handlers);
     sink->set_level(spdlog::level::trace);
     sink->set_pattern(config.file_pattern);
     g_file_sink = sink;
