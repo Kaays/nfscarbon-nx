@@ -83,5 +83,10 @@ void Count(Counter c);
 void MaybeReport(u32 dev);
 // At each Swap: ends a traced frame and starts the next one due ([deko3d_frame], carbon_d3d_draw.cpp).
 void TraceSwap();
+// A pixel shader the game has made, by its object's address, with its container's hash (carbon_d3d_resources.cpp): the
+// speed blur's blend is known by it, and a traced frame names its passes' shaders.
+void NotePixelShader(u32 object, u64 hash);
+// At each Swap: the game's Options > Video rows this renderer has an equal for, when they change.
+void ApplyVideoOptions();
 
 }  // namespace nfscarbon::d3d

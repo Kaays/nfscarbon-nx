@@ -203,17 +203,43 @@ drew correctly (the player's videos). Open:
     for Carbon too (`nfscarbon_deko3d_depth_aliases`).
   - `[deko3d_frame]`: three race frames' passes, taken by themselves. A race's scene is one tile of 1280x720 with
     2,700 draws and 218,000 triangles; the start sequence's is two of 1280x368 at 2x MSAA.
-- **The torn picture is wrong index lists (2026-12-22, to be confirmed on the console)**. Two consecutive frames of the
-  start sequence: the small meshes of a car whole, the large ones with corners joined wrongly and many corners on the
-  car's origin (an index past the mesh's vertices reads zeros), the frame after perfect. The index cache held 114,000
-  different ranges after a minute of racing: Carbon makes its lists anew as the camera moves, its race prepares the next
-  frame on XThread while Main XThread draws, and the render thread reads a list up to a frame after the call. The
-  fresh-geometry test read guest memory at that same late moment, so it could not help. Now each indexed draw's indices
-  are copied at the call (`nfscarbon_deko3d_copy_indices`, on; carbon_d3d_draw.cpp, IndicesAtTheCall), and
-  `[deko3d_late]` counts every 10 s how many lists, and how many of a sample of vertex ranges, the game had rewritten by
-  the time they were read. If vertices are late too: `sasrt_renut_kick_stream_copies` is the engine's own answer.
-- **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run also made 135
-  uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run. A stack profile is next.
+- **The torn picture was wrong index lists; fixed (2026-12-22, confirmed on the console)**. Two consecutive frames of
+  the start sequence: the small meshes of a car whole, the large ones with corners joined wrongly and many corners on
+  the car's origin (an index past the mesh's vertices reads zeros), the frame after perfect. Each indexed draw's indices
+  are now copied at the call (`nfscarbon_deko3d_copy_indices`, on; carbon_d3d_draw.cpp, IndicesAtTheCall) and races are
+  right. **Why is not proven.** The first explanation, lists rewritten by the game before the render thread read them,
+  was wrong: 0 of 3.2 million lists and 0 of 400,000 sampled vertex ranges had changed. What is left is where the list
+  is looked for: the Xbox 360's GPU takes the address from the draw's packet, written at the call; the engine reads the
+  index buffer's header up to a frame later. `[deko3d_late]` now counts the headers that point elsewhere by then (one
+  draw in sixteen; the byte comparisons are gone).
+- **Race speed (first run)**: 6-12 fps; the render thread 85-156 ms a frame against the GPU's 22-25 ms; the first run
+  also made 135 uam compiles (49 a draw waited for, 13.6 s), which the DKSH cache keeps for the next run.
+- **Race speed (2026-12-22, stock clocks, 720p)**: 10 to 25 fps, about 2,300 draws a frame; the render thread is the
+  limit (66 ms a frame in one stretch of 14.8 fps, about 28 us a draw), the GPU at 24 ms is within a 30 fps frame. From
+  the stack profile (taken before the index copy) and that run's log:
+  - 9.5 % of the render thread waited for the ring cleaner's lock at the kicks (Video::KickLocked). The cleaner shared
+    core 2 with the audio mixer, which has the higher priority and takes 30-70 % of it: `nfscarbon_deko3d_cleaner_core`
+    (0) moves it. Another 5 % waited for the C library's allocator lock.
+  - The engine's fast geometry paths (whole buffers, mesh objects) need the **store cards** (tools/store_cards.py in
+    renut_nx_ultimate_base: the recompiled code marks each page it writes); without them every stream is hashed again
+    each kick (835 MB in 10 s) and nothing is drawn whole. The largest step still open on the CPU side.
+  - `RENUT_DIAG_CENSUS_OFF`, inline atomics and `-mearly-ra=none` as nfsmw-nx builds the same engine; the interval memo
+    skipped as there (it answered 0 checks of 172,586); the bloom chain in the game's own formats.
+  - The 2D pass at the end of a race frame is 493 draws for 1,608 triangles.
+
+### Settings with this renderer
+
+The rows added to Options > Video set the old renderer's `carbon_gpu_*` keys. Here:
+
+| Row | With deko3d |
+|---|---|
+| Motion Blur | works (2026-12-22): the blend shader 3B8A8C3126B9085C is drawn with amount 0 |
+| Anisotropic Filtering | works (2026-12-22): `renut_anisotropic_filtering` |
+| FPS Limit, Scene Detail | work |
+| Anti-Aliasing, Resolution | the engine has both (`renut_aa_handheld` / `_docked`, `banjo_renut_render_height_handheld` / `_docked`) but needs the pixel shader of Carbon's final composite (`banjo_renut_smaa_after_ps`); `[deko3d_frame]` now names each pass's shaders |
+| Car Reflections, Rear-View Mirror | not yet; at full quality and full rate |
+
+They move to nfsmw-nx's game menu (roadmap 11), and the rows leave Options > Video then.
 
 ## Steps
 

@@ -111,7 +111,8 @@ REXCVAR_DEFINE_STRING(renut_anisotropic_filtering, "Game", "Nuts&Bolts/Graphics"
                       "16x.")
     .allowed({"Game", "2x", "4x", "8x", "16x"});
 
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
+// (nfscarbon-nx: the same for Carbon: the console's picture, and half the memory traffic of the bloom chain.)
 // nfsmw-nx (2026-12-09): Game in NFSMW, the console's 8 bits (Deko3D-NFSMW never used 16: the Xbox 360's picture).
 REXCVAR_DEFINE_STRING(renut_post_process_precision, "Game", "Nuts&Bolts/Graphics",
 #else

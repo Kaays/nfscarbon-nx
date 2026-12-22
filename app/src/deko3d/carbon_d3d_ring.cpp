@@ -264,6 +264,7 @@ extern "C" REX_FUNC(sub_826E3A28) {
   Count(Counter::kSwap);
   MaybeReport(ctx.r3.u32);
   TraceSwap();
+  ApplyVideoOptions();
   LimitFrameRate();
   renut::frame_stats::OnGameFrame();
   rex::latency::NoteGuestSwap();

@@ -98,7 +98,26 @@ target_include_directories(nfscarbon_deko3d PRIVATE $<TARGET_PROPERTY:imgui,INTE
 target_compile_definitions(nfscarbon_deko3d PRIVATE
     NFSCARBON_MOTOR RENUT_GAME_D3D KATAMARI_RENUT_HOOKS=0 BANJO_DEKO3D=1
     # deko3d only: the engine does not try a Vulkan device of its own (the native renderer's NVK stays its own).
-    BANJO_SWITCH_NO_VULKAN=1)
+    BANJO_SWITCH_NO_VULKAN=1
+    # The engine's diagnostic censuses compiled out, as nfsmw-nx's renderer (BANJO_SWITCH_DIAG_CENSUS off): checks on
+    # every draw for logs nobody reads here.
+    RENUT_DIAG_CENSUS_OFF)
+# The compiler settings nfsmw-nx builds the same engine and plume with: atomics written inline (the default calls a
+# helper that looks for LSE atomics, which the Cortex-A57 does not have, on every one), and without GCC's early register
+# allocation, which it found to drop NEON table lookups. -fno-strict-aliasing: the SDK's own setting, which reaches only
+# its folder.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-mno-outline-atomics NFSCARBON_HAS_NO_OUTLINE_ATOMICS)
+check_cxx_compiler_flag(-mearly-ra=none NFSCARBON_HAS_EARLY_RA)
+foreach(_target nfscarbon_deko3d plume)
+    target_compile_options(${_target} PRIVATE -fno-strict-aliasing)
+    if(NFSCARBON_HAS_NO_OUTLINE_ATOMICS)
+        target_compile_options(${_target} PRIVATE -mno-outline-atomics)
+    endif()
+    if(NFSCARBON_HAS_EARLY_RA)
+        target_compile_options(${_target} PRIVATE -mearly-ra=none)
+    endif()
+endforeach()
 if(COMMAND rexglue_apply_target_settings)
     rexglue_apply_target_settings(nfscarbon_deko3d)
 endif()

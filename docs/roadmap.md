@@ -125,5 +125,7 @@ moment, or a short video at 60 fps, would help find which pass it is.
 `nfsmw/nfsmw_menu_ajustes.cpp` and panels, about 3,800 lines; GPL-3.0, its code approved for this port) is much better
 than the menu that L+R+Right opens here. **Size: large.** It is tied to Most Wanted's app, settings file and panels:
 each row has to be mapped to Carbon's settings. The default renderer is to be removed (the player's decision,
-2026-12-21), so its rows are mapped to the deko3d renderer's settings only. Left until the deko3d renderer draws
-races correctly.
+2026-12-21), so its rows are mapped to the deko3d renderer's settings only. The plan (the player, 2026-12-22): once
+the deko3d renderer has no problems left, this menu comes in with its settings and its update of the NRO, the rows this
+port added to Options > Video go, and the release notes say that L + R + Right opens it. docs/deko3d-port.md, "Settings
+with this renderer", has what each row maps to.

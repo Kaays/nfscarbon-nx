@@ -102,6 +102,18 @@ REXCVAR_DEFINE_BOOL(banjo_system_core_compiles, false, "Banjo/Threads",
                     "banjo_background_compile_core (off by default: core 3 was full with them and audio stuttered). "
                     "No effect with the usual three cores")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+#if defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-22): Carbon's audio mixer ("RWAudioCore Dac") is pinned to core 2 at priority 0x2A and takes 30
+// to 70 % of it in a race; the ring cleaner, on the same core at 0x2D, was stopped by it while it held its queue's
+// lock, and the render thread waited for that lock at each kick: 9.5 % of its samples in RingCleaner::Enqueue (about
+// 0.5 ms a kick, 13 kicks a frame), and its CPU use fell from 87 % of its core to 68 % in the stretches where the mixer
+// took the most. On core 0 it runs over a game thread (0x3A) at once; it needs about 1.5 % of a core.
+REXCVAR_DEFINE_INT32(nfscarbon_deko3d_cleaner_core, 0, "NFSCarbon/deko3d",
+                     "deko3d renderer: the core of the thread that cleans the upload memory and converts vertices (0-2); "
+                     "-1: the background threads' (2, the audio mixer's)")
+    .range(-1, 3)
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+#endif
 // sasrt-nx (2026-11-22, after base port 254 showed what a pinned compile does behind port 251's command stage on core 3:
 // in RR6 races one took 250-354 s): the shader compile threads (the uam thread and its spare-chunk thread, the pipeline
 // prebuild workers, the list writer, the cache saver) placed by this one key, the ring cleaner (not a compile) left to
@@ -3513,7 +3525,13 @@ void OnBackgroundThreadStart(const char *what) {
                 place_ok ? "" : " (NOT accepted)");
     return;
   }
+#if defined(NFSCARBON_MOTOR)
+  // nfscarbon-nx: the ring cleaner away from the audio mixer's core (nfscarbon_deko3d_cleaner_core).
+  const int32_t cleaner_core = REXCVAR_GET(nfscarbon_deko3d_cleaner_core);
+  const int32_t core = cleaner_core >= 0 && std::string_view(what) == "ring cleaner" ? cleaner_core : BackgroundCore();
+#else
   const int32_t core = BackgroundCore();  // banjo-nx (2026-10-27): the system core when there is one
+#endif
   const bool core_ok = core < 0 || RexSwitchPinCurrentThreadToCore(int(core));
   NameBackgroundThread(what);  // port 431
   REXLOG_INFO("[renut] {} at priority 0x{:X}{}, {} (banjo_background_compile_core / banjo_system_core_compiles)",

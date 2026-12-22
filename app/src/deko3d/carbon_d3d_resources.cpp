@@ -23,6 +23,7 @@
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/types.h>
+#include <xxhash.h>
 
 #include "carbon_d3d.h"
 #include "renut_engine/gpu/backend/render_thread.h"
@@ -66,6 +67,8 @@ void RegisterShader(u32 object, u32 container_va, bool pixel) {
                    pixel ? "Pixel" : "Vertex", object, container_va, flags);
     return;
   }
+  // The same key as the engine's (HashShaderContainer): the whole container.
+  if (pixel) nfscarbon::d3d::NotePixelShader(object, XXH3_64bits(container, size_t(virtual_size) + physical_size));
   RegisterGuestShaderContainer(object, container, pixel);
 }
 

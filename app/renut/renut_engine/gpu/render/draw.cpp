@@ -3142,7 +3142,8 @@ bool SameAsProven(const u8 *data, size_t size, uint64_t proven, uint64_t hash) {
   const u32 offset = on && size && proven != UINT64_MAX && banjo::renut_gpu::StoreCardsOn() ? PhysicalOf(data)
                                                                                             : UINT32_MAX;
   if (offset == UINT32_MAX || size > 0x20000000u - offset || size < 8192) {
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
+    // (nfscarbon-nx: Carbon's races the same, 0 of 172,586 checks in 10 s answered by the memo, 2026-12-22.)
     // nfsmw-nx (2026-12-11): straight to the hash. NFSMW's interval memo answered none of these checks in a whole race
     // ("0 answered by the interval memo"), and each cost a miss in its 128 KB table and a store: ~4,500 checks a frame
     // at the gas station, index ranges of 0.2 KB on average whose pages the game writes every frame (its solids'
@@ -8896,55 +8897,40 @@ void TrackIndices(const IndexKey &key, u32 lo, u32 max_index) {
 }
 
 #if defined(NFSCARBON_MOTOR)
-// nfscarbon-nx (2026-12-22): how often the game has rewritten a draw's index list or vertices by the time the render
-// thread reads them, and by the end of the frame's work (the conversions run up to then). Carbon's layer copies the
-// indices at the call, so a changed list is only counted; changed vertices are drawn changed. One line every 10 s.
+// nfscarbon-nx (2026-12-22): why Carbon's layer copies the indices at the call. Left to the render thread, races drew
+// torn meshes; a run that compared the bytes found no list rewritten in 3.2 million draws, so what differs is not the
+// list's memory. This counts the index buffers whose header points somewhere else by the time the render thread gets to
+// the draw (one draw in sixteen). One line every 10 s while there are any draws.
 struct LateGeometry {
-  struct Kept { const u8 *data; u32 bytes; uint64_t hash; };
-  std::vector<Kept> kept;  // the frame's sampled vertex ranges
-  uint64_t draws = 0, index_bytes = 0, index_late = 0;
-  uint64_t vertex_checks = 0, vertex_late = 0, vertex_late_by_end = 0;
+  uint64_t checks = 0, moved = 0;
   uint32_t examples = 0;
 };
 LateGeometry g_late;
 void NoteLateGeometry(const DrawCall &call) {
   LateGeometry &l = g_late;
-  const u32 bytes = call.count * (call.up_indices_32 ? 4 : 2);
-  ++l.draws;
-  l.index_bytes += bytes;
-  // (memory the game has given back since is not read)
-  if (!GuestBytesReadable(call.guest_indices, bytes, true) || std::memcmp(call.up_indices, call.guest_indices, bytes) != 0) {
-    ++l.index_late;
-    if (l.examples < 8) {
-      ++l.examples;
-      RGPU_INFO("[deko3d_late] an index list changed after its draw call: {} indices at physical {:08X}", call.count,
-                PhysicalOf(call.guest_indices));
-    }
-  }
-  if (call.guest_vertices) {
-    ++l.vertex_checks;
-    l.vertex_late += !GuestBytesReadable(call.guest_vertices, call.guest_vertex_bytes, true) ||
-                     banjo::renut_gpu::ContentHash64(call.guest_vertices, call.guest_vertex_bytes) != call.guest_vertex_hash;
-    l.kept.push_back({call.guest_vertices, call.guest_vertex_bytes, call.guest_vertex_hash});
+  const auto *ib = GuestPtr<const d3d::IndexBuffer>(call.guest_index_buffer);
+  ++l.checks;
+  if (ib && GuestBytesReadable(reinterpret_cast<const u8 *>(ib), sizeof(*ib), false) &&
+      u32(ib->Address) == call.guest_index_address)
+    return;
+  ++l.moved;
+  if (l.examples < 8) {
+    ++l.examples;
+    RGPU_INFO("[deko3d_late] index buffer {:08X} pointed at {:08X} when its draw was called ({} indices), no longer when "
+              "the render thread got to it",
+              call.guest_index_buffer, call.guest_index_address, call.count);
   }
 }
-// At the end of the frame's work on the render thread.
 void LateGeometryFrame() {
   LateGeometry &l = g_late;
-  for (const auto &k : l.kept)
-    l.vertex_late_by_end +=
-        !GuestBytesReadable(k.data, k.bytes, true) || banjo::renut_gpu::ContentHash64(k.data, k.bytes) != k.hash;
-  l.kept.clear();
   static auto next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-  if (std::chrono::steady_clock::now() < next || !l.draws)
+  const auto now = std::chrono::steady_clock::now();
+  if (now < next || !l.checks)
     return;
-  next = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-  RGPU_INFO("[deko3d_late] in 10 s: {} draws with their indices copied at the call ({:.1f} MB); {} of them rewritten by "
-            "the game before the render thread got there; vertices of {} draws checked: {} rewritten by then, {} by the "
-            "end of the frame's work",
-            l.draws, double(l.index_bytes) / 1048576.0, l.index_late, l.vertex_checks, l.vertex_late,
-            l.vertex_late_by_end);
-  l.draws = l.index_bytes = l.index_late = l.vertex_checks = l.vertex_late = l.vertex_late_by_end = 0;
+  next = now + std::chrono::seconds(10);
+  RGPU_INFO("[deko3d_late] in 10 s: {} index buffers looked at, {} pointed somewhere else by the time of their draw",
+            l.checks, l.moved);
+  l.checks = l.moved = 0;
 }
 #endif
 
@@ -8969,7 +8955,7 @@ bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &
       endian = is32 ? 2 : 1;
       src = call.up_indices + size_t(call.start_index) * (is32 ? 4 : 2);
 #if defined(NFSCARBON_MOTOR)
-      if (call.guest_indices)
+      if (call.guest_index_buffer) [[unlikely]]
         NoteLateGeometry(call);
 #endif
     } else {
