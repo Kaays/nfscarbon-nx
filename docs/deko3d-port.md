@@ -362,6 +362,32 @@ drew correctly (the player's videos). Open:
     (`XmaCodec`, sdk/src/audio/xma_context.cpp; on the PC 72,000 frames the same as from a new codec) and only what is read
     is cleared. Not run yet.
 
+- **PGO recording (2026-12-22, commit 3fbf935, `PGO=generate`, collector_usa)**: 82 minutes with one 9 minute gap (the
+  console most likely slept), 21 dumps, no crash: career races, free roam, menus. The instrumented build runs the races
+  at 10-30 fps; each dump takes 10-35 s.
+- **PGO and the kept XMA codecs (2026-12-22, ninth console run, commit 3fbf935, `PGO=use`)**: the same race twice, stock
+  clocks, no crash, no new kind of warning. Both changes are new since the eighth run, so the gain is of the two together.
+
+  | draws a frame | fps, eighth run | fps, this run | render thread, ms (eighth -> this) |
+  |---|---|---|---|
+  | 3,400 and more | 18.4 | 22.1 | 53.3 -> 38.3 |
+  | 2,900-3,400 | 21.1 | 24.7 | 46.3 -> 35.1 |
+  | 2,400-2,900 | 26.2 | 28.3 | 37.5 -> 30.0 |
+  | 2,000-2,400 | 27.1 | 30.0 | 36.3 -> 25.6 |
+  | 1,600-2,000 | 29.9 | 29.9 | 27.6 -> 21.4 |
+
+  - The render thread went from 15.5 to 11.3 us a draw. **It is not the sole limit any more**: it is busy 38.3 of the
+    45.3 ms over 3,400 draws. In the race's first 40 s all four cores are 81-97 % busy (preparer 84-90 % of core 0,
+    render thread 81-92 % of core 1, executor 68-70 % and mixer 58-76 % on the two others).
+  - The preparer gained little: 38-41 ms a frame at 3,660-3,950 draws (40-44 at about 3,630 before).
+  - Each race is under 29 fps for its first 40 s or so and at 29-30 after that, with the slowest 1 % at 29 fps in most
+    of the lighter stretches.
+  - 9 silent blocks (60 before), 4 of them at the second race's start. No codec opened in the last reports, 111-119 reset
+    each 10 s; 200 frames checked against FFmpeg each 10 s, none different.
+  - Status Monitor was on in the second race: no difference at the same number of draws (22.9 fps at 3,535, 22.3 at 3,659).
+  - To check: with a profile GCC puts hot functions in `.text.hot.<name>`, and `function_order_collector_usa.ld` only
+    names `.text.<name>`, so its order probably does not apply in this build.
+
 ### Settings with this renderer
 
 The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old
