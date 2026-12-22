@@ -39,7 +39,13 @@ cmake -S "$ROOT/sdk" -B "$ROOT/out/host" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="$CLANGXX" \
   -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2 \
   -DREXGLUE_ENABLE_TRACY=OFF
-cmake --build "$ROOT/out/host" --target rexglue
+if ! cmake --build "$ROOT/out/host" --target rexglue; then
+  # A system update replaces headers with ones that carry older dates than the last build: ninja sees nothing to do, but
+  # Clang refuses its precompiled headers ("has been modified since the precompiled header"). Once more without them.
+  echo "== build failed: trying once more with new precompiled headers"
+  find "$ROOT/out/host" -name '*.pch' -delete
+  cmake --build "$ROOT/out/host" --target rexglue
+fi
 echo
 echo "done: $ROOT/sdk/out/linux-amd64/rexglue"
 echo "next: REXGLUE=$ROOT/sdk/out/linux-amd64/rexglue tools/codegen.sh"
