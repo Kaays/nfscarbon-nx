@@ -6,8 +6,8 @@ cr_as_local = true
 # the registers their function had set). Every piece that reads r14-r31, f14-f31 or v14-v127 before writing it has
 # share_registers now, here or in the manifest; tools/codegen.sh checks it after each run.
 non_volatile_as_local = true
-# r0, r11 and r12 too (2026-12-22). Not non_argument_as_local: over 30 functions read f0 after a call.
-scratch_as_local = true
+# scratch_as_local (r0, r11, r12) stays off: tools/args_in_registers, which tools/codegen.sh runs for this edition, makes
+# locals of them too, with r3-r10, f0-f13 and lr.
 xer_as_local = true
 ctr_as_local = true
 

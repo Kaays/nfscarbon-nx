@@ -25,6 +25,7 @@ import argparse
 import bisect
 import collections
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -130,7 +131,7 @@ def main():
                 stack = {func(pc)} | {func(a) for a in frames}
                 for f in stack:
                     if f:
-                        order_weight[f[len("__imp__"):] if f.startswith("__imp__") else f] += 1
+                        order_weight[re.sub(r"^__(?:imp|fast)_+(?=sub_)", "", f)] += 1
         if args.fps_max is not None and fps > args.fps_max:
             continue
         if args.fps_min is not None and fps < args.fps_min:

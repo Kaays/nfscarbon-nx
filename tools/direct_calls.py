@@ -98,7 +98,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--undo", action="store_true")
     parser.add_argument("--status", action="store_true")
+    parser.add_argument("--list-hooked", metavar="FILE", help="only write the hooked functions, one a line (tools/args_in_registers)")
     args = parser.parse_args()
+
+    if args.list_hooked:
+        hooked = hooked_addresses()
+        pathlib.Path(args.list_hooked).write_text("".join(name + "\n" for name in sorted(hooked)), encoding="utf-8")
+        print(f"hooked functions: {len(hooked)}")
+        return
 
     files = recomp_files()
     if not files:

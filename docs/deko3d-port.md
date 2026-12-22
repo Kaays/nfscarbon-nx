@@ -327,6 +327,28 @@ drew correctly (the player's videos). Open:
     yet).
   - The PGO options include the renderer and plume now (`PGO=generate` / `use`); nothing changes with `PGO=off`.
 
+- **Arguments in registers (2026-12-22, not run on the console yet)**. In the hot code of the preparer and the executor
+  (stack samples, 16 instructions around each) 16 % of the instructions stored guest registers in PPCContext or read them
+  back; most of the stores nobody read (r3-r11, f0-f13 at the end of a function).
+  - `tools/args_in_registers/`: the pass of nfsmw-nx's code generator (off there), as a step of tools/codegen.sh after the
+    hooks' addresses are known. Direct calls pass r3-r10, f1-f13, lr and the scratch registers as C++ arguments and return
+    r3; a data flow over the whole game says which. 109,000 calls converted, 24,500 (indirect, imports, hooked functions)
+    keep the old convention. Editions: collector_usa. `ARGS_IN_REGISTERS=off bash tools/codegen.sh` leaves it out. It
+    makes `scratch_as_local` unnecessary.
+  - On ARM64 (clang, 14 files with 39 % of the samples), weighted by the samples: 6 % fewer instructions, 24 % fewer
+    memory accesses, 40 % fewer stores.
+  - Checked on the PC: all 72,457 functions compiled in both forms and run on the same random memory and registers, twice.
+    Compared: every byte of the 4 GB, the arguments of 2 million calls to unknown code (imports, indirect calls), r1, r3,
+    f1, the vector registers. The same but for 18 runs: which of two NaNs an operation keeps, and one leftover f1 of 2^-147
+    that the compiler converted on the other side of a flush-to-zero switch.
+  - It trusts the calling convention in one point: what a function leaves in r4-r10 / f2-f13 is not an argument of the next
+    unknown call. All 24,517 of those calls were scanned for one (a leftover below an argument written for the call): none;
+    the gaps are the slots of float arguments and registers used to load a virtual function's address.
+  - A hook added after the last codegen would never be called (the callers go straight to the function): tools/build.sh
+    compares the list of hooked functions and stops.
+- **The hot functions together, for this edition** (`app/function_order_collector_usa.ld`, from the console's stack samples).
+  Until now this edition was linked with the USA file, whose names are other functions here.
+
 ### Settings with this renderer
 
 The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old

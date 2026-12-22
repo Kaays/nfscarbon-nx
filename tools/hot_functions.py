@@ -37,7 +37,8 @@ def write_order(weight, out):
         if name in ('memcpy', 'memmove', 'memset', 'memcmp', 'strcmp'):
             continue
         if re.fullmatch(r'sub_[0-9A-F]{8}', name):
-            sections = [f'.text.__imp__{name}', f'.text.{name}']
+            # __fast_: the body, for a function with direct callers after tools/args_in_registers.
+            sections = [f'.text.__fast_{name}', f'.text.__imp__{name}', f'.text.{name}']
             game += 1
         elif re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.]*', name):
             sections = [f'.text.{name}']

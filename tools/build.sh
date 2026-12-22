@@ -20,6 +20,17 @@ if [ "$GEN_REGION" != "$REGION" ]; then
   echo "app/generated is for '$GEN_REGION', not '$REGION': run REGION=$REGION bash tools/codegen.sh first" >&2
   exit 1
 fi
+# A hook on a function that had none at the last codegen would never be called: its callers go straight to the function.
+if [ -f "$ROOT/app/generated/hooked_functions.txt" ]; then
+  HOOKED=$(mktemp)
+  REGION=$REGION "${PYTHON:-python3}" "$ROOT/tools/direct_calls.py" --list-hooked "$HOOKED" >/dev/null
+  if [ -n "$(comm -13 <(sort "$ROOT/app/generated/hooked_functions.txt") <(sort "$HOOKED"))" ]; then
+    echo "new hooks since the last codegen: run REGION=$REGION bash tools/codegen.sh first" >&2
+    rm -f "$HOOKED"
+    exit 1
+  fi
+  rm -f "$HOOKED"
+fi
 # A build folder configured from another place (the repository was moved, e.g. to another disk): CMake
 # refuses it, so it is configured again here (the objects are rebuilt).
 if [ -f "$OUT/CMakeCache.txt" ]; then

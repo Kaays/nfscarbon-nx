@@ -64,6 +64,21 @@ if grep -q '^non_volatile_as_local *= *true' "$OVERRIDES"; then
   fi
   echo "none"
 fi
+# The functions some hook replaces: they and the calls to them keep the calling convention of the generator.
+# tools/build.sh compares the list with the sources, so that a hook added later is not passed over in silence.
+REGION=$REGION "$PY" "$ROOT/tools/direct_calls.py" --list-hooked generated/hooked_functions.txt
+# Arguments and the return value of direct calls in host registers instead of PPCContext (tools/args_in_registers/, from
+# nfsmw-nx). Editions checked for it only; ARGS_IN_REGISTERS=off leaves it out.
+if [ "$REGION" = collector_usa ] && [ "${ARGS_IN_REGISTERS:-on}" != off ]; then
+  echo "== arguments in registers"
+  CXX_HOST=
+  for c in clang++ g++ c++; do command -v "$c" >/dev/null && { CXX_HOST=$c; break; }; done
+  [ -n "$CXX_HOST" ] || { echo "no C++ compiler for the PC found (clang++ or g++)"; exit 1; }
+  mkdir -p "$ROOT/out"
+  "$CXX_HOST" -std=c++20 -O2 -DFMT_HEADER_ONLY -I"$ROOT/sdk/thirdparty/fmt/include" \
+    "$ROOT"/tools/args_in_registers/*.cpp -o "$ROOT/out/args_in_registers"
+  "$ROOT/out/args_in_registers" generated/default generated/hooked_functions.txt
+fi
 echo "== direct calls"
 REGION=$REGION "$PY" "$ROOT/tools/direct_calls.py"
 echo "$REGION" > generated/REGION
