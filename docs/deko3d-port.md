@@ -482,7 +482,13 @@ drew correctly (the player's videos). Open:
     | 2,400-2,900 | 29.5 | 29.8 | 27.4 -> 25.4 |
 
     12 silent blocks. In the worst 10 s (23.8 fps) the preparer uses 91 % of its core and the mixer 84 %.
-- **Memory waits and copies of the game's threads (not measured yet)**, from the 13:12 samples:
+- **Memory waits and copies of the game's threads (commit f311c60)**, from the 13:12 samples:
+  - On the console (2026-12-23 15:52, `PGO=use`, three races, no error): **no clear gain in the frame rate.** A line through
+    the stretches under 29.3 fps puts 3,500 draws at 37.7 ms (37.9 before, 39.2 at 585086c), with the stretches 1.3 ms
+    apart from it. The render thread went from 32.9 to 29.5 ms there, but it no longer decides the frame. In the 10 s
+    reports under 28 fps the preparer takes 33.4 ms a frame (33.6 before) and the executor 27.9 (27.0): less was
+    expected of both. A new sampling run has to say why.
+  - All of a million commits had their four loops native. 9 silent blocks (12 before).
   - `app/src/effect_native.cpp`: the effect library's commit was 10 % of the executor, most of it in four loops that copy
     float constants with every counter on the stack. Native, the function does the rest. The same memory as the console
     build's function in an emulator, 500 random effects.
