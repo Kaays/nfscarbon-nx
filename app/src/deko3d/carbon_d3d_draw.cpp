@@ -26,6 +26,9 @@
 //     interrupt wakes the worker, so the count never went down and BlockUntilIdle 826DC188, which spins while it is not
 //     zero, held the game's thread at 100 % after its first frame (2026-12-21, the stack profile: sub_826DBFC0 of the
 //     collector's edition). As nfsmw-nx does at 825AAC08: the count is left as it was.
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -205,6 +208,31 @@ void TraceEvent(const Device &d, const std::string &what) {
   g_trace.text += "\n  " + what;
 }
 
+// The smallest and largest of 'count' big-endian 16-bit indices: read here, just before their copy, they are in this
+// thread's cache for it; the render thread, which gets the copy cold, then reads it once (render/draw.cpp
+// PrepareGeometry).
+[[gnu::noinline]] void IndexRange16(const u8 *src, u32 count, uint16_t &lo, uint16_t &hi) {
+  u32 i = 0;
+  uint16_t mn = 0xFFFF, mx = 0;
+#if defined(__aarch64__)
+  uint16x8_t vmn = vdupq_n_u16(0xFFFF), vmx = vdupq_n_u16(0);
+  for (; i + 8 <= count; i += 8) {
+    const uint16x8_t v = vreinterpretq_u16_u8(vrev16q_u8(vld1q_u8(src + size_t(i) * 2)));
+    vmn = vminq_u16(vmn, v);
+    vmx = vmaxq_u16(vmx, v);
+  }
+  mn = vminvq_u16(vmn);
+  mx = vmaxvq_u16(vmx);
+#endif
+  for (; i < count; ++i) {
+    const auto v = uint16_t(src[size_t(i) * 2] << 8 | src[size_t(i) * 2 + 1]);
+    mn = std::min(mn, v);
+    mx = std::max(mx, v);
+  }
+  lo = mn;
+  hi = mx;
+}
+
 // Points an indexed draw at its indices in guest memory for QueueDraw to copy now; returns their bytes (0: left to the
 // render thread, as before). Without it races drew torn cars and roads (2026-12-21/22): meshes with other lists' indices
 // (corners past the mesh's vertices fall on its origin), right again standing still. The Xbox 360's GPU takes a draw's
@@ -229,6 +257,10 @@ u32 IndicesAtTheCall(const Device &d, DrawCall &call) {
   call.up_indices = data + size_t(call.start_index) * size;
   call.up_indices_32 = wide;
   call.start_index = 0;
+  if (!wide && call.count) {
+    IndexRange16(call.up_indices, call.count, call.up_lo, call.up_hi);
+    call.up_ranged = true;
+  }
   return call.count * size;
 }
 

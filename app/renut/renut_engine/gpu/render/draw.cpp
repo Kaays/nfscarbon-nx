@@ -8933,7 +8933,7 @@ void TrackIndices(const IndexKey &key, u32 lo, u32 max_index) {
   g_stream_cache_bytes += bytes;
 }
 
-bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &g) {
+bool PrepareAnyGeometry(const GuestDevice &device, const DrawCall &call, Geometry &g) {
   const bool expand = call.primitive == kTriangleFan || call.primitive == kQuadList;
   static uint32_t rect_logged = 0;
   if (call.primitive == kRectangleList && !State().rectangle_list_gs && LogLimited(rect_logged, 1))
@@ -9079,6 +9079,65 @@ bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &
       TrackIndices(index_key, lo, max_index);
   }
   return true;
+}
+
+// nfscarbon-nx (2026-12-23): 'count' big-endian 16-bit guest indices less 'lo' into 'out' as the host's; the largest
+// written (one below 'lo' wraps to a large one).
+uint16_t WriteRebasedIndices16(uint16_t *__restrict out, const u8 *__restrict src, u32 count, uint16_t lo) {
+  u32 i = 0;
+  uint16_t mx = 0;
+#if defined(__aarch64__)
+  const uint16x8_t base = vdupq_n_u16(lo);
+  uint16x8_t vmx = vdupq_n_u16(0);
+  const auto one = [&](u32 k) {
+    const uint16x8_t v = vsubq_u16(vreinterpretq_u16_u8(vrev16q_u8(vld1q_u8(src + size_t(k) * 2))), base);
+    vmx = vmaxq_u16(vmx, v);
+    vst1q_u16(out + k, v);
+  };
+  for (; i + 32 <= count; i += 32) {
+    __builtin_prefetch(src + size_t(i) * 2 + 384);
+    one(i);
+    one(i + 8);
+    one(i + 16);
+    one(i + 24);
+  }
+  for (; i + 8 <= count; i += 8)
+    one(i);
+  mx = vmaxvq_u16(vmx);
+#endif
+  for (; i < count; ++i) {
+    uint16_t v;
+    std::memcpy(&v, src + size_t(i) * 2, 2);
+    v = uint16_t(uint16_t((v >> 8) | (v << 8)) - lo);
+    out[i] = v;
+    mx = std::max(mx, v);
+  }
+  return mx;
+}
+
+// nfscarbon-nx (2026-12-23): an indexed triangle list whose copied indices came with their range (DrawCall::up_ranged:
+// every DrawIndexedVertices of Carbon's) is written to the upload ring in one pass, not widened to g_indices and
+// narrowed again: the same indices. Anything else, or a range that does not hold them, as before.
+bool PrepareGeometry(const GuestDevice &device, const DrawCall &call, Geometry &g) {
+  const u32 max_index = u32(call.up_hi) - call.up_lo;
+  if (call.up_ranged && call.up_indices && call.indexed && !call.up_indices_32 && call.primitive == kTriangleList &&
+      call.count && call.count <= kMaxDrawIndices && call.up_lo <= call.up_hi && max_index <= 0xFFFE) [[likely]] {
+    static_assert(kMaxDrawVertices > 0xFFFF);
+    const u32 bytes = call.count * 2;
+    const UploadAllocation alloc = Video::UploadsLocked().Allocate(bytes, 16);
+    if (!alloc)
+      return false;
+    if (WriteRebasedIndices16(static_cast<uint16_t *>(alloc.cpu), call.up_indices + size_t(call.start_index) * 2,
+                              call.count, call.up_lo) <= max_index) [[likely]] {
+      g.first_vertex = u32(int64_t(call.base_vertex) + call.up_lo);
+      g.vertex_range = max_index + 1;
+      g.indexed = true;
+      g.index_count = call.count;
+      g.index_view = plume::RenderIndexBufferView(alloc.ref, bytes, plume::RenderFormat::R16_UINT);
+      return true;
+    }
+  }
+  return PrepareAnyGeometry(device, call, g);
 }
 
 // banjo-nx (2026-10-23, render-thread round): the index cache key PrepareGeometry will look up for this draw (an index

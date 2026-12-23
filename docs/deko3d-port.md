@@ -422,7 +422,7 @@ drew correctly (the player's videos). Open:
   - The render thread: hashing the game's memory about 16 %. With no store cards every cached vertex and index range is
     hashed whole at its first use after each kick: 1,300 checks and 6 MB a frame, for 9-60 changes in 10 s, three times the
     cache the four cores share.
-- **Changed for it (not measured yet)**:
+- **Changed for it (measured below)**:
   - *Carbon's dirty-bit map* (`nfscarbon_deko3d_tag_map`): a draw compares the parts whose bits were set since the last
     one, and 7 parts no bit stands for (declaration, index buffer, targets, streams, textures, viewport, shaders). Eight
     parts nothing in the renderer reads are left out. Clear, Resolve and the tilings, which send registers themselves,
@@ -435,6 +435,30 @@ drew correctly (the player's videos). Open:
     texture that has held still for 30 frames is read a quarter a frame, every fourth cache line in turn, and once a frame
     at most; any difference sends it back to the whole hash. **Not exact**: a write of under 320 bytes into such memory can
     show up to three frames late. Checked with 200,000 random writes: none missed, all of 319 bytes and more seen at once.
+
+- **The dirty-bit map and the settled ranges on the console (2026-12-23, commit 678d424, `PGO=use`)**: three races in 5
+  minutes, the picture right to the player, no error in the log.
+
+  | draws a frame | fps, before | fps, this run | frame, ms |
+  |---|---|---|---|
+  | 3,400 and more | 22.4 | 23.9 | 44.8 -> 41.9 |
+  | 2,900-3,400 | 25.4 | 25.8 | 39.5 -> 38.8 |
+  | 2,400-2,900 | 28.6 (2,546 draws) | 28.4 (2,790 draws) | 35.1 -> 35.2 |
+
+  - In the most crowded stretches the executor went from about 32 to 28 ms a frame and the preparer from 39 to 36. **The
+    render thread did not change** (38 ms): reading a quarter of the lines saved less there than expected.
+  - No part of the device was found changed without its bit. Of about 500,000 looks at settled ranges in 600 race frames
+    none found a change (5 in the whole run, all between two races).
+  - 6 silent blocks.
+- **For the render thread (not measured yet)**:
+  - An indexed draw's indices are read, widened, ranged and narrowed in one pass: the range is found where the game's thread
+    copies them (`IndexRange16`), and `PrepareGeometry` checks it as it writes. A list that changed in between takes the
+    old way. Checked on ARM with 200,000 random lists.
+  - A tiled texture's samples (up to 32 cold lines each a frame) are read a quarter a frame once settled, as the ranges.
+- **What the preparer is made of** (its samples by instruction): 62 % on loads, so memory, not arithmetic. 8 % on the float
+  compares: `PPCCRRegister::compare(double)` asks for NaN twice before it compares. `__builtin_isunordered` and the plain
+  compares give the same four bits with half the instructions, but the change alters the flow of every function with a
+  float compare, whose recorded profiles would no longer match: to go in together with the next PGO recording.
 
 ### Settings with this renderer
 

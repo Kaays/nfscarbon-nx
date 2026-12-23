@@ -138,6 +138,8 @@ struct HostTexture {
   bool sin_lock = false;
 #endif
   settled::Range settled;      // nfscarbon-nx: LinearSettled
+  settled::Range sampled;      // nfscarbon-nx: SettledSampleHash
+  uint64_t sampled_hash = 0;
   bool dynamic = false;        // changes all the time (movie frames)
   uint32_t changes = 0;        // checks in a row that saw the content change
   uint64_t verified_frame = 0; // last periodic full check

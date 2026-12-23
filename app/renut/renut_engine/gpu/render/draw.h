@@ -62,6 +62,10 @@ struct DrawCall {
   u32 up_vertex_count = 0;
   const u8 *up_indices = nullptr;
   bool up_indices_32 = false;
+  // nfscarbon-nx (2026-12-23): the smallest and largest of 16-bit up_indices, found where they were copied (the game's
+  // thread, whose cache holds them then); up_ranged: they are. PrepareGeometry checks them as it writes the host's.
+  bool up_ranged = false;
+  uint16_t up_lo = 0, up_hi = 0;
 };
 
 // Reads the guest vertex buffers (and vertex fetch buffers) the draws recorded

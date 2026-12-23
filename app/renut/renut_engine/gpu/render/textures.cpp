@@ -644,6 +644,54 @@ uint64_t SampleHash(const TextureFetch &fetch, HostTexture &t) {
   return at ? banjo::renut_gpu::ContentHash64(gathered, at) : 0;  // banjo-nx: banjo_renut_pmull_hash
 }
 
+// nfscarbon-nx (2026-12-23, render/settled_range.h): the sampled hash of a texture whose samples have held still for
+// kSettledFrames frames: a quarter of the samples a frame in turn (its ends' lines and its probes, every fourth), against
+// their hash when it settled. A texture streamed over another changes nearly every sample, so any quarter shows it; where
+// only some differ, up to three frames late. The samples are cold lines of guest memory, up to 32 a texture a frame.
+[[gnu::noinline]] uint64_t SettledSampleHash(const TextureFetch &fetch, HostTexture &t) {
+  static const bool on = REXCVAR_GET(nfscarbon_deko3d_settled_ranges);
+  if (!on || banjo::renut_gpu::StoreCardsOn())
+    return SampleHash(fetch, t);
+  KnowGuestExtent(fetch, t);
+  const auto part = [&](uint32_t part) {
+    constexpr uint32_t kLine = 64;
+    static_assert(kSampleEndBytes % kLine == 0 && kSampleProbeBytes == kLine && kSampleProbes % settled::kParts == 0);
+    alignas(64) uint8_t gathered[2 * (2 * kSampleEndBytes + kSampleProbeBytes)];
+    uint32_t at = 0;
+    for (u32 i = 0; i < 2; ++i) {
+      const uint32_t page = t.sample_pages[i], size = t.sample_sizes[i];
+      if (!page || !size)
+        continue;
+      const auto *data = GuestPhysicalPtr<const uint8_t>(page << 12);
+      if (size < 2 * kSampleEndBytes + kSampleProbeBytes) {  // a small one (a mip chain's tail): all of it each time
+        std::memcpy(gathered + at, data, size);
+        at += size;
+        continue;
+      }
+      for (uint32_t o = part * kLine; o < kSampleEndBytes; o += settled::kParts * kLine) {
+        std::memcpy(gathered + at, data + o, kLine);
+        std::memcpy(gathered + at + kLine, data + size - kSampleEndBytes + o, kLine);
+        at += 2 * kLine;
+      }
+      const uint32_t span = size - 2 * kSampleEndBytes - kSampleProbeBytes;
+      for (uint32_t p = 1 + part; p <= kSampleProbes; p += settled::kParts) {
+        std::memcpy(gathered + at, data + kSampleEndBytes + uint32_t(uint64_t(span) * p / (kSampleProbes + 1)), kLine);
+        at += kLine;
+      }
+    }
+    return at ? banjo::renut_gpu::ContentHash64(gathered, at, part) : uint64_t(part);
+  };
+  if (t.sampled.Settled()) {
+    if (t.sampled.Same(g_frame, t.guest_va >> 12, part))
+      return t.sampled_hash;
+    t.sampled.Forget();
+  }
+  const uint64_t hash = SampleHash(fetch, t);
+  t.sampled.Note(hash == t.sampled_hash, g_frame, part);
+  t.sampled_hash = hash;
+  return hash;
+}
+
 // Fingerprint of every guest byte of a texture, for the CPU-written linear
 // ones, whose writes land anywhere: N&B's font cache (FontCache.cpp,
 // sub_82BEB798) inflates each new glyph into its cell of a 1920x1920 texture
@@ -834,7 +882,7 @@ uint64_t CheckedHash(const TextureFetch &fetch, HostTexture &t, bool sampled) {
     return t.last_hash;
   }
   WaitStreamReadsLocked(t);  // pgr3-nx (2026-12-03): a stream read still writing it
-  const uint64_t hash = sampled ? SampleHash(fetch, t) : ContentHash(fetch, t);
+  const uint64_t hash = sampled ? SettledSampleHash(fetch, t) : ContentHash(fetch, t);  // nfscarbon-nx
   t.last_hash = hash;
   t.hash_interval = cards ? CardsInterval() : UINT64_MAX;
   if (cards)
