@@ -5,7 +5,10 @@
 1. ~~a little more speed, if there is some to be had~~ done: 30 fps at stock clocks and 720p, 29-30 at crowded starts;
 2. ~~the one bug left, a random car's headlight flash~~ solved (docs/deko3d-port.md, "Before the new renderer becomes the
    default");
-3. Most Wanted's menu (11): L + R + Right opens it, L + R + Down updates the NRO by itself when there is an update;
+3. Most Wanted's menu (11): L + R + Right opens it, L + R + Down updates the NRO by itself when there is an update. With its
+   four-core option (`four_core_mode`; `RexSwitchApplyFourCoreMode` in its sdk/src/core/threading_switch.cpp): the game writes
+   `main.npdm` for the forwarder that started it to `/atmosphere/contents/<id>/exefs/`, and its next start has four cores.
+   Forwarders only: under title takeover nothing is written;
 4. the other editions (8);
 5. v2.0.0, as the big update, with a ready forwarder: an .nsp exported from Sphaira (1.1.4 or later) with 4 CPU cores and a
    39-bit address space, so nobody has to set these by hand. It holds the NRO's path, not the NRO: one with

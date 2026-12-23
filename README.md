@@ -57,7 +57,7 @@ in Race Wars, the heaviest races of the game. The frame rate is capped at 30
 
 > [!NOTE]
 > Averages of two sessions of 14 and 5 minutes (2026-12-23) on the Collector's Edition (USA), with four CPU cores
-> ([how](#experimental-the-fourth-cpu-core)) and a [PGO build](#faster-build-with-pgo-recommended). "Race starts" are the
+> ([how](#the-fourth-cpu-core-recommended)) and a [PGO build](#faster-build-with-pgo-recommended). "Race starts" are the
 > moments with over 3,400 draws a frame; the lowest ten seconds of the last session were at 29.1. The v1.1.0 column is the
 > Collector's Edition (Europe), at a lower resolution. Higher clocks have not been measured with the new renderer yet.
 
@@ -185,17 +185,23 @@ not in the repository (it is only valid for the exact sources it was taken from)
 Later builds keep the PGO mode of the build folder; `PGO=off` goes back to a plain build. After larger source
 changes, take a new profile.
 
-### Experimental: the fourth CPU core
+<a id="experimental-the-fourth-cpu-core"></a>
 
-The game is CPU-bound: with the previous renderer the three application cores were at 285-290 % of 300 % at crowded race
-starts, and that is when the sound broke up. A Switch application normally may not use core 3 (the system's).
-A player reported ([#1](../../issues/1)) steady 30 FPS and clean sound with the fourth core enabled, and on
-our console the sound at Race Wars starts went from 59-179 missing blocks per 10 s to none at 1683 MHz.
+### The fourth CPU core (recommended)
+
+A Switch application normally gets three CPU cores; the fourth is mostly the system's. The game needs more than three hold.
+Measured with the same build at stock clocks and 720p (2026-12-23):
+
+| | Three cores | Four cores |
+|---|---|---|
+| Race starts, the whole pack on screen | 27 FPS on average, moments at 24 and below | 29-30 FPS |
+| The rest of the race | 29-30 FPS | 30 FPS |
+| Sound in crowded races | breaks up | clean |
 
 The game's threads use every core the process is given. What gives the process core 3 is the launcher
 (the forwarder's NPDM), so this needs a HOME Menu forwarder, not title takeover:
 
-1. In [Sphaira](https://github.com/ITotalJustice/sphaira), install a forwarder for `nfscarbon-nx.nro`
+1. In [Sphaira](https://github.com/ITotalJustice/sphaira), install a forwarder for `nfscarbon.nro`,
    set its CPU core count to **4** and its address space to **39-bit**. Replace an existing forwarder by deleting it first (the game
    folder, saves and logs on the SD card stay as they are).
 2. Start the game from that forwarder. `logs/rex/rex_perfil.log` shows `nucleos del proceso 4

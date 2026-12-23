@@ -410,3 +410,18 @@ three Race Wars events each time. Average fps by draws a frame, from the rendere
 
 The lowest 10 s of a race in the last run: 29.1. Sound: 5 blocks without data in that run, none while racing. What each step
 changed is in [deko3d-port.md](deko3d-port.md). Other clocks: not measured yet. The README's table is made from this one.
+
+**Three cores against four** (the same evening, 78cb34c or later: the first build without Mesa; the same clocks and settings).
+Four cores: one race, 2 minutes. Three: two races, 4 minutes.
+
+| | three cores | four cores |
+|---|---|---|
+| fps, over 3,400 draws a frame | 27.2 | 28.6 |
+| fps, 2,900-3,400 | 28.7 | 30.0 |
+| fps, 2,400-2,900 | 29.7 | 30.0 |
+| lowest 10 s / 2 s of a race | 25.9 / 24.5 | 28.0 / 27.0 |
+| sound: blocks asked for and not there | 1,341 | 0 |
+| gaps in the sound | 713 | 3 (none while racing) |
+| cores 1 and 2 idle at the starts | 0-1 % | 2-3 % (and 10 % of core 3) |
+
+With three cores the mixer waits for the audio server's packet about 600 times in 10 s, 2.4 ms each; with four, 37 at most.

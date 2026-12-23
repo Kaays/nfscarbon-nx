@@ -625,4 +625,4 @@ of `carbon_single_pass`, the D3D trace). What stayed of it:
 
 **Checked here**: the tree configured and compiled with GCC 14 for aarch64 against libnx's and deko3d's headers (all but the
 generated game code), and the names without a definition compared with the symbols of the last NRO that ran: none is missing.
-**Not checked yet**: the real toolchain's build and a run on the console.
+**On the console** (2026-12-23, 21:24 and 22:54): the build without Mesa runs, with the same speed, no new warning or error.
