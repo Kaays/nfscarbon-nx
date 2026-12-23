@@ -538,6 +538,14 @@ drew correctly (the player's videos). Open:
     at 30-34. All three are now within a few ms of the 33.3 a steady 30 needs, so each has to lose some more.
     0 of 65,536 lists checked had changed since the call; of a million effect commits the game's function ran for 94;
     15 silent sound blocks (11 the run before); no errors. The system and what is not listed takes half a core.
+- **After it (not run on the console yet)**, both without touching the functions' flow, so the PGO profile stays good:
+  - `tools/single_fma.py`: the game's single precision multiply-adds were a double precision fma rounded again, a chain of
+    fcvt, fmadd, fcvt. Where all three operands are singles on every path (9,528 of 10,431) they are now the host's single
+    precision fma, which rounds once, as the PowerPC does. About 13 % of the preparer's samples are on float work, most of
+    it waiting for such chains. In two files with much of it the fcvt went from 823 to 340 and from 359 to 208. Checked by
+    walking random paths through all 1,737 functions: 370,957 converted operations met, every operand a single.
+  - Settled meshes are looked at an eighth a frame, not a quarter: 1 MB of guest memory a frame was still read for them. A
+    write of under 640 bytes into one can show up to seven frames late; longer ones are seen at once.
 - **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
   heavy and some light.
 - **For the render thread (measured above)**:
@@ -581,7 +589,8 @@ Each fix made in the current renderer is checked again with the new one, and car
 - shadows;
 - reflections and mirrors (their quality is not lowered);
 - resolves: the picture-in-picture box and the people that went missing with redundant resolves skipped;
-- the road texture that vanishes for 1-2 s (still open in the current renderer).
+- the road texture that vanishes for 1-2 s (still open in the current renderer). **Not seen with this renderer**: the
+  player played a good deal and it did not come (2026-12-23).
 
 The hooks outside the renderer (audio, video, render mode, LOD bias, options menu, frame handoff) do not depend on
 it. The ring-space wait hook has no use without the ring.

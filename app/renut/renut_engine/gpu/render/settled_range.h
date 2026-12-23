@@ -12,6 +12,8 @@
 // What this can miss: a write that does not cover four lines in a row (under 320 bytes) into a range that had been still
 // can be seen up to three frames late; a longer one (a mesh loaded over another, a deformed body, a buffer filled
 // again) is seen at once.
+// Meshes are checked an eighth at a time (kMeshParts): in the crowded races 1 MB a frame was still read for them, and of
+// millions of looks a handful found a change, all between two races. There it is under 640 bytes and seven frames.
 #pragma once
 
 #include <algorithm>
@@ -21,22 +23,23 @@
 
 namespace renut::gpu::settled {
 
-constexpr uint32_t kParts = 4;
+constexpr uint32_t kParts = 4;      // linear textures and texture samples
+constexpr uint32_t kMeshParts = 8;  // vertices and indices
 constexpr uint8_t kSettledFrames = 30;
 constexpr size_t kLeastBytes = 512;  // a smaller range: the whole hash (a handful of lines)
 
-// The hash of the cache lines of [data, data + size) whose number (by address) is 'part' modulo kParts. 'Hash' is
+// The hash of the cache lines of [data, data + size) whose number (by address) is 'part' modulo Parts. 'Hash' is
 // (const void *, size_t, uint64_t seed) -> uint64_t.
-template <class Hash>
+template <uint32_t Parts = kParts, class Hash>
 uint64_t PartHash(const uint8_t *data, size_t size, uint32_t part, uint64_t seed, Hash &&hash) {
   constexpr uintptr_t kLine = 64;
   alignas(64) uint8_t gathered[1024];
   size_t at = 0;
   uint64_t h = seed;
   const uintptr_t begin = reinterpret_cast<uintptr_t>(data), end = begin + size;
-  uintptr_t line = (begin & ~(kLine - 1)) + ((part - uint32_t(begin / kLine)) % kParts) * kLine;
-  for (; line < end; line += kParts * kLine) {
-    __builtin_prefetch(reinterpret_cast<const void *>(line + 4 * kParts * kLine));
+  uintptr_t line = (begin & ~(kLine - 1)) + ((part - uint32_t(begin / kLine)) % Parts) * kLine;
+  for (; line < end; line += Parts * kLine) {
+    __builtin_prefetch(reinterpret_cast<const void *>(line + 4 * Parts * kLine));
     if (line >= begin && line + kLine <= end) [[likely]] {
       std::memcpy(gathered + at, reinterpret_cast<const void *>(line), kLine);
       at += kLine;
@@ -54,27 +57,28 @@ uint64_t PartHash(const uint8_t *data, size_t size, uint32_t part, uint64_t seed
 }
 
 // What a copy keeps of its range's checks.
-struct Range {
-  uint64_t part[kParts] = {};
+template <uint32_t Parts>
+struct RangeOf {
+  uint64_t part[Parts] = {};
   uint64_t frame = UINT64_MAX;  // the frame it was last looked at
   uint8_t still = 0;            // frames in a row found the same (kSettledFrames: settled)
 
   bool Settled() const { return still >= kSettledFrames; }
   void Forget() { still = 0; }
   // A settled range's look in 'now': true when nothing changed that it can see. 'parts(p)' hashes part p.
-  template <class Parts>
-  bool Same(uint64_t now, uint32_t stagger, Parts &&parts) {
+  template <class HashPart>
+  bool Same(uint64_t now, uint32_t stagger, HashPart &&parts) {
     if (frame == now)
       return true;
-    const uint32_t p = uint32_t(now + stagger) % kParts;
+    const uint32_t p = uint32_t(now + stagger) % Parts;
     if (parts(p) != part[p])
       return false;
     frame = now;
     return true;
   }
   // The whole hash found the range the same (or not) in 'now'.
-  template <class Parts>
-  void Note(bool same, uint64_t now, Parts &&parts) {
+  template <class HashPart>
+  void Note(bool same, uint64_t now, HashPart &&parts) {
     if (!same) {
       still = 0;
       return;
@@ -83,9 +87,11 @@ struct Range {
       return;
     frame = now;
     if (++still == kSettledFrames)
-      for (uint32_t p = 0; p < kParts; ++p)
+      for (uint32_t p = 0; p < Parts; ++p)
         part[p] = parts(p);
   }
 };
+using Range = RangeOf<kParts>;
+using MeshRange = RangeOf<kMeshParts>;
 
 }  // namespace renut::gpu::settled

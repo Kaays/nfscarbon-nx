@@ -1,5 +1,14 @@
 # Roadmap: the pieces left
 
+**The way to v2.0.0 (the player, 2026-12-23)**: the race speed is at a playable level. In this order:
+
+1. a little more speed, if there is some to be had;
+2. the one bug left, a random car's headlight flash (section on it in docs/deko3d-port.md, "Before the new renderer
+   becomes the default");
+3. Most Wanted's menu (11): L + R + Right opens it, L + R + Down updates the NRO by itself when there is an update;
+4. the other editions (8);
+5. v2.0.0, as the big update.
+
 The goal is a playable frame rate at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz):
 25 FPS in normal races as a first target, 30 later. With an overclock the game already holds 30
 ([README](../README.md#performance)), so most of the work below is about doing the same with less CPU and GPU.

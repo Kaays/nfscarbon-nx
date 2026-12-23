@@ -2242,7 +2242,7 @@ struct CachedStream {
   // bytes had changed (stream_cache_math.h VolatileStreamSkip, VolatileChangesAfter).
   u32 volatile_seen = 0;
   u8 volatile_changes = 0;
-  settled::Range settled;  // nfscarbon-nx: SameBytes
+  settled::MeshRange settled;  // nfscarbon-nx: SameBytes
 };
 static_assert(offsetof(CachedStream, proven_flush) + sizeof(uint64_t) <= 64, "the hit's fields on line 0");
 using StreamCache = std::unordered_map<StreamKey, CachedStream, StreamKeyHash>;
@@ -3208,8 +3208,8 @@ bool SameAsProven(const u8 *data, size_t size, uint64_t proven, uint64_t hash) {
   return true;
 }
 
-// nfscarbon-nx (2026-12-23, render/settled_range.h): a copy's range that has held still for a second is checked a
-// quarter a frame instead of whole at every kick.
+// nfscarbon-nx (2026-12-23, render/settled_range.h): a copy's range that has held still for a second is checked an
+// eighth a frame instead of whole at every kick.
 uint64_t g_settled_stats[4] = {};  // looks at a settled range, again in the same frame, their ranges' bytes, changes seen
 // (Not inlined: its callers keep the flow the recorded profile knows.)
 template <class C>
@@ -3217,9 +3217,9 @@ template <class C>
   static const bool on = REXCVAR_GET(nfscarbon_deko3d_settled_ranges);
   if (!on || size < settled::kLeastBytes)
     return SameAsProven(data, size, c.proven_flush, c.hash);
-  settled::Range &r = c.settled;
+  settled::MeshRange &r = c.settled;
   const auto part = [&](u32 p) {
-    return settled::PartHash(data, size, p, size, [](const void *d, size_t n, uint64_t seed) {
+    return settled::PartHash<settled::kMeshParts>(data, size, p, size, [](const void *d, size_t n, uint64_t seed) {
       return banjo::renut_gpu::ContentHash64(d, n, seed);
     });
   };
@@ -8813,7 +8813,7 @@ struct CachedIndices {  // (no alignas(64) from e66: see CachedStream)
   bool whole = false;  // blur-nx (2026-11-18, #36): a whole buffer's entry (WholeIndexCopy), as CachedStream's
   uint64_t checked_frame = UINT64_MAX;  // frame the range was last hashed or checked in
   uint64_t exact_frame = UINT64_MAX;    // banjo-nx: g_stream_cache_frame of its last exact check (repeat count)
-  settled::Range settled;  // nfscarbon-nx: SameBytes
+  settled::MeshRange settled;  // nfscarbon-nx: SameBytes
 };
 static_assert(offsetof(CachedIndices, proven_flush) + sizeof(uint64_t) <= 64, "the hit's fields on line 0");
 using IndexCache = std::unordered_map<IndexKey, CachedIndices, IndexKeyHash>;
@@ -27496,7 +27496,7 @@ void AdvanceStreamCacheFrameLocked() {
     std::fill(std::begin(g_page_hash_stats), std::end(g_page_hash_stats), 0);
   }
   if ((g_stream_cache_frame + 1) % 600 == 0 && g_settled_stats[0]) {  // nfscarbon-nx: SameBytes' line
-    RGPU_INFO("[renut] settled ranges (nfscarbon_deko3d_settled_ranges), 600 frames: {} looked at by a quarter, {} again "
+    RGPU_INFO("[renut] settled ranges (nfscarbon_deko3d_settled_ranges), 600 frames: {} looked at by an eighth, {} again "
               "in the same frame (not read), of {:.1f} MB; {} found changed and hashed whole",
               g_settled_stats[0], g_settled_stats[1], double(g_settled_stats[2]) / 1048576.0, g_settled_stats[3]);
     std::fill(std::begin(g_settled_stats), std::end(g_settled_stats), 0);
