@@ -404,6 +404,14 @@ drew correctly (the player's videos). Open:
   `PGO=use` build of 3fbf935, 3,669 of the 5,143 listed functions it has were in the first MB and 1,474 mostly 2-8 MB
   further. The order files and `tools/hot_functions.py` name both now. Its effect is not measured.
 
+- **The locked break and the hot sections' order (2026-12-23, commit b83f661, `PGO=use`)**: 15 minutes, three races, no
+  crash. The crash was rare, so this alone does not prove it gone.
+  - The order changed nothing that shows: 22.4 fps at 3,705 draws (22.1 before), 25.4 at 3,180 (24.7), 28.6 at 2,550
+    (28.3); the render thread 11.7 us a draw (11.3).
+  - Up to about 2,600 draws the races hold 29-30 fps. Above it all four cores are 84-98 % busy: at 3,700 draws a frame
+    takes 44.8 ms, of which render thread 38, preparer 38-40, executor 32.
+  - 31 silent blocks, nearly all at the second and third race's start, where the mixer takes 72-80 % of core 2.
+
 ### Settings with this renderer
 
 The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old
