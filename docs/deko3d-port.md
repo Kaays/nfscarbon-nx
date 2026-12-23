@@ -589,8 +589,8 @@ Each fix made in the current renderer is checked again with the new one, and car
 - shadows;
 - reflections and mirrors (their quality is not lowered);
 - resolves: the picture-in-picture box and the people that went missing with redundant resolves skipped;
-- the road texture that vanishes for 1-2 s (still open in the current renderer). **Not seen with this renderer**: the
-  player played a good deal and it did not come (2026-12-23).
+- ~~the road texture that vanishes for 1-2 s~~ **solved with this renderer** (the player, 2026-12-23: it never came in a
+  good deal of play). It was the old renderer's.
 
 The hooks outside the renderer (audio, video, render mode, LOD bias, options menu, frame handoff) do not depend on
 it. The ring-space wait hook has no use without the ring.

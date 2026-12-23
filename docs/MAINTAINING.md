@@ -119,8 +119,8 @@ frames. With all of them learned (Dec 18 16:06): three Race Wars races, no flash
 
 ## Still open
 
-- **The road texture disappears for 1-2 s** and comes back (seen once in a normal session, 2026-11-27; earlier only
-  with the stack-profiling flag file).
+- ~~The road texture disappears for 1-2 s and comes back~~ (v1.x's renderer; seen once in a normal session, 2026-11-27).
+  **Solved with the deko3d renderer** (the player, 2026-12-23).
 - **Crowded race starts at 19-20 FPS at stock clocks** (collector_pal, 540p; 28-30 mid-race). The game's preparation
   thread is the limit and its time is spread over hundreds of functions: the hottest leaf functions are native now
   (audio, vector math), the rest gives a few tenths of an FPS each. Lower resolution or overclocking is the answer.
