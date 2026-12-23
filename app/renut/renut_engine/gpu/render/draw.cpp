@@ -2,6 +2,7 @@
  * @file    gpu/render/draw.cpp
  */
 #include "renut_engine/gpu/render/draw.h"
+#include "renut_engine/gpu/render/settled_range.h"
 #if defined(NFSMW_MOTOR_BASE)
 #include "consultas_oclusion.h"  // nfsmw-nx (2026-12-09): src/nfsmw_motor, NFSMW's occlusion queries
 #include "lecturas_resueltas.h"  // and its resolved reads (the exposure)
@@ -127,6 +128,12 @@ static inline bool AsuraShadowDirtyRectOn() {
   return ::banjo::renut_gpu::DrawSwitchFill(::banjo::renut_gpu::kDsAsuraShadowDirtyRectOn, on);
 }
 // sasrt-nx (2026-11-08): renut-ultimate's keys this file reads (defined in gpu/ultimate.cpp).
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_settled_ranges, true, "NFSCarbon/deko3d",
+                    "The guest memory of a cached vertex, index or texture copy that has not changed for 30 frames is "
+                    "checked a quarter a frame (every fourth cache line in turn), whole again as soon as anything in it "
+                    "changes. A write of under 320 bytes into such memory can show up to three frames late. false: the "
+                    "whole range at its first use after every kick")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DECLARE(bool, sasrt_renut_texture_memo_fetch_only);
 REXCVAR_DECLARE(bool, sasrt_renut_texture_memo_fetch_only_verify);
 REXCVAR_DECLARE(bool, renut_cube_twin);  // port 823 (render/textures.cpp)
@@ -2235,6 +2242,7 @@ struct CachedStream {
   // bytes had changed (stream_cache_math.h VolatileStreamSkip, VolatileChangesAfter).
   u32 volatile_seen = 0;
   u8 volatile_changes = 0;
+  settled::Range settled;  // nfscarbon-nx: SameBytes
 };
 static_assert(offsetof(CachedStream, proven_flush) + sizeof(uint64_t) <= 64, "the hit's fields on line 0");
 using StreamCache = std::unordered_map<StreamKey, CachedStream, StreamKeyHash>;
@@ -3198,6 +3206,34 @@ bool SameAsProven(const u8 *data, size_t size, uint64_t proven, uint64_t hash) {
   }
   ++g_page_hash_stats[3];
   return true;
+}
+
+// nfscarbon-nx (2026-12-23, render/settled_range.h): a copy's range that has held still for a second is checked a
+// quarter a frame instead of whole at every kick.
+uint64_t g_settled_stats[4] = {};  // looks at a settled range, again in the same frame, their ranges' bytes, changes seen
+// (Not inlined: its callers keep the flow the recorded profile knows.)
+template <class C>
+[[gnu::noinline, gnu::hot]] bool SameBytes(const u8 *data, size_t size, C &c) {
+  static const bool on = REXCVAR_GET(nfscarbon_deko3d_settled_ranges);
+  if (!on || size < settled::kLeastBytes)
+    return SameAsProven(data, size, c.proven_flush, c.hash);
+  settled::Range &r = c.settled;
+  const auto part = [&](u32 p) {
+    return settled::PartHash(data, size, p, size, [](const void *d, size_t n, uint64_t seed) {
+      return banjo::renut_gpu::ContentHash64(d, n, seed);
+    });
+  };
+  if (r.Settled()) {
+    ++g_settled_stats[r.frame == g_stream_cache_frame ? 1 : 0];
+    g_settled_stats[2] += size;
+    if (r.Same(g_stream_cache_frame, u32(reinterpret_cast<uintptr_t>(data) >> 12), part))
+      return true;
+    ++g_settled_stats[3];
+    r.Forget();
+  }
+  const bool same = SameAsProven(data, size, c.proven_flush, c.hash);
+  r.Note(same, g_stream_cache_frame, part);
+  return same;
 }
 
 uint64_t HashGuestStream(const StreamKey &key) {
@@ -8777,6 +8813,7 @@ struct CachedIndices {  // (no alignas(64) from e66: see CachedStream)
   bool whole = false;  // blur-nx (2026-11-18, #36): a whole buffer's entry (WholeIndexCopy), as CachedStream's
   uint64_t checked_frame = UINT64_MAX;  // frame the range was last hashed or checked in
   uint64_t exact_frame = UINT64_MAX;    // banjo-nx: g_stream_cache_frame of its last exact check (repeat count)
+  settled::Range settled;  // nfscarbon-nx: SameBytes
 };
 static_assert(offsetof(CachedIndices, proven_flush) + sizeof(uint64_t) <= 64, "the hit's fields on line 0");
 using IndexCache = std::unordered_map<IndexKey, CachedIndices, IndexKeyHash>;
@@ -8828,7 +8865,7 @@ bool CachedIndexDraw(const IndexKey &key, const DrawCall &call, Geometry &g) {
         CardsProve(key.src, size_t(key.count) * (key.is32 ? 4 : 2), c.proven_flush, c.hash)) {
       c.proven_flush = g_flush_serial;  // banjo-nx: banjo_renut_store_cards
     } else if (c.proven_flush != g_flush_serial) {
-      const bool same = SameAsProven(key.src, size_t(key.count) * (key.is32 ? 4 : 2), c.proven_flush, c.hash);  // pgr3-nx
+      const bool same = SameBytes(key.src, size_t(key.count) * (key.is32 ? 4 : 2), c);  // pgr3-nx
       g_card_diag[7] += same && c.proven_flush != UINT64_MAX && banjo::renut_gpu::StoreCardsVerifyOn();
       banjo::renut_gpu::CountExactCheck(uint64_t(key.count) * (key.is32 ? 4 : 2), !same,
                                         c.exact_frame == g_stream_cache_frame);
@@ -9512,7 +9549,7 @@ bool ProveStreamCopy(const StreamKey &key, CachedStream &c) {
         CardsProve(key.guest, size_t(key.count) * key.stride, c.proven_flush, c.hash)) {
       c.proven_flush = g_flush_serial;
     } else if (c.proven_flush != g_flush_serial) {
-      const bool same = SameAsProven(key.guest, size_t(key.count) * key.stride, c.proven_flush, c.hash);  // pgr3-nx
+      const bool same = SameBytes(key.guest, size_t(key.count) * key.stride, c);  // pgr3-nx
       banjo::renut_gpu::CountExactCheck(uint64_t(key.count) * key.stride, !same,
                                         c.exact_frame == g_stream_cache_frame);
       c.exact_frame = g_stream_cache_frame;
@@ -9541,7 +9578,7 @@ bool ProveIndexCopy(const IndexKey &key, CachedIndices &c) {
     if (c.proven_flush != g_flush_serial && CardsProve(key.src, bytes, c.proven_flush, c.hash)) {
       c.proven_flush = g_flush_serial;
     } else if (c.proven_flush != g_flush_serial) {
-      const bool same = SameAsProven(key.src, bytes, c.proven_flush, c.hash);  // pgr3-nx
+      const bool same = SameBytes(key.src, bytes, c);  // pgr3-nx
       banjo::renut_gpu::CountExactCheck(bytes, !same, c.exact_frame == g_stream_cache_frame);
       c.exact_frame = g_stream_cache_frame;
       if (!same) {
@@ -10550,7 +10587,7 @@ bool ProveCopyRange(const u8 *guest, size_t bytes, C &c) {
   if (c.proven_flush != g_flush_serial && CardsProve(guest, bytes, c.proven_flush, c.hash)) {
     c.proven_flush = g_flush_serial;
   } else if (c.proven_flush != g_flush_serial) {
-    const bool same = SameAsProven(guest, bytes, c.proven_flush, c.hash);  // pgr3-nx
+    const bool same = SameBytes(guest, bytes, c);  // pgr3-nx
     banjo::renut_gpu::CountExactCheck(uint64_t(bytes), !same, c.exact_frame == g_stream_cache_frame);
     c.exact_frame = g_stream_cache_frame;
     if (!same) {
@@ -11680,7 +11717,7 @@ bool BindStreams(const GuestDevice &device, const DrawCall &call, const ShaderRe
             CardsProve(key.guest, size_t(key.count) * key.stride, cached->proven_flush, cached->hash)) {
           cached->proven_flush = g_flush_serial;  // banjo-nx: banjo_renut_store_cards
         } else if (cached->proven_flush != g_flush_serial) {
-          const bool same = SameAsProven(key.guest, size_t(key.count) * key.stride, cached->proven_flush, cached->hash);  // pgr3-nx
+          const bool same = SameBytes(key.guest, size_t(key.count) * key.stride, *cached);  // pgr3-nx
           g_card_diag[7] += same && cached->proven_flush != UINT64_MAX && banjo::renut_gpu::StoreCardsVerifyOn();
           banjo::renut_gpu::CountExactCheck(uint64_t(key.count) * key.stride, !same,
                                             cached->exact_frame == g_stream_cache_frame);
@@ -27293,6 +27330,12 @@ void AdvanceStreamCacheFrameLocked() {
               g_page_hash_stats[0], double(g_page_hash_stats[1]) / 1048576.0,
               double(g_page_hash_stats[2]) / 1048576.0, g_page_hash_stats[3]);
     std::fill(std::begin(g_page_hash_stats), std::end(g_page_hash_stats), 0);
+  }
+  if ((g_stream_cache_frame + 1) % 600 == 0 && g_settled_stats[0]) {  // nfscarbon-nx: SameBytes' line
+    RGPU_INFO("[renut] settled ranges (nfscarbon_deko3d_settled_ranges), 600 frames: {} looked at by a quarter, {} again "
+              "in the same frame (not read), of {:.1f} MB; {} found changed and hashed whole",
+              g_settled_stats[0], g_settled_stats[1], double(g_settled_stats[2]) / 1048576.0, g_settled_stats[3]);
+    std::fill(std::begin(g_settled_stats), std::end(g_settled_stats), 0);
   }
   EvictForRoomLocked();  // sasrt-nx (2026-12-02, sasrt_stream_cache_evict)
   WholeCensusLocked();   // sasrt-nx (2026-12-02, sasrt_diag_whole_census)

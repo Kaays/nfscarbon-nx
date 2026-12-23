@@ -12,6 +12,7 @@
 #pragma once
 
 #include "renut_engine/gpu/render/texture_int_rule.h"  // port 569: TextureIntHost
+#include "renut_engine/gpu/render/settled_range.h"
 
 #include <cstdint>
 #include <memory>
@@ -136,6 +137,7 @@ struct HostTexture {
   uint32_t iguales = 0;
   bool sin_lock = false;
 #endif
+  settled::Range settled;      // nfscarbon-nx: LinearSettled
   bool dynamic = false;        // changes all the time (movie frames)
   uint32_t changes = 0;        // checks in a row that saw the content change
   uint64_t verified_frame = 0; // last periodic full check

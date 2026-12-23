@@ -61,6 +61,7 @@
 // from the words by a copy (not the words' view: FNV-NX's console GPU stalled right after the first such read through
 // it, its 456df7cd), and the resolve destination stays. Exact: the 360 reads the memory the resolve wrote. false: the
 // destination dropped and the read made from guest memory, as before.
+REXCVAR_DECLARE(bool, nfscarbon_deko3d_settled_ranges);  // render/draw.cpp
 REXCVAR_DEFINE_BOOL(f3_depth_resolve_own_address_read, true, "Renut",
                     "A depth resolve destination read as 8_8_8_8 through its own address gets a texture of its own made "
                     "from the resolve's words, and the destination stays (f3-nx). false: the destination dropped and "
@@ -2482,6 +2483,39 @@ bool SteadyLinearOn() {
          !banjo::renut_gpu::StoreCardsOn();
 }
 
+// nfscarbon-nx (2026-12-23, render/settled_range.h): a linear texture that has held still is looked at a quarter a frame
+// between its whole checks (kLinearVerifyFrames), as a cached mesh (render/draw.cpp SameBytes; the same setting): with no
+// store cards, renut_lock_textures_always_checked hashed every one whole every frame.
+template <class F>
+void LinearRange(const TextureFetch &fetch, HostTexture &t, F &&f) {
+  static const bool on = REXCVAR_GET(nfscarbon_deko3d_settled_ranges);
+  if (!on || banjo::renut_gpu::StoreCardsOn())
+    return;
+  KnowGuestExtent(fetch, t);
+  f([&](uint32_t p) {
+    uint64_t h = p;
+    for (u32 i = 0; i < 2; ++i)
+      if (t.sample_pages[i] && t.sample_sizes[i])
+        h = settled::PartHash(GuestPhysicalPtr<const uint8_t>(t.sample_pages[i] << 12), t.sample_sizes[i], p, h,
+                              [](const void *d, size_t n, uint64_t seed) {
+                                return banjo::renut_gpu::ContentHash64(d, n, seed);
+                              });
+    return h;
+  });
+}
+bool LinearSettled(const TextureFetch &fetch, HostTexture &t) {
+  if (!t.settled.Settled())
+    return false;
+  bool same = false;
+  LinearRange(fetch, t, [&](auto &&part) { same = t.settled.Same(g_frame, t.guest_va >> 12, part); });
+  if (!same)
+    t.settled.Forget();
+  return same;
+}
+void NoteLinearSettled(const TextureFetch &fetch, HostTexture &t, bool same) {
+  LinearRange(fetch, t, [&](auto &&part) { t.settled.Note(same, g_frame, part); });
+}
+
 void RefreshLinearLocked(HostTexture &t, const TextureFetch &fetch) {
   ApplyUnlocksLocked();
   auto upload = [&](uint64_t hash) {
@@ -2496,9 +2530,13 @@ void RefreshLinearLocked(HostTexture &t, const TextureFetch &fetch) {
   } else if (t.lock_driven) {
     const bool watched = g_frame - t.unlock_frame < kUnlockWatchFrames;
     if (t.unlocked) {
+      t.settled.Forget();
       upload(CheckedHash(fetch, t, false));
+    } else if (!watched && !verify_due && LinearSettled(fetch, t)) {
+      // nothing changed that a quarter shows: the whole check at the next kLinearVerifyFrames
     } else if (watched || verify_due || LockTexturesAlwaysChecked()) {  // port 397: LockTexturesAlwaysChecked
       const uint64_t hash = CheckedHash(fetch, t, false);
+      NoteLinearSettled(fetch, t, hash == t.content_hash);
       if (hash != t.content_hash) {
         upload(hash);
         t.lock_driven = watched;

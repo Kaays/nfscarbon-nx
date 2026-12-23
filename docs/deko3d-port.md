@@ -412,6 +412,30 @@ drew correctly (the player's videos). Open:
     takes 44.8 ms, of which render thread 38, preparer 38-40, executor 32.
   - 31 silent blocks, nearly all at the second and third race's start, where the mixer takes 72-80 % of core 2.
 
+- **Where the crowded race starts go (2026-12-23, stack samples of the same build, six stretches at 22-26 fps)**: three
+  threads share the frame almost evenly, so no single one is the limit.
+  - The preparer waits 7 % of the frame for the executor's last list and is spread thin otherwise (its ten largest
+    functions are 23 % of it): the simulation about half, the list the rest.
+  - The executor: `MarkedDelta` 20 % of it, about 6 ms a frame, mostly the loads of its compare. Carbon's build had no map
+    from Direct3D's dirty bits to the device's parts, so all 40 parts the renderer keeps were compared at every draw, for
+    3.4 that changed.
+  - The render thread: hashing the game's memory about 16 %. With no store cards every cached vertex and index range is
+    hashed whole at its first use after each kick: 1,300 checks and 6 MB a frame, for 9-60 changes in 10 s, three times the
+    cache the four cores share.
+- **Changed for it (not measured yet)**:
+  - *Carbon's dirty-bit map* (`nfscarbon_deko3d_tag_map`): a draw compares the parts whose bits were set since the last
+    one, and 7 parts no bit stands for (declaration, index buffer, targets, streams, textures, viewport, shaders). Eight
+    parts nothing in the renderer reads are left out. Clear, Resolve and the tilings, which send registers themselves,
+    count as every bit. Every 256th draw still compares everything a draw reads; a part found changed without its bit is
+    logged (`renut_marks_learn`) and compared from then on.
+    Checked with the console build's own DrawIndexedVertices in an emulator: each of the bits of the three masks alone,
+    six random devices each: every register it sends lies in the parts the map gives it. The four shader bits need real
+    shaders and were read in the code (826FCDE8) instead.
+  - *Settled ranges* (`nfscarbon_deko3d_settled_ranges`, `render/settled_range.h`): memory of a cached mesh or linear
+    texture that has held still for 30 frames is read a quarter a frame, every fourth cache line in turn, and once a frame
+    at most; any difference sends it back to the whole hash. **Not exact**: a write of under 320 bytes into such memory can
+    show up to three frames late. Checked with 200,000 random writes: none missed, all of 319 bytes and more seen at once.
+
 ### Settings with this renderer
 
 The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old

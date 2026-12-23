@@ -96,6 +96,12 @@ void NoteFlushed(const PendingMasks &before) {
   NoteFlushedTags(before.w2, before.w3, before.w4);
 }
 
+// Clear, Resolve and the tilings send registers of their own and clear their dirty bits (826F35D0, 826F4698: the packets',
+// never the constants'): every register counts as sent, so the next draw's snapshot compares everything it can read.
+void NoteAllFlushed() {
+  if (Active()) NoteFlushedTags(~u64(0), ~u64(0), ~u64(0));
+}
+
 u32 L32(u32 va) {
   const auto *p = va ? GuestPtr<const be_u32>(va) : nullptr;
   return p ? u32(*p) : 0;
@@ -380,6 +386,7 @@ extern "C" REX_FUNC(sub_826F3EB0) {
     QueueClear(ctx.r3.u32, ctx.r4.u32, with_rect ? &rect : nullptr, color, float(ctx.f1.f64), ctx.r8.u32);
   }
   __imp__sub_826F3EB0(ctx, base);
+  NoteAllFlushed();
 }
 
 // HRESULT Resolve(dev r3, Flags r4, const D3DRECT *pSourceRect r5, D3DBaseTexture *pDestTexture r6,
@@ -408,6 +415,7 @@ extern "C" REX_FUNC(sub_826F4860) {
                  with_color ? color : nullptr, float(ctx.f1.f64), StackArgument(ctx, 9));
   }
   __imp__sub_826F4860(ctx, base);
+  NoteAllFlushed();
 }
 
 // void BeginTiling(dev r3, DWORD Flags r4, DWORD Count r5, const D3DRECT *pTileRects r6, ...) [826F19A8]
@@ -451,6 +459,7 @@ extern "C" REX_FUNC(sub_826F19A8) {
   t_tiling_width = width;
   t_tiling_height = height;
   __imp__sub_826F19A8(ctx, base);
+  NoteAllFlushed();
   t_tiling_width = t_tiling_height = 0;
 }
 
@@ -459,6 +468,7 @@ extern "C" REX_FUNC(sub_826F19A8) {
 extern "C" REX_FUNC(sub_826F1F08) {
   const u32 dev = ctx.r3.u32;
   __imp__sub_826F1F08(ctx, base);
+  NoteAllFlushed();
   if (!Active()) return;
   if (g_trace.on) [[unlikely]] {
     if (Device d = DeviceAt(dev)) TraceEvent(d, "END TILING");
@@ -480,5 +490,6 @@ extern "C" REX_FUNC(sub_827063D0) {
   Device d = DeviceAt(ctx.r3.u32);
   const u32 in_flight = d ? d.W(kBlocksInFlight) : 0;
   __imp__sub_827063D0(ctx, base);
+  NoteAllFlushed();
   if (d) d.SetW(kBlocksInFlight, in_flight);
 }

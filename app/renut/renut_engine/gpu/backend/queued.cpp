@@ -2989,8 +2989,8 @@ inline bool DeltaMarksSink(u32 device_va) {
 // ssasr-nx (2026-11-27, batch 5 H6): inline (a call twice a draw: 0.05-0.09 ms a frame in the console tables).
 [[gnu::always_inline]] inline bool MarkedDeltasOn(u32 device_va) {
 #if defined(NFSCARBON_MOTOR)
-  // nfscarbon-nx: the marked deltas need a map from the dirty tags to Carbon's chunks, not written yet: every delta
-  // compares all its read chunks (what NFSMW does with nfsmw_deltas_marcados off, its default).
+  // nfscarbon-nx: read by the older callers alone; a draw asks MarkedDeltasHot, and MarkedDelta has Carbon's tag map
+  // (nfscarbon_deko3d_tag_map).
   (void)device_va;
   return false;
 #endif
@@ -3224,7 +3224,8 @@ REXCVAR_DEFINE_BOOL(renut_drawer_note_hot, true, "Renut",
 // a chunk changed with no mark is found only at the next sparse check, so each newly learned one may be a few deltas
 // behind first. A chunk a game is known to write unmarked is listed instead in ssasr_renut_host50_always_compare
 // (compared at every delta from the start: PGR4's "0x2F80"); pgr4-nx's 0x2F80 is not built in here.
-#if defined(NFSMW_MOTOR_BASE)
+#if defined(NFSMW_MOTOR_BASE) || defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-23): on for Carbon's tag map too (CarbonTagTables).
 // nfsmw-nx (2026-12-11): on in NFSMW (its known unmarked chunks are kNfsmwUnmarkedBits): a new one is compared from its
 // sparse check on rather than turning the marked compare off for the run.
 REXCVAR_DEFINE_BOOL(renut_marks_learn, true, "Renut",
@@ -3667,6 +3668,91 @@ static_assert(std::popcount(kNfsmwUnmarkedBits) == 10, "NFSMW's unmarked chunks 
 #if defined(RENUT_GAME_D3D)
 // nfscarbon-nx: the flushed-note helpers are the game-D3D model's (Carbon's layer notes what the game's flush cleared
 // the same way); the tag map around them is Most Wanted's layout.
+#if defined(NFSCARBON_MOTOR)
+// nfscarbon-nx (2026-12-23, a crowded race start: MarkedDelta 20 % of the executor, most of it the misses of 40 chunks
+// compared a draw for 3.4 changed): Carbon's tag map. Carbon's FlushState (inlined in 826DF0E8, 826DECF8 and 826DE220;
+// its helpers 826FBB98 and 826FBDD8 count a mask's bits from its top) sends a register for its dirty bit alone, so
+// whatever writes a mirror sets the bit; read from those masks and rotations:
+//   +0x10 bits 57-42 group 0x2000 (0x2800 + 4 (57-b)), 41-21 group 0x2100 (0x284C), 16-12 group 0x2180 (0x28A0), 11-0
+//         group 0x2200 (0x28B4); 20-17 the shaders' (826FCDE8 rewrites words of the 0x2880 and 0x28C0 chunks itself)
+//   +0x18 bits 31-0 fetch constant 31-b (24 bytes at 0x400), 54-34 group 0x2280 (0x28E4)
+//   +0x20 bits 37-0 group 0x2300 (0x2938), 45-38 group 0x2380 (0x29D0), 54-49 clip plane 54-b (0x27A0), 56 the booleans
+//         and integers (0x2700, 40 words)
+// Checked against the setters' own stores (each writes the word its bit names here). The other bits send nothing. Of the
+// private words the renderer reads the declaration, the index buffer, the targets, the streams, the textures, the
+// viewport, the shaders and the predication (kCarbonAlwaysBits: compared at every delta, no tag stands for them); the
+// chunks from 0x2D40 to 0x2F3F are read by nothing (draw.cpp's reads of GuestDevice) but a declaration built inside the
+// device, and are compared only when the declaration word points there.
+// Clear, Resolve and the tilings send and clear tags of their own: their hooks note every tag (carbon_d3d_draw.cpp).
+// The sparse check still compares every chunk the renderer reads now and then.
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_tag_map, true, "NFSCarbon/deko3d",
+                    "A draw's snapshot compares only the parts of the device whose dirty bits were set since the last "
+                    "draw, and the few no bit stands for. false: every part the renderer reads, at every draw")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+struct CarbonTagTables {
+  uint64_t w10[64] = {}, w18[64] = {}, w20[64] = {};
+};
+constexpr CarbonTagTables MakeCarbonTagTables() {
+  CarbonTagTables t{};
+  const auto mirror = [](u32 at, u32 size) { return native::TouchBits(at, size) & kReadTouchBits; };
+  for (u32 b = 0; b < 64; ++b) {
+    if (b <= 57 && b >= 42)
+      t.w10[b] = mirror(0x2800 + (57 - b) * 4, 4);
+    else if (b <= 41 && b >= 21)
+      t.w10[b] = mirror(0x284C + (41 - b) * 4, 4);
+    else if (b <= 20 && b >= 17)
+      t.w10[b] = mirror(0x2880, 0x80);
+    else if (b <= 16 && b >= 12)
+      t.w10[b] = mirror(0x28A0 + (16 - b) * 4, 4);
+    else if (b <= 11)
+      t.w10[b] = mirror(0x28B4 + (11 - b) * 4, 4);
+    if (b <= 31)
+      t.w18[b] = mirror(0x400 + (31 - b) * 24, 24);
+    else if (b >= 34 && b <= 54)
+      t.w18[b] = mirror(0x28E4 + (54 - b) * 4, 4);
+    if (b <= 37)
+      t.w20[b] = mirror(0x2938 + (37 - b) * 4, 4);
+    else if (b <= 45)
+      t.w20[b] = mirror(0x29D0 + (45 - b) * 4, 4);
+    else if (b >= 49 && b <= 54)
+      t.w20[b] = mirror(0x27A0 + (54 - b) * 16, 16);
+    else if (b == 56)
+      t.w20[b] = mirror(0x2700, 160);
+  }
+  return t;
+}
+constexpr CarbonTagTables kCarbonTags = MakeCarbonTagTables();
+constexpr uint64_t kCarbonUnreadBits = native::TouchBits(0x2D40, 0x2F40 - 0x2D40) & kReadTouchBits;
+constexpr uint64_t kCarbonAlwaysBits =
+    (native::TouchBits(d3d::kDeviceOffsetVertexDeclaration, 4) | native::TouchBits(d3d::kDeviceOffsetIndexBuffer, 4) |
+     native::TouchBits(d3d::kDeviceOffsetRenderTargets, d3d::kDeviceOffsetPixelShader - d3d::kDeviceOffsetRenderTargets) |
+     native::TouchBits(d3d::kDeviceOffsetPixelShader, 8) | native::TouchBits(d3d::kDeviceOffsetPredication, 4)) &
+    kReadTouchBits;
+static_assert(std::popcount(kCarbonUnreadBits) == 8 && std::popcount(kCarbonAlwaysBits) == 7 &&
+              (kCarbonUnreadBits & kCarbonAlwaysBits) == 0);
+constexpr uint64_t CarbonTaggableBits() {
+  uint64_t bits = 0;
+  for (u32 b = 0; b < 64; ++b)
+    bits |= kCarbonTags.w10[b] | kCarbonTags.w18[b] | kCarbonTags.w20[b];
+  return bits;
+}
+// Every read chunk is tagged, compared always, or read by nothing (the chunk 0x2CC0 holds no word a draw reads).
+static_assert((CarbonTaggableBits() | kCarbonAlwaysBits | kCarbonUnreadBits | native::TouchBit(0x2CC0)) ==
+              kReadTouchBits);
+static_assert((CarbonTaggableBits() & (kCarbonAlwaysBits | kCarbonUnreadBits)) == 0);
+constexpr uint64_t kCarbonDrawBits = CarbonTaggableBits() | kCarbonAlwaysBits;  // what a draw can read
+[[gnu::always_inline]] inline uint64_t CarbonTagChunks(uint64_t w10, uint64_t w18, uint64_t w20) {
+  uint64_t chunks = 0;
+  for (uint64_t m = w10; m; m &= m - 1)
+    chunks |= kCarbonTags.w10[std::countr_zero(m)];
+  for (uint64_t m = w18; m; m &= m - 1)
+    chunks |= kCarbonTags.w18[std::countr_zero(m)];
+  for (uint64_t m = w20; m; m &= m - 1)
+    chunks |= kCarbonTags.w20[std::countr_zero(m)];
+  return chunks;
+}
+int8_t g_carbon_tag_map = -1;  // the key read once (a plain byte, no guard to load at every draw)
+#endif  // NFSCARBON_MOTOR
 // The tags NFSMW's FlushState cleared since the last delta (NoteFlushedTags), as NoteFlushedConstantGroups' groups.
 std::atomic<uint64_t> g_flushed_tags[3] = {};
 // nfsmw-nx (2026-12-12): FlushState's notes and the delta that takes them run on the same thread (the game's D3D calls
@@ -3791,8 +3877,16 @@ extern uint64_t g_whole_vs, g_whole_ps;
 #if defined(NFSMW_MOTOR_BASE)
   const uint64_t tagged = (NfsmwTagChunks(tag_states, tag_fetch, tag_misc) | NfsmwAlwaysBits()) & kReadTouchBits;
 #else
-  // nfscarbon-nx: no tag map of Carbon's yet, so every read chunk (MarkedDeltasOn is off in Carbon's build anyway).
-  const uint64_t tagged = kReadTouchBits;
+  if (g_carbon_tag_map < 0) [[unlikely]]
+    g_carbon_tag_map = REXCVAR_GET(nfscarbon_deko3d_tag_map) ? 1 : 0;
+  uint64_t tagged = kReadTouchBits, checked = kReadTouchBits;
+  if (g_carbon_tag_map && !c.verify) [[likely]] {  // (the verify compares the whole device: every chunk kept)
+    tagged = CarbonTagChunks(tag_states, tag_fetch, tag_misc) | kCarbonAlwaysBits;
+    checked = kCarbonDrawBits;
+    const u32 declaration = __builtin_bswap32(*reinterpret_cast<const u32 *>(bytes + d3d::kDeviceOffsetVertexDeclaration));
+    if (declaration - device_va < d3d::kDeviceAllocSize) [[unlikely]]
+      tagged |= kCarbonUnreadBits;
+  }
 #endif
 #else
   const uint64_t tag_states = uint64_t(device->m_Pending[2]), tag_fetch = uint64_t(device->m_Pending[3]),
@@ -3823,7 +3917,11 @@ extern uint64_t g_whole_vs, g_whole_ps;
     if (h50::CensusOn())
       h50::Add(h50::kMarkChecks);
     const uint64_t missed =
+#if defined(NFSCARBON_MOTOR)
+        DifferingChunks(checked & ~(tagged | touched | always | learned), bytes, c.shadow, neon);
+#else
         DifferingChunks(kReadTouchBits & ~(tagged | touched | always | learned), bytes, c.shadow, neon);
+#endif
     for (uint64_t m = missed; m; m &= m - 1) {
       if (c.learn && !h50::VerifyOn())  // pgr4-nx (2026-12-10): compared from now on, the marks kept on
         LearnMarkMiss(u32(std::countr_zero(m)), tagged | touched);
