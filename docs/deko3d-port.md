@@ -412,7 +412,7 @@ drew correctly (the player's videos). Open:
     takes 44.8 ms, of which render thread 38, preparer 38-40, executor 32.
   - 31 silent blocks, nearly all at the second and third race's start, where the mixer takes 72-80 % of core 2.
 
-- **Where the crowded race starts go (2026-12-23, stack samples of the same build, six stretches at 22-26 fps)**: three
+- **Where the crowded race starts go (2026-12-23, stack samples of the same build, six stretches at 20-26 fps)**: three
   threads share the frame almost evenly, so no single one is the limit.
   - The preparer waits 7 % of the frame for the executor's last list and is spread thin otherwise (its ten largest
     functions are 23 % of it): the simulation about half, the list the rest.
