@@ -7,7 +7,10 @@
    default");
 3. Most Wanted's menu (11): L + R + Right opens it, L + R + Down updates the NRO by itself when there is an update;
 4. the other editions (8);
-5. v2.0.0, as the big update.
+5. v2.0.0, as the big update, with a ready forwarder: an .nsp exported from Sphaira (1.1.4 or later) with 4 CPU cores and a
+   39-bit address space, so nobody has to set these by hand. It holds the NRO's path, not the NRO: one with
+   `sdmc:/switch/nfscarbon-nx/nfscarbon.nro` should serve every edition and later versions. Made with the repository's own
+   icon, not a personal one.
 
 The sections below up to 6, and 9, were written for the first renderer (Vulkan on Mesa's NVK, up to v1.1.0), which was
 removed on 2026-12-23; their `carbon_gpu_*` keys and `app/renderer` paths are gone with it. They stay as a record until they are
