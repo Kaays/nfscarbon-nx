@@ -395,12 +395,14 @@ drew correctly (the player's videos). Open:
     between undoes malloc's growth, and malloc's next one finds the break below its last chunk's end and returns null.
   - Checked: the older console build's own `_malloc_r` and `_sbrk_r` in an emulator, with one stale store put in: null at
     62 of 64 MB free, once in 3,000 calls (none without it). On the PC, one thread growing and three asking: 700,000 of
-    3 million growths found the break below; with the lock, 0. The crash itself could not be read back to this line by line.
+    3 million growths found the break below; with the lock, 0. With the crashed
+    build's symbols: operator new from DrawIndexedVertices' hook (826DEF20 in this edition), whose copies are at most 16 MB.
   - `_sbrk_r` in `sdk/src/ui/runtime_switch.cpp` takes the lock for every caller. nfsmw-nx has the same in
     `blur_small_alloc.cpp`, which was not ported. The bad_alloc of the verify run above (1.8 GB free) fits it as well.
   - The career race: 29-30 fps for most of six minutes, 23-27 in its crowded stretches.
-- **Function order with a profile**: GCC names a hot function's section `.text.hot.<name>` with a profile (seen on the PC
-  without LTO; not with it, GCC 13). The order files and `tools/hot_functions.py` name both. Its effect is not measured.
+- **Function order with a profile**: GCC names a hot function's section `.text.hot.<name>` with a profile. In the
+  `PGO=use` build of 3fbf935, 3,669 of the 5,143 listed functions it has were in the first MB and 1,474 mostly 2-8 MB
+  further. The order files and `tools/hot_functions.py` name both now. Its effect is not measured.
 
 ### Settings with this renderer
 
