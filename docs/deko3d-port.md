@@ -388,6 +388,20 @@ drew correctly (the player's videos). Open:
   - To check: with a profile GCC puts hot functions in `.text.hot.<name>`, and `function_order_collector_usa.ld` only
     names `.text.<name>`, so its order probably does not apply in this build.
 
+- **A crash with 1.7 GB free, and its cause (2026-12-22, the build of 3fbf935, `PGO=use`)**: std::bad_alloc on the executor
+  thread in the first frames of a career race; the same race ran for six minutes on the next start.
+  - libsysbase's `_sbrk_r` loads the heap's break, adds and stores it back with no lock, for `sbrk(0)` too. malloc's own
+    calls hold malloc's lock; the renderer asks for the heap's room with `sbrk(0)` from its threads. A stale store
+    between undoes malloc's growth, and malloc's next one finds the break below its last chunk's end and returns null.
+  - Checked: the older console build's own `_malloc_r` and `_sbrk_r` in an emulator, with one stale store put in: null at
+    62 of 64 MB free, once in 3,000 calls (none without it). On the PC, one thread growing and three asking: 700,000 of
+    3 million growths found the break below; with the lock, 0. The crash itself could not be read back to this line by line.
+  - `_sbrk_r` in `sdk/src/ui/runtime_switch.cpp` takes the lock for every caller. nfsmw-nx has the same in
+    `blur_small_alloc.cpp`, which was not ported. The bad_alloc of the verify run above (1.8 GB free) fits it as well.
+  - The career race: 29-30 fps for most of six minutes, 23-27 in its crowded stretches.
+- **Function order with a profile**: GCC names a hot function's section `.text.hot.<name>` with a profile (seen on the PC
+  without LTO; not with it, GCC 13). The order files and `tools/hot_functions.py` name both. Its effect is not measured.
+
 ### Settings with this renderer
 
 The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old

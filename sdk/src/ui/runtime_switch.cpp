@@ -15,12 +15,15 @@
  * The values are those of MarathonRecomp-NX, a finished Horizon port.
  */
 
+#include <cerrno>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 
 #include <cxxabi.h>
+#include <malloc.h>     /* __malloc_lock */
+#include <sys/reent.h>
 
 #include <switch.h>
 
@@ -93,6 +96,39 @@ u32 __nx_applet_type = AppletType_Application;
  * How much of it the GPU uses shows in Vulkan's memory budget.
  */
 size_t __nx_heap_size = 1024ull * 1024 * 1024;  /* see below */
+
+/*
+ * The heap's break under malloc's lock, sbrk(0) included.
+ *
+ * libsysbase's _sbrk_r (a weak symbol) loads the break, adds and stores it back without a lock, also for
+ * sbrk(0), which only asks where it is. malloc's own calls hold malloc's lock; the renderer's do not: it asks
+ * for the heap's room with sbrk(0) from its own threads. One that loads the break just before malloc moves it and
+ * stores it just after undoes the move: malloc's next growth finds the break below the end of its last chunk
+ * and returns null, with the heap nearly empty. On the console (2026-12-22): std::bad_alloc in the first
+ * frames of a career race, 1.7 GB free.
+ *
+ * Here every caller takes the lock, which is recursive. The strong symbol replaces libsysbase's.
+ * From nfsmw-nx's app/src/blur_small_alloc.cpp (StevensND, GPL-3.0-or-later; found in blur-nx).
+ */
+extern char *fake_heap_start, *fake_heap_end;  /* libnx: the heap's bounds */
+
+__attribute__((used)) void* _sbrk_r(struct _reent* r, ptrdiff_t incr) {
+  static char* heap_break = nullptr;
+  __malloc_lock(r);
+  if (!heap_break) {
+    heap_break = fake_heap_start;
+  }
+  char* const before = heap_break;
+  void* result = reinterpret_cast<void*>(-1);
+  if (before && before + incr <= fake_heap_end) {
+    heap_break = before + incr;
+    result = before;
+  } else {
+    r->_errno = ENOMEM;
+  }
+  __malloc_unlock(r);
+  return result;
+}
 
 /*
  * The exception handler stack is no longer declared here.
