@@ -81,5 +81,8 @@ if [ "$REGION" = collector_usa ] && [ "${ARGS_IN_REGISTERS:-on}" != off ]; then
 fi
 echo "== direct calls"
 REGION=$REGION "$PY" "$ROOT/tools/direct_calls.py"
+# Prefetches in a few loops that wait for memory. Last: it writes into the finished code, on the lines there are.
+echo "== prefetch hints"
+"$PY" "$ROOT/tools/prefetch_hints.py" "$APP/generated/default"
 echo "$REGION" > generated/REGION
 echo "done: app/generated/default ($REGION)"

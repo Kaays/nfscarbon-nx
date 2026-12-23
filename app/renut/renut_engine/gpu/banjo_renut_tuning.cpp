@@ -3924,7 +3924,7 @@ void LatchTuning() {
 REXCVAR_DEFINE_BOOL(renut_prefetch_selftest, true, "Banjo/Enhancements",
                     "Switch: one look-ahead's read where nothing is, on purpose, at the first frame (the log says whether the "
                     "exception handler took it). false: not tried; for Ryujinx, which ends the program there");
-REXCVAR_DEFINE_INT32(banjo_tlb_test_s, 40, "Banjo/Diagnostics",
+REXCVAR_DEFINE_INT32(banjo_tlb_test_s, 0, "Banjo/Diagnostics",
                      "Once, this many seconds after the first report: the TLB's cost in game memory and the NRO's code, "
                      "in the log (a few hundred ms on the render thread). Only the console's numbers mean anything. 0: never");
 

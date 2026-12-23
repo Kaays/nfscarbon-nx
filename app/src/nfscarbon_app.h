@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "nfscarbon_switch.h"
+#include "small_alloc.h"
 #if defined(NFSCARBON_DEKO3D_LAYER)
 #include "deko3d/carbon_d3d_app.h"  // the deko3d renderer at Direct3D level (nfscarbon_renderer = "deko3d")
 #endif
@@ -122,6 +123,7 @@ class NfsCarbonApp : public rex::ReXApp {
   void OnPostSetup() override {
     // Registered by the Xenos plugin; harmless (unregistered) with the native renderer.
     SetIfDefault("gpu_allow_invalid_fetch_constants", "true");
+    nfscarbon::small_alloc::Enable();
   }
 
 #if defined(NFSCARBON_DEKO3D_LAYER)

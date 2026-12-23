@@ -460,7 +460,7 @@ drew correctly (the player's videos). Open:
   | 2,000-2,400 | 29.9 | 29.2 | 29.6 |
 
   The render thread went from 38.3 to 35.9 ms a frame at 3,700 draws. 10 silent blocks, 4 of them at the first race's start.
-- **2 MB memory blocks (not measured yet)**. The guest window was never on a 2 MB boundary (`virtmemFindAslr`'s second
+- **2 MB memory blocks (commit cd410e8)**. The guest window was never on a 2 MB boundary (`virtmemFindAslr`'s second
   argument is a guard, not an alignment), so the kernel mapped all of the game's memory with 4 KB pages, and the
   Cortex-A57's TLB (1,024 entries) covered 4 MB of it. From nfsmw-nx:
   - `switch_window_blocks`: the window lined up, memory committed 2 MB at a time. The 0xE0000000 view maps 4 KB further on
@@ -469,8 +469,28 @@ drew correctly (the player's videos). Open:
   - `switch_code_blocks`, `switch_code_blocks_data`: the program's code, read-only data and data copied to where they line
     up, before anything else runs (`sdk/src/ui/switch_code_blocks.cpp`). About 100 MB more memory. Nothing may return to
     hbloader after it: every exit asks the system to close the program.
-  - The log says what happened (`[window blocks]`, `[code blocks]`), and 40 s after the start what the TLB costs
-    (`[tlb]`, `banjo_tlb_test_s`): "scattered" and "grouped" are about the same where blocks are in use.
+  - The log says what happened (`[window blocks]`, `[code blocks]`), and with `banjo_tlb_test_s` what the TLB costs
+    (`[tlb]`): "scattered" and "grouped" are about the same where blocks are in use.
+  - On the console (2026-12-23, `PGO=use`, three races, no error, the picture right to the player): the window and the code
+    are on blocks. Finding a page costs nothing now in the game's memory (22.6 ns scattered and grouped) and 0-5 ns in the
+    program; only the 0xE0000000 view still pays 33 ns. 522 MB of game memory in 49 chunks (511 in 229 before).
+
+    | draws a frame | 585086c | cd410e8 | render thread, ms |
+    |---|---|---|---|
+    | 3,400 and more | 24.8 fps | 25.6 | 35.9 -> 33.5 |
+    | 2,900-3,400 | 26.8 | 28.5 | 32.5 -> 30.5 |
+    | 2,400-2,900 | 29.5 | 29.8 | 27.4 -> 25.4 |
+
+    12 silent blocks. In the worst 10 s (23.8 fps) the preparer uses 91 % of its core and the mixer 84 %.
+- **Memory waits and copies of the game's threads (not measured yet)**, from the 13:12 samples:
+  - `app/src/effect_native.cpp`: the effect library's commit was 10 % of the executor, most of it in four loops that copy
+    float constants with every counter on the stack. Native, the function does the rest. The same memory as the console
+    build's function in an emulator, 500 random effects.
+  - `app/src/small_alloc.cpp`: C++ allocations up to 512 bytes from free lists of each thread (from nfsmw-nx); malloc was
+    about 4 % of the executor. 54 million operations on 6 threads on the PC without a fault.
+  - `tools/prefetch_hints.py`, at the end of codegen: four prefetches where the game walks lists of cold records (scenery
+    culling, model parts, draw records), about 3 % of the preparer and 4 % of the executor. On the lines there are and
+    without branches, so that the functions keep their PGO profiles.
 - **For the render thread (measured above)**:
   - An indexed draw's indices are read, widened, ranged and narrowed in one pass: the range is found where the game's thread
     copies them (`IndexRange16`), and `PrepareGeometry` checks it as it writes. A list that changed in between takes the
