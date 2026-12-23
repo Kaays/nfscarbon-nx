@@ -46,7 +46,7 @@ constexpr uint32_t kPointPacket = 0x29D0;           // 0x2380..
 // --- Private part ---
 constexpr uint32_t kCreationThreadId = 0x2A08;      // the device's setup (826FFA30) stores GetCurrentThreadId() here
 constexpr uint32_t kIsTitleProcess = 0x2A0C;        // and the process type test next to it
-constexpr uint32_t kRptrWriteback = 0x2A10;         // -> the CP read pointer (src/ring_wait_hook.cpp)
+constexpr uint32_t kRptrWriteback = 0x2A10;         // -> the CP read pointer (nobody writes it here: carbon_d3d_ring.cpp)
 constexpr uint32_t kFenceTag = 0x2A1C;              // current fence (Fence 826DB748 advances it)
 constexpr uint32_t kFenceDone = 0x2A20;             // probable: last completed fence (read next to kFenceTag)
 constexpr uint32_t kSwapFenceTag = 0x2A30;          // written by the fence paths (826DC200, 82702040); Katamari's 0x2AB0 less 0x80

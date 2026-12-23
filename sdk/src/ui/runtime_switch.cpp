@@ -92,8 +92,7 @@ u32 __nx_applet_type = AppletType_Application;
  * it (guest_memory_switch.cpp).
  *
  * Everything the port uses comes out of that heap: the guest backing (measured
- * at 506 MB), the host thread stacks (16 MB each) and Mesa, GPU memory included.
- * How much of it the GPU uses shows in Vulkan's memory budget.
+ * at 506 MB), the host thread stacks (16 MB each) and the GPU's memory.
  */
 size_t __nx_heap_size = 1024ull * 1024 * 1024;  /* see below */
 

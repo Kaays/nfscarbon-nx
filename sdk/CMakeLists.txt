@@ -43,7 +43,8 @@ else()
     option(REXGLUE_USE_VULKAN "Enable Vulkan graphics backend" ON)
 endif()
 
-if(NOT REXGLUE_USE_D3D12 AND NOT REXGLUE_USE_VULKAN)
+# Nintendo Switch: none of the SDK's own, the title brings its renderer.
+if(NOT REXGLUE_USE_D3D12 AND NOT REXGLUE_USE_VULKAN AND NOT REXGLUE_PLATFORM_SWITCH)
     message(FATAL_ERROR "At least one graphics backend must be enabled (REXGLUE_USE_D3D12 or REXGLUE_USE_VULKAN)")
 endif()
 
@@ -281,7 +282,10 @@ add_subdirectory(src/filesystem)
 add_subdirectory(src/ui)
 add_subdirectory(src/input)
 add_subdirectory(src/audio)
-add_subdirectory(src/graphics)
+if(NOT REXGLUE_PLATFORM_SWITCH)
+    # The emulated Xenos GPU. Not on Switch: it needs Vulkan or D3D12.
+    add_subdirectory(src/graphics)
+endif()
 add_subdirectory(src/system)
 add_subdirectory(src/kernel)
 if(NOT REXGLUE_PLATFORM_SWITCH)

@@ -3,13 +3,13 @@
 //
 // The world is lit by two headlights: the player's, and one of another racer. The game picks that racer anew every
 // frame: the first car of its list that is a racer, is drawn, is not hidden and has its lights on. In races the first
-// one has its hidden byte (+96) set for one frame every three seconds (the console's log, 2026-12-23), and for that frame the light is another car's, 30 to 450
-// metres away: the road and the walls around the player flash (the constants of the headlight pass, recorded on the
-// console 2026-12-18; the "random car flashing its headlights").
+// one has its hidden byte (+96) set for one frame every three seconds (the console's log, 2026-12-23), and for that
+// frame the light is another car's, 30 to 450 metres away: the road and the walls around the player flash (the
+// constants of the headlight pass, recorded on the console 2026-12-18; the "random car flashing its headlights").
 //
 // Here the choice is taken over when it has lasted kSettle frames. Until then the headlight stays with the car it had,
 // where that car is now, or, if the car has left the list, where it was. The renderer of v1.x did this on the shaders'
-// constants (carbon_gpu_headlight_guard); this is where the light comes from, so no shader has to be known.
+// constants; this is where the light comes from, so no shader has to be known.
 //
 // Not a hook: tools/prefetch_hints.py puts the call into the recompiled function, between the choice and its use, where
 // its instructions are the same in every edition.

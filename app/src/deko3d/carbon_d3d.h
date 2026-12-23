@@ -2,8 +2,7 @@
 // nfscarbon-nx: Carbon's layer for the deko3d renderer at Direct3D level (docs/deko3d-port.md, "Carbon's layer").
 //
 // The model is nfsmw-nx's src/nfsmw_motor (StevensND, GPL-3.0), on which this layer is based: Carbon's own D3D keeps
-// running and its setters keep the device; only what talks to the GPU is replaced. Built only with NFSCARBON_DEKO3D,
-// active only when the renderer is chosen (nfscarbon_renderer = "deko3d"); otherwise every hook runs the original.
+// running and its setters keep the device; only what talks to the GPU is replaced.
 //
 // Addresses are the USA image's; tools/region_sources.py translates them for each edition.
 #pragma once
@@ -21,7 +20,7 @@ namespace nfscarbon::d3d {
 
 using renut::gpu::GuestPtr;
 
-// nfscarbon_renderer == "deko3d", read once (the choice holds for the whole session).
+// Always true: there is one renderer. Kept for the recorded PGO profile (src/nfscarbon_switch.cpp).
 bool Active();
 // The renderer is up and not shutting down.
 bool Ready();
@@ -71,7 +70,7 @@ inline void WriteGuest32(u32 va, u32 value) {
   if (auto *p = GuestPtr<be_u32>(va)) *p = value;
 }
 
-// CBlocker_Check's step with this renderer (src/ring_wait_hook.cpp hands over to it): runs the callbacks that are due
+// CBlocker_Check's step with this renderer (hooked in carbon_d3d_ring.cpp): runs the callbacks that are due
 // and waits up to 2 ms for the render thread to complete something. Returns whether the caller keeps waiting.
 // `caller` is the return address of the wait loop (its log line; 2026-12-21 first boot: the game stopped after one frame).
 bool WaitStep(uint32_t caller, uint32_t blocker);

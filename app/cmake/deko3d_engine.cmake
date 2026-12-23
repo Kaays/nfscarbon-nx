@@ -1,11 +1,10 @@
-# nfscarbon-nx: the deko3d renderer at Direct3D level linked into the NRO (DEKO3D=on; docs/deko3d-port.md). After
+# nfscarbon-nx: the deko3d renderer at Direct3D level linked into the NRO (docs/deko3d-port.md). After
 # nfsmw-nx's cmake/banjo_renut_gpu.cmake (StevensND, GPL-3.0): the engine of renut_nx_ultimate_base (app/renut) as an
 # OBJECT library, with Carbon's layer (src/deko3d) in it. An OBJECT library, not a static one: the layer's hooks replace
 # the generated code's weak sub_X definitions, and a static archive's members are only pulled in for undefined
 # symbols, so the hooks would silently not be linked.
 #
-# Included by app/CMakeLists.txt after the nfscarbon target exists, only on the Switch with NFSCARBON_DEKO3D. The
-# renderer is chosen at boot (nfscarbon_renderer = "deko3d"); the current renderer stays the default.
+# Included by app/CMakeLists.txt after the nfscarbon target exists.
 
 set(NFSCARBON_RENUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/renut")
 set(NFSCARBON_DEKO3D_TOOLS "${CMAKE_CURRENT_SOURCE_DIR}/../out/deko3d_tools")
@@ -97,7 +96,7 @@ target_link_libraries(nfscarbon_deko3d PRIVATE rex::runtime)
 target_include_directories(nfscarbon_deko3d PRIVATE $<TARGET_PROPERTY:imgui,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_definitions(nfscarbon_deko3d PRIVATE
     NFSCARBON_MOTOR RENUT_GAME_D3D KATAMARI_RENUT_HOOKS=0 BANJO_DEKO3D=1
-    # deko3d only: the engine does not try a Vulkan device of its own (the native renderer's NVK stays its own).
+    # deko3d only: there is no Vulkan driver to try.
     BANJO_SWITCH_NO_VULKAN=1
     # The engine's diagnostic censuses compiled out, as nfsmw-nx's renderer (BANJO_SWITCH_DIAG_CENSUS off): checks on
     # every draw for logs nobody reads here.
@@ -124,6 +123,4 @@ endif()
 renut_gpu_setup(nfscarbon_deko3d)
 
 target_link_libraries(nfscarbon PRIVATE nfscarbon_deko3d)
-# The app's side (src/nfscarbon_app.h, src/nfscarbon_switch.cpp, src/ring_wait_hook.cpp) with the renderer.
-target_compile_definitions(nfscarbon PRIVATE NFSCARBON_DEKO3D_LAYER=1)
-message(STATUS "nfscarbon: deko3d renderer at Direct3D level linked in (nfscarbon_renderer = \"deko3d\" to use it)")
+message(STATUS "nfscarbon: deko3d renderer at Direct3D level linked in")

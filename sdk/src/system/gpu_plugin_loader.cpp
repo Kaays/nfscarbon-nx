@@ -55,39 +55,12 @@ std::vector<platform::DynamicLibrary>& LoadedPlugins() {
 }  // namespace
 
 #if REX_PLATFORM_SWITCH
-}  // namespace rex::system
 
-// A NRO cannot load code at run time: rexgpu-xenos is linked into the
-// executable, and its plugin_main.cpp entry points are called directly.
-extern "C" uint32_t rex_gpu_abi_version(void);
-extern "C" rex::system::IGraphicsSystem* rex_gpu_create(uint32_t abi_version,
-                                                         const rex::system::GpuCreateInfo* info);
-
-namespace rex::system {
-
-std::unique_ptr<IGraphicsSystem> LoadGpuPlugin(std::string_view name, std::string_view backend) {
-  if (name != "xenos") {
-    REXSYS_ERROR("GPU plugin '{}' is not linked into this executable (only 'xenos' is)", name);
-    return nullptr;
-  }
-  uint32_t plugin_abi = rex_gpu_abi_version();
-  if (plugin_abi != kGpuPluginAbiVersion) {
-    REXSYS_ERROR("GPU plugin '{}' has ABI version {}, host expects {}", name, plugin_abi,
-                 kGpuPluginAbiVersion);
-    return nullptr;
-  }
-  std::string backend_str(backend);
-  GpuCreateInfo info{};
-  info.struct_size = sizeof(GpuCreateInfo);
-  info.backend = backend_str.c_str();
-  IGraphicsSystem* graphics_system = rex_gpu_create(kGpuPluginAbiVersion, &info);
-  if (!graphics_system) {
-    REXSYS_ERROR("GPU plugin '{}' factory returned no graphics system (backend '{}')", name,
-                 backend_str);
-    return nullptr;
-  }
-  REXSYS_DEBUG("GPU plugin '{}' linked statically", name);
-  return std::unique_ptr<IGraphicsSystem>(graphics_system);
+// A NRO cannot load code at run time, and no GPU emulation is linked in: the title sets
+// RuntimeConfig::graphics itself (ReXApp::OnPreSetup).
+std::unique_ptr<IGraphicsSystem> LoadGpuPlugin(std::string_view name, std::string_view) {
+  REXSYS_ERROR("GPU plugin '{}': there are none on this platform", name);
+  return nullptr;
 }
 
 #else

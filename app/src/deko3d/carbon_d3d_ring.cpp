@@ -12,7 +12,7 @@
 //   3. InsertCallback 826DC320: the packet is written (into the unread ring) and fn(ctx) is queued for when the render
 //      thread gets there (guest/callbacks.h), except EndTiling's worker callback, which only takes deferred tiling
 //      blocks the GPU would replay (nobody replays them: the renderer draws the scene once).
-//   4. CBlocker_Check 826E0250 (src/ring_wait_hook.cpp owns the hook): WaitStep, below.
+//   4. CBlocker_Check 826E0250, the step of every wait of the D3D: WaitStep, below.
 //   5. Swap 826E3A28: the original (counts, fences, VdSwap's packets), then the frame to the render thread, which
 //      presents it.
 //   6. SyncToPresentationInterval 826E3510: the game's thread waits for the vblanks the GPU would have waited for,
@@ -43,10 +43,10 @@
 #include "renut_engine/gpu/render/textures.h"
 #include "renut_engine/perf/frame_stats.h"
 
-REXCVAR_DECLARE(int32_t, carbon_gpu_fps_cap);  // renderer.cpp; nfscarbon.toml
+REXCVAR_DECLARE(int32_t, carbon_gpu_fps_cap);  // src/guest_gpu.cpp; nfscarbon.toml
 
 namespace nfscarbon::switch_port {
-bool Deko3dRendererActive();  // src/nfscarbon_switch.cpp: nfscarbon_renderer == "deko3d"
+bool Deko3dRendererActive();  // src/nfscarbon_switch.cpp: always true (see there why it is still asked)
 }  // namespace nfscarbon::switch_port
 
 using namespace renut::gpu;
@@ -130,11 +130,10 @@ constexpr u32 kLastFlipVblank = 0x3F34;  // the vblank the last frame was (or wi
 thread_local u32 t_present_param = 0;
 thread_local bool t_present_seen = false;
 
-// The frame rate limit (carbon_gpu_fps_cap, read every frame), as the default renderer holds it
-// (renderer.cpp's frame rate cap): the game thread waits at Swap for its frame's time; a frame more than two periods
-// late starts over from now without waiting. The default renderer's own cap is never reached in this mode (the
-// guest-only graphics system's vblank runs at 1 kHz for it), so without this the menus ran at 60 at every setting.
-// The wait is counted as the frame limiter's (frame_stats source 3).
+// The frame rate limit (carbon_gpu_fps_cap, read every frame): the game thread waits at Swap for its frame's time; a
+// frame more than two periods late starts over from now without waiting. The guest's vblank runs at 1 kHz
+// (src/guest_gpu.cpp), so without this the menus ran at 60 at every setting. The wait is counted as the frame
+// limiter's (frame_stats source 3).
 void LimitFrameRate() {
   const int32_t cap = REXCVAR_GET(carbon_gpu_fps_cap);
   static double next = 0.0;  // the game's one drawing thread
@@ -302,4 +301,10 @@ extern "C" REX_FUNC(sub_826E3A28) {
     banjo::display_sync::NotePresented(swap);
   });
   RunReadyCallbacks();
+}
+
+// bool CBlocker_Check(blocker r3) [826E0250]: one step of every wait of the game's D3D (ring space, fences). The
+// original spins, rereading the GPU's read pointer; nobody reads the ring here, so the step is WaitStep's.
+extern "C" REX_FUNC(sub_826E0250) {
+  ctx.r3.u64 = WaitStep(uint32_t(ctx.lr), ctx.r3.u32) ? 1 : 0;
 }

@@ -1,18 +1,23 @@
 #!/bin/bash
 # Builds app/out/switch-<region>/nfscarbon.nro (Linux / macOS / MSYS2).
 #
-#   tools/build.sh /path/to/mesa-sdk/opt/devkitpro/portlibs/switch [jobs]
-#   REGION=pal tools/build.sh ...   (edition; default usa. Builds in app/out/switch-<region>,
-#                                     PGO profile in pgo_<region>/)
+#   tools/build.sh [jobs]        (parallel jobs, 4 by default)
+#   REGION=pal tools/build.sh    (edition; default usa. Builds in app/out/switch-<region>, PGO profile in pgo_<region>/)
+#   PGO=generate|use|off tools/build.sh    (not given: what the build folder already has)
 #
-# Needs devkitPro (DEVKITPRO, default /opt/devkitpro), CMake 3.25+, Ninja, the generated code
-# (tools/codegen.sh) and the NVK SDK built with mesa/mesa-switch-nfsmw.patch (mesa/README.md).
+# Needs devkitPro (DEVKITPRO, default /opt/devkitpro), CMake 3.25+, Ninja, the generated code (tools/codegen.sh) and the
+# shader tools (tools/deko3d_tools.sh, once).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-MESA=${1:?usage: tools/build.sh <mesa sdk>/opt/devkitpro/portlibs/switch [jobs]}
-# Absolute, so the path CMake keeps does not depend on the folder the build was started from.
-MESA=$(cd "$MESA" && pwd)
-JOBS=${2:-4}
+if [ $# -gt 0 ] && ! [[ $1 =~ ^[0-9]+$ ]]; then
+  echo "note: $1 is not needed any more (the Mesa driver is gone): tools/build.sh [jobs]"
+  shift
+fi
+JOBS=${1:-4}
+if [ ! -x "$ROOT/out/deko3d_tools/uam-build/uam" ]; then
+  echo "no shader tools in out/deko3d_tools: run bash tools/deko3d_tools.sh first" >&2
+  exit 1
+fi
 REGION=${REGION:-usa}
 OUT=$ROOT/app/out/switch-$REGION
 GEN_REGION=$(cat "$ROOT/app/generated/REGION" 2>/dev/null || echo "?")
@@ -47,7 +52,7 @@ fi
 if [ ! -f "$OUT/CMakeCache.txt" ]; then
   cmake -S "$ROOT/app" -B "$OUT" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$ROOT/tools/switch/cmake/switch-devkitA64.cmake" \
-    -DREXSDK_DIR="$ROOT/sdk" -DREXGLUE_SWITCH_NVK_SDK="$MESA" -DNFSCARBON_REGION="$REGION"
+    -DREXSDK_DIR="$ROOT/sdk" -DNFSCARBON_REGION="$REGION"
 fi
 # PGO=generate | use | off (empty keeps what the build folder already has). See app/CMakeLists.txt.
 if [ -n "${PGO:-}" ]; then
@@ -57,12 +62,6 @@ if [ -n "${PGO:-}" ]; then
     exit 1
   fi
   cmake -S "$ROOT/app" -B "$OUT" -DNFSCARBON_PGO="$PGO" >/dev/null
-fi
-# DEKO3D=on | off (empty keeps what the build folder already has): the deko3d renderer's parts, work in progress
-# (docs/deko3d-port.md, deko3d branch). Off by default.
-if [ -n "${DEKO3D:-}" ]; then
-  if [ "$DEKO3D" = on ]; then DEKO3D_FLAG=ON; else DEKO3D_FLAG=OFF; fi
-  cmake -S "$ROOT/app" -B "$OUT" -DNFSCARBON_DEKO3D="$DEKO3D_FLAG" >/dev/null
 fi
 start=$(date +%s)
 cmake --build "$OUT" -j "$JOBS"

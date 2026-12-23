@@ -3,66 +3,24 @@
 # Copy it next to the NRO: sdmc:/switch/nfscarbon-nx/nfscarbon.toml
 # Command-line arguments take precedence over this file.
 
-# --- Renderer ---------------------------------------------------------------
-# "carbon": native Vulkan renderer from nfs-carbon-recomp (reads the game's GPU
-#           command ring and draws it directly on NVK).
-# "xenos":  the SDK's Xenos GPU emulation. Much slower; only to compare images.
-nfscarbon_renderer = "carbon"
+# --- Picture and speed ------------------------------------------------------
+# The game is drawn at its own 1280x720 by the deko3d renderer. More settings come with the in-game menu.
 
-# Frame rate cap applied when the game presents (0 = none). Carbon targets 30
-# on the Xbox 360; the Switch's three 1 GHz cores will not hold more for now.
+# Frame rate cap (0 = none). Carbon runs at 30 on the Xbox 360.
 carbon_gpu_fps_cap = 30
 
-# Guest vblank interrupts at the screen's 60 Hz (true) or at 1 kHz (false). The game
-# waits for a vblank after each frame: at 60 Hz a frame just over 16.7 ms waits until
-# 33.3 ms, so races sat at 30 with any FPS Limit and heavy scenes dropped from ~28
-# to 20. false leaves the pacing to carbon_gpu_fps_cap.
+# Guest vblank interrupts at the screen's 60 Hz (true) or at 1 kHz (false). The game waits for a vblank after each
+# frame: at 60 Hz a frame just over 16.7 ms waits until 33.3 ms, and one just over 33.3 ms until 50. false leaves the
+# pacing to carbon_gpu_fps_cap.
 carbon_gpu_vsync = false
 
-# Render resolution in percent of the game's 1280x720 (handheld: 100). 50 = 360p,
-# 67 = 480p, 75 = 540p, 100 = 720p, 150 = 1080p (drawn at 1080p, shown at 720p).
-# Takes effect at the next start.
-carbon_gpu_render_scale = 100
-
-# Car reflection cube faces redrawn per frame (6 = all, 0 = none). Below 6 saves
-# draws, but the car windows show a stale reflection: in in-car cutscenes (boss
-# confrontations, Neville's garage) the people behind the glass disappear.
-carbon_gpu_reflection_faces = 6
-
-# Rear-view mirror and the boss picture-in-picture box at half rate (choppy box).
-carbon_gpu_mirror_half_rate = false
-
-# The game's speed blur: the picture blurs with speed and the NOS. false = always
-# sharp (no frame rate change: only the final blend is left out).
-carbon_gpu_motion_blur = true
-
-# Edge smoothing on the finished frame (about 1 ms per frame at 720p).
-carbon_gpu_antialiasing = false
-
-# Anisotropic filtering cap for the game's textures (1 = off, 2, 4, 8, 16): the road
-# far ahead gets sharper, at the cost of texture reads.
-carbon_gpu_max_anisotropy = 4
-
-# Skip a resolve when it would copy the same contents again (false = always copy).
-carbon_gpu_skip_redundant_resolves = false
-
-# Persistent vertex buffer cache. 256 MiB is not filled in Race Wars (peak ~230);
-# at 128 it filled up and started over in crowded races.
-carbon_gpu_vertex_arena_mb = 256
-
 # Scene detail (1.0 = the game's own). Below 1, small far objects drop out and lower
-# levels of detail start sooner: fewer draws in crowded scenes (Full 1.0 costs 2-3 FPS there).
+# levels of detail start sooner: fewer draws in crowded scenes.
 nfscarbon_lod_bias = 0.6
 
-# The 3-second command processor log line costs SD card writes.
-carbon_gpu_watchdog = false
-
-# Retail render mode 2 for the scene: one tile and no MSAA instead of the
-# Xbox 360's predicated tiling, which replays the whole scene per tile. Same
-# idea that gave nfsmw-nx most of its frame rate. Off until checked in game;
-# if it is wrong the hooks find the code does not match and leave it alone.
-carbon_single_pass = false
-carbon_scene_resolution = "1280x720"
+# In races the game moves the second headlight to another car for one frame every 3 seconds, which lights up the road
+# like a flash. true keeps it with its car.
+nfscarbon_headlight_hold = true
 
 # --- Switch -----------------------------------------------------------------
 # GPU MHz asked from the system in handheld mode. 460.8 MHz is an official
@@ -88,17 +46,7 @@ switch_code_blocks_data = true
 nfscarbon_switch_saltynx = true
 nfscarbon_switch_reverse_clocks = false
 
-# Mesa's own on-disk shader cache. The renderer already keeps its pipeline
-# cache in cache/carbon_gpu, so this would be a second copy on the SD card.
-nfscarbon_mesa_disk_cache = false
-# Extra Mesa/NVK variables, "VARIABLE=value;VARIABLE=value".
-nfscarbon_mesa_env = ""
-
 # --- Game -------------------------------------------------------------------
-# The game's D3D sleeps instead of spinning while it waits for ring space.
-nfscarbon_ring_wait = true
-nfscarbon_ring_wait_max_us = 1000
-
 # Guest page zero readable and writable. The game has assert traps that store to
 # address 0 when a pointer it expects is null (a police chase after a territory
 # race crashed on one: USA 0x825462A8, Europe 0x82546560). Protected, that

@@ -4,7 +4,7 @@
 #   bash tools/deko3d_game_shaders.sh <folder of shader containers>
 #
 # The folder holds {vs,ps}_<xxh3>.bin containers: for now the ones the game captured on the console
-# (sdmc:/switch/nfscarbon-nx/shader_capture/, written by a run with nfscarbon_renderer = "deko3d"); later every
+# (sdmc:/switch/nfscarbon-nx/shader_capture/); later every
 # container of the game's files. The chain, as nfsmw-nx's:
 #   1. XenosRecomp (app/thirdparty/reblue-XenosRecomp, Renut's form) translates each container: the shader table
 #      (shader_cache.cpp) and one SPIR-V per shader;
@@ -13,7 +13,7 @@
 #   3. tools/deko3d_shader_package.py: deko3d_glsl.bin (each shader's GLSL compressed alone with a shared dictionary);
 #   4. tools/deko3d_shader_table.py: the table without the SPIR-V, built into the NRO by app/cmake/deko3d_engine.cmake.
 # Output in out/deko3d_game_shaders/: sd/deko3d_glsl.bin (copy it beside the NRO, sdmc:/switch/nfscarbon-nx/) and
-# shader_cache_switch.cpp (the next DEKO3D=on build takes it). Both are made from the game's data: never commit or
+# shader_cache_switch.cpp (the next build takes it). Both are made from the game's data: never commit or
 # distribute them.
 #
 # Needs: tools/deko3d_tools.sh run once (DXC, SPIRV-Cross, uam), Clang (XenosRecomp's code needs it), zstd and Python 3.
@@ -63,5 +63,5 @@ rm -f "$OUT/sd/deko3d_glsl_switch.cpp"  # the package goes beside the NRO, not i
 python3 "$ROOT/tools/deko3d_shader_table.py" "$OUT/shader_cache.cpp" "$OUT/shader_cache_switch.cpp"
 
 echo
-echo "Done. Copy $OUT/sd/deko3d_glsl.bin to sdmc:/switch/nfscarbon-nx/ and build with DEKO3D=on (the table is built in)."
+echo "Done. Copy $OUT/sd/deko3d_glsl.bin to sdmc:/switch/nfscarbon-nx/ and run tools/build.sh (the table is built in)."
 echo "Game data: never commit or distribute what is in $OUT."

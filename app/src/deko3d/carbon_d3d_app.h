@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // nfscarbon-nx: the deko3d renderer at Direct3D level, from the app's side (src/nfscarbon_app.h). After nfsmw-nx's
-// nfsmw_deko3d_d3d_app.h (StevensND, GPL-3.0). Only in builds with the renderer (NFSCARBON_DEKO3D_LAYER).
+// nfsmw_deko3d_d3d_app.h (StevensND, GPL-3.0).
 #pragma once
 
 #include <functional>

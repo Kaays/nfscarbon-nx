@@ -3,14 +3,12 @@
 # Based on skate3recomp-nx's toolchain, which builds a ReXGlue title for Switch.
 # Differences, and why:
 #   - The SDK's own CMake handles the Switch specifics once REXGLUE_PLATFORM_SWITCH
-#     is set (switch_compat headers, static runtime, NVK, NRO packaging); this
-#     file only picks the compiler, flags and linker specs.
-#   - The static NVK driver comes from the Mesa Horizon SDK
-#     (REXGLUE_SWITCH_NVK_SDK).
+#     is set (switch_compat headers, static runtime, NRO packaging); this file
+#     only picks the compiler, flags and linker specs.
+#   - No Vulkan driver: the game is drawn with deko3d.
 #
 # Usage:
-#   cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=<this file> \
-#         -DREXGLUE_SWITCH_NVK_SDK=<mesa-...-horizon-sdk>/opt/devkitpro/portlibs/switch ...
+#   cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=<this file> ...
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_VERSION 1)
@@ -20,7 +18,7 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(REXGLUE_PLATFORM_SWITCH ON CACHE BOOL "Build rexglue for Nintendo Switch/libnx")
 set(REXGLUE_ENABLE_TRACY OFF CACHE BOOL "Tracy is unavailable on Switch" FORCE)
 set(REXGLUE_ENABLE_PERF_COUNTERS OFF CACHE BOOL "No perf counters on Switch" FORCE)
-set(REXGLUE_USE_VULKAN ON CACHE BOOL "NVK" FORCE)
+set(REXGLUE_USE_VULKAN OFF CACHE BOOL "No Vulkan driver on Switch (deko3d)" FORCE)
 set(REXGLUE_USE_D3D12 OFF CACHE BOOL "No D3D12 on Switch" FORCE)
 
 if(NOT DEFINED DEVKITPRO)
@@ -78,8 +76,8 @@ string(REPLACE
     "${_SWITCH_SPECS_CONTENT}")
 set(_SWITCH_SPECS_CONFIGURED "${CMAKE_BINARY_DIR}/switch.specs")
 file(WRITE "${_SWITCH_SPECS_CONFIGURED}" "${_SWITCH_SPECS_CONTENT}")
-# --allow-multiple-definition: NVK's Rust static libraries each bundle the Rust
-# runtime.
+# --allow-multiple-definition: libraries that the SDK and the renderer each bring
+# (xxHash, ...) may define the same function twice.
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-specs=${_SWITCH_SPECS_CONFIGURED} -Wl,--gc-sections -Wl,--allow-multiple-definition -Wl,--no-relax")
 set(CMAKE_DL_LIBS "")
 

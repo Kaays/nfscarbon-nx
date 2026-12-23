@@ -3,8 +3,8 @@
 //
 // Based on nfs-carbon-recomp/src/nfscarbon_app.h (Sampreeth004) with the
 // Switch parts of nfsmw-nx/app/src/nfsmw_app.h (StevensND): where the game
-// files and saves are found next to the NRO, and the native renderer installed
-// as config.graphics, because an NRO cannot load GPU plugins at run time.
+// files and saves are found next to the NRO, and the deko3d renderer's start
+// and stop.
 
 #pragma once
 
@@ -20,12 +20,11 @@
 #include <string>
 #include <vector>
 
+#include "deko3d/carbon_d3d_app.h"  // the deko3d renderer at Direct3D level
 #include "frustum_native.h"
+#include "guest_gpu.h"
 #include "nfscarbon_switch.h"
 #include "small_alloc.h"
-#if defined(NFSCARBON_DEKO3D_LAYER)
-#include "deko3d/carbon_d3d_app.h"  // the deko3d renderer at Direct3D level (nfscarbon_renderer = "deko3d")
-#endif
 
 // achievement_names.cpp: achievements/names.toml for store apps (PortZone).
 void NfsCarbonWriteAchievementNames(rex::Runtime* runtime);
@@ -56,10 +55,6 @@ class NfsCarbonApp : public rex::ReXApp {
     std::error_code ec;
     const std::filesystem::path exe_dir = rex::filesystem::GetExecutableFolder();
     std::vector<std::filesystem::path> folders = {exe_dir / "game_root", exe_dir / "game"};
-#if !REX_PLATFORM_SWITCH
-    folders.push_back(std::filesystem::current_path(ec) / "game");
-    folders.push_back((exe_dir / ".." / ".." / ".." / "game").lexically_normal());
-#endif
     for (const auto& folder : folders) {
       if (std::filesystem::is_directory(folder / "NFS", ec) ||
           std::filesystem::is_regular_file(folder / "default.xex", ec)) {
@@ -89,60 +84,30 @@ class NfsCarbonApp : public rex::ReXApp {
   }
 
   void OnPreSetup(rex::RuntimeConfig& config) override {
-    if (nfscarbon::switch_port::NativeRendererActive()) {
-#if defined(NFSCARBON_STATIC_RENDERER)
-      // Switch: linked in, created directly. ReXApp only loads a GPU plugin
-      // when config.graphics is empty.
-      config.graphics = nfscarbon::switch_port::CreateNativeRenderer();
-#else
-      if (config.gpu_plugin.empty()) {
-        config.gpu_plugin = "carbon";
-      }
-#endif
-    } else if (config.gpu_plugin.empty()) {
-      config.gpu_plugin = "xenos";
-    }
+    // The GPU's registers and vblank only: the deko3d renderer draws and presents.
+    config.graphics = nfscarbon::CreateGuestGpu();
   }
 
   void OnPostInitLogging() override {
-    // The toml has been read; Vulkan is created later, in SetupPresentation.
+    // The toml has been read; the renderer is created later, in OnFinalizePaths.
     nfscarbon::switch_port::ApplyEarlySettings();
-    if (!nfscarbon::switch_port::NativeRendererActive()) {
-      SetIfDefault("gpu_plugin", "xenos");
-    }
-#if REX_PLATFORM_SWITCH && defined(NFSCARBON_DEKO3D_LAYER)
-    if (nfscarbon::switch_port::Deko3dRendererActive()) {
-      SetIfDefault("audio_threads_avoid_core", "1");  // the render thread's
-    }
-#endif
-#if !REX_PLATFORM_SWITCH
-    // Keyboard and mouse besides the gamepad; the Switch has neither.
-    SetIfDefault("mnk_mode", "true");
-#endif
+    SetIfDefault("audio_threads_avoid_core", "1");  // the render thread's
   }
 
   void OnPostSetup() override {
-    // Registered by the Xenos plugin; harmless (unregistered) with the native renderer.
-    SetIfDefault("gpu_allow_invalid_fetch_constants", "true");
     nfscarbon::small_alloc::Enable();
     nfscarbon::frustum_native::Enable();
   }
 
-#if defined(NFSCARBON_DEKO3D_LAYER)
   // The deko3d renderer at Direct3D level (docs/deko3d-port.md), as nfsmw-nx starts it: its drawer for the SDK's
-  // menus (the native graphics system has no presenter in that mode), its device before the game starts, its window
-  // size, its stop.
+  // menus (the graphics system has no presenter), its device before the game starts, its window size, its stop.
   std::unique_ptr<rex::ui::ImmediateDrawer> OnCreateImmediateDrawer() override {
-    if (nfscarbon::switch_port::Deko3dRendererActive()) {
-      return nfscarbon::deko3d_app::CreateDrawer();
-    }
-    return rex::ReXApp::OnCreateImmediateDrawer();
+    return nfscarbon::deko3d_app::CreateDrawer();
   }
 
   std::optional<rex::PathConfig> OnFinalizePaths(const rex::PathConfig& defaults,
                                                  std::function<void(rex::PathConfig)> resume) override {
-    if (nfscarbon::switch_port::Deko3dRendererActive() &&
-        !nfscarbon::deko3d_app::Start(app_context(), [this] { return imgui_drawer(); })) {
+    if (!nfscarbon::deko3d_app::Start(app_context(), [this] { return imgui_drawer(); })) {
       REXLOG_ERROR("[deko3d_d3d] The deko3d renderer could not create its graphics device");
     }
     return rex::ReXApp::OnFinalizePaths(defaults, std::move(resume));
@@ -150,17 +115,10 @@ class NfsCarbonApp : public rex::ReXApp {
 
   void OnWindowPixelSizeChanged(uint32_t pixel_width, uint32_t pixel_height) override {
     rex::ReXApp::OnWindowPixelSizeChanged(pixel_width, pixel_height);
-    if (nfscarbon::switch_port::Deko3dRendererActive()) {
-      nfscarbon::deko3d_app::Resize();
-    }
+    nfscarbon::deko3d_app::Resize();
   }
 
-  void OnShutdown() override {
-    if (nfscarbon::switch_port::Deko3dRendererActive()) {
-      nfscarbon::deko3d_app::Stop();
-    }
-  }
-#endif
+  void OnShutdown() override { nfscarbon::deko3d_app::Stop(); }
 
   void OnPostLaunchModule(rex::system::XThread* thread) override {
     (void)thread;

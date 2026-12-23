@@ -2,7 +2,7 @@
 # Code generation and build for every edition whose game is extracted, one after the other, with a
 # short report of what each edition got (hooks mapped, hook sources left out, PGO, build result).
 #
-#   tools/all_regions.sh /path/to/mesa-sdk/opt/devkitpro/portlibs/switch [jobs]
+#   tools/all_regions.sh [jobs]
 #   REGIONS="usa fr" tools/all_regions.sh ...   (only these editions)
 #
 # Order: usa first (the other editions find the USA hook addresses in its image), collector_pal last
@@ -13,8 +13,7 @@
 # out/regions/<region>/nfscarbon.nro.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-MESA=${1:?usage: tools/all_regions.sh <mesa sdk>/opt/devkitpro/portlibs/switch [jobs]}
-JOBS=${2:-4}
+JOBS=${1:-4}
 REGIONS=${REGIONS:-"usa pal2 pal fr it de es collector_usa collector_pal"}
 DEST=$ROOT/out/regions
 mkdir -p "$DEST"
@@ -35,7 +34,7 @@ for r in $REGIONS; do
   pgo=off
   ls "$ROOT"/pgo_$r/*.gcda >/dev/null 2>&1 && pgo=use
   echo "== $r: build (PGO $pgo)"
-  if REGION=$r PGO=$pgo bash "$ROOT/tools/build.sh" "$MESA" "$JOBS" >> "$log" 2>&1; then
+  if REGION=$r PGO=$pgo bash "$ROOT/tools/build.sh" "$JOBS" >> "$log" 2>&1; then
     mkdir -p "$DEST/$r"
     cp "$ROOT/app/out/switch-$r/nfscarbon.nro" "$DEST/$r/nfscarbon.nro"
     result="built"

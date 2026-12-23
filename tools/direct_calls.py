@@ -7,8 +7,8 @@ src/ can replace it at link time. The price is that no call to sub_X can be
 inlined. For functions nobody hooks, calling __imp__sub_X is the same code and
 lets clang inline it (within a file, or across files with ThinLTO).
 
-Hooked functions keep their sub_X calls: any sub_8XXXXXXX named in app/src/,
-app/renderer/ or a .toml file of app/ counts as hooked. nfscarbon_init.cpp (the dispatch
+Hooked functions keep their sub_X calls: any sub_8XXXXXXX named in app/src/
+or a .toml file of app/ counts as hooked. nfscarbon_init.cpp (the dispatch
 table for indirect calls) is never touched, so indirect calls still see hooks.
 
 Run after every codegen (the generated folder is not in git):
@@ -28,7 +28,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "app"
 GEN = ROOT / "generated" / "default"
-HOOK_SOURCES = [ROOT / "src", ROOT / "renderer"]
+HOOK_SOURCES = [ROOT / "src"]
 
 NAME = re.compile(r"\bsub_(8[0-9A-Fa-f]{7})\b")
 # Game functions and the PowerPC register save/restore helpers.

@@ -3,8 +3,6 @@
 // the app and SDK that carry it and this port does not have. After nfsmw-nx's src/nfsmw_motor/compat_app.cpp
 // (StevensND, GPL-3.0), which does the same for Most Wanted; the SDK functions are this SDK's equivalents of nfsmw-nx's
 // (sdk/src/core/threading_switch.cpp, sdk/src/ui/switch_perf.cpp there), or nothing where this SDK has no such feature.
-//
-// Built only with the renderer (NFSCARBON_DEKO3D_LAYER). None of it runs with the current renderer.
 #include <atomic>
 #include <cstdint>
 #include <string>
