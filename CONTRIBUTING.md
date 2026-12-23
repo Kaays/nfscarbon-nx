@@ -16,10 +16,9 @@ Thanks for looking. Any help is welcome: code, measurements on a console, or a r
 
 | What | How |
 |---|---|
-| Per-frame renderer stats | `nfscarbon_*.log`: one block every 5 s (fps, draws, uploads, GPU time per pass) |
-| Renderer CPU per phase | `carbon_gpu_draw_profile = true` in `nfscarbon.toml` |
+| Renderer stats | `nfscarbon_*.log`: a report every 10 s (fps by draws a frame, draws, uploads, GPU time) |
 | CPU per thread, audio, fences | `logs/rex/rex_perfil.log`, every 10 s |
-| Where each thread spends its time | empty file `logs/rex/perfil_pilas.flag`, then `python3 tools/symbolize_profile.py rex_perfil.log app/out/switch/nfscarbon` |
+| Where each thread spends its time | empty file `logs/rex/perfil_pilas.flag`, then `python3 tools/symbolize_profile.py rex_perfil.log app/out/switch-usa/nfscarbon` |
 | Indirect calls the analysis missed | `unregistered_targets.txt` next to the NRO |
 | Crashes | `logs/rex/rex_crash.log` and `sdmc:/atmosphere/crash_reports/` |
 

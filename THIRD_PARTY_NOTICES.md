@@ -7,16 +7,16 @@ repository derived from it.
 
 | Project | Used for | License |
 |---|---|---|
-| [nfs-carbon-recomp](https://github.com/Sampreeth004/nfs-carbon-recomp) by Sampreeth004 | Need for Speed: Carbon's recompilation: `app/nfscarbon_manifest.toml`, the hooks in `app/src`, the native renderer in `app/renderer`, `tools/direct_calls.py`, `tools/find_fingerprints.py`, `docs/carbon/` | No license file; its renderer is derived from GPL-3.0 code (nfsmw-nx, nfsmw-android) |
-| [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) by StevensND | The Switch port this one is based on: `sdk/` (Horizon layer; later `sdk/src/ui/switch_code_blocks.cpp` and the 2 MB alignment and latency test in `sdk/src/core/guest_memory_switch.cpp`, which its authors credit to the kameo-nx and Torchlight ports), `app/src/small_alloc.cpp` (from its `blur_small_alloc.cpp`), `mesa/`, `tools/switch`, `tools/fetch_thirdparty.py`, `tools/fase1_extraer.py`, parts of `app/src`, `tools/args_in_registers/args_in_registers.*` (from its SDK) | GPL-3.0 (SDK changes BSD-3-Clause, Mesa patch MIT) |
+| [nfs-carbon-recomp](https://github.com/Sampreeth004/nfs-carbon-recomp) by Sampreeth004 | Need for Speed: Carbon's recompilation: `app/nfscarbon_manifest.toml`, hooks in `app/src`, `app/src/guest_gpu.cpp` (from its renderer's `gpu_system.cpp`), `tools/direct_calls.py`, `tools/find_fingerprints.py`. Its Vulkan renderer drew the game up to v1.1.0 and is no longer in the tree | No license file; its renderer is derived from GPL-3.0 code (nfsmw-nx, nfsmw-android) |
+| [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) by StevensND | The Switch port this one is based on: `sdk/` (Horizon layer; later `sdk/src/ui/switch_code_blocks.cpp` and the 2 MB alignment and latency test in `sdk/src/core/guest_memory_switch.cpp`, which its authors credit to the kameo-nx and Torchlight ports), `app/src/small_alloc.cpp` (from its `blur_small_alloc.cpp`), `sdk/src/ui/switch_vulkan_stubs.c`, the deko3d renderer as it carries it (below), `tools/switch`, `tools/fetch_thirdparty.py`, `tools/fase1_extraer.py`, parts of `app/src`, `tools/args_in_registers/args_in_registers.*` (from its SDK) | GPL-3.0 (SDK changes BSD-3-Clause) |
 | [NFSMW Recompiled](https://github.com/madelrandel-blip/NFSMW-Recompiled) by madelrandel-blip | The recompilation project nfsmw-nx started from, through which parts of `app/` and the tools come | GPL-3.0 |
 | [nfsmw-nx-installer](https://github.com/StevensND/nfsmw-nx-installer) by StevensND | The installer page in `installer/`: disc image reader, streaming ZIP writer, service worker and the structure of the page (`installer/NOTICES.md`) | GPL-3.0 |
-| [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) by Tom Clay, with portions from [Xenia](https://xenia.jp) (Ben Vanik and the Xenia contributors) | `sdk/`: code generator, Xbox 360 kernel and runtime, GPU command processing | BSD-3-Clause (`sdk/LICENSE`) |
-| [mesa-switch](https://github.com/danfromtico/mesa-switch) by danfromtico, on top of [Mesa](https://mesa3d.org) | The Vulkan driver (NVK) and shader compiler (NAK) for Horizon, linked into the NRO; `mesa/` holds the changes | MIT (Mesa's licenses per file) |
+| [NFS-Carbon-NX](https://github.com/zofo007/NFS-Carbon-NX) by zofo007 | `app/src/video_hook.cpp`, `app/src/video_wmv3.*`, the audio sample unpack (mode 1) in `app/src/audio_native.cpp`, `app/src/lod_bias_hook.cpp` | GPL-3.0 |
+| [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) by Tom Clay, with portions from [Xenia](https://xenia.jp) (Ben Vanik and the Xenia contributors) | `sdk/`: code generator, Xbox 360 kernel and runtime | BSD-3-Clause (`sdk/LICENSE`) |
 
-The Horizon (Switch) layer added to `sdk/` is under the SDK's BSD-3-Clause license, and the changes in `mesa/`
-under Mesa's license (MIT), so they can be reused by other ports. The rest of this
-repository is GPL-3.0 (`LICENSE`).
+The Horizon (Switch) layer added to `sdk/` is under the SDK's BSD-3-Clause license, so it can be reused by other ports.
+The rest of this repository is GPL-3.0 (`LICENSE`). Versions up to v1.1.0 also linked
+[mesa-switch](https://github.com/danfromtico/mesa-switch) (danfromtico, NaGaa95; Mesa's MIT); it is not used any more.
 
 ## Libraries
 
@@ -27,7 +27,7 @@ Libraries used by the SDK, the NRO and the code generator, fetched from the subm
 |---|---|
 | [FFmpeg](https://ffmpeg.org) (libavcodec, libavutil: the WMV3 decoder for the cutscenes), from `wmarti/FFmpeg` at `0604b464c7cb` | LGPL-2.1-or-later (configured without GPL parts) |
 | [libmspack](https://www.cabextract.org.uk/libmspack/) by Stuart Caie (LZX decompression) | LGPL-2.1 |
-| [glslang](https://github.com/KhronosGroup/glslang) | BSD-3-Clause and others (see its LICENSE.txt) |
+| [glslang](https://github.com/KhronosGroup/glslang) (code generator's build only, as the next three) | BSD-3-Clause and others (see its LICENSE.txt) |
 | [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools) | Apache-2.0 |
 | [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers), [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | MIT, Apache-2.0 |
 | [Vulkan Memory Allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | MIT |
@@ -42,9 +42,9 @@ Libraries used by the SDK, the NRO and the code generator, fetched from the subm
 | AES-128 by LuoPeng (`thirdparty/aes_128`) | MIT |
 | [libnx](https://github.com/switchbrew/libnx) and the devkitA64 runtime (newlib, libstdc++) | ISC; newlib and GCC runtime licenses |
 
-### The deko3d renderer (work in progress, `deko3d` branch)
+### The deko3d renderer
 
-Built only with `NFSCARBON_DEKO3D=ON` (`docs/deko3d-port.md`). Vendored in `app/thirdparty/` as
+`docs/deko3d-port.md`. Vendored in `app/thirdparty/` as
 [nfsmw-nx](https://github.com/StevensND/nfsmw-nx) 2.0.0 carries them, with their license files:
 
 | Library | License |
@@ -52,7 +52,7 @@ Built only with `NFSCARBON_DEKO3D=ON` (`docs/deko3d-port.md`). Vendored in `app/
 | [plume](https://github.com/renderbag/plume) by renderbag and contributors, with the deko3d back end of [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) (ChanseyIsTheBest) and nfsmw-nx (`app/thirdparty/plume`; its `contrib/` keeps volk, Vulkan-Headers and Vulkan Memory Allocator under their own licenses) | MIT |
 | [uam](https://github.com/devkitPro/uam) by fincs, the patched copy those projects use (`app/thirdparty/uam`; `mesa-imported/` is Mesa's code) | zlib-style (`LICENSE`); Mesa's files MIT |
 | [deko3d](https://github.com/devkitPro/deko3d) by fincs, linked from devkitPro | zlib |
-| The base renderer of [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) by ChanseyIsTheBest, as nfsmw-nx 2.0.0 carries it (`app/renut`; its XenosRecomp shader parts are MIT) | GPL-3.0 |
+| [reNut](https://github.com/masterspike52/reNut)'s renderer (masterspike52), in the base renderer of [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) by ChanseyIsTheBest, as nfsmw-nx 2.0.0 carries it (`app/renut`; its XenosRecomp shader parts are MIT) | GPL-3.0 |
 | [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev and contributors, the reblue copy nfsmw-nx carries (`app/thirdparty/reblue-XenosRecomp`), with its bundled [zstd](https://github.com/facebook/zstd) (BSD), [xxHash](https://github.com/Cyan4973/xxHash) (BSD-2-Clause) and [smol-v](https://github.com/aras-p/smol-v) (MIT) | MIT |
 | [SMAA](https://github.com/iryoku/smaa) by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez (`app/thirdparty/smaa`) | MIT |
 
@@ -81,7 +81,7 @@ This port modifies these files of the SDK's third-party tree; the modified copie
 
 The rest of FFmpeg and libmspack is the unmodified upstream source at the commits pinned by ReXGlue SDK v0.10.0.
 Everything needed to rebuild and relink the NRO with a modified version of either library is in this repository and
-in [README.md](README.md#build).
+in [README.md](README.md#build-from-source).
 
 ## Trademarks
 

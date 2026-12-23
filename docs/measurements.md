@@ -1,5 +1,7 @@
 # Measurements on the console
 
+Up to "The deko3d renderer" at the end, everything here was measured with the first renderer (Vulkan on NVK, up to v1.1.0).
+
 Every number here comes from the renderer's own stats (`carbon_gpu_stats`, one line per 5 s in
 `logs/nfscarbon_NNN.log`) and the SDK profiler (`logs/rex/rex_perfil.log`, per thread CPU). Stock clocks:
 CPU 1020 MHz, GPU 460.8 MHz, RAM 1331/1600 MHz. Target: 30 fps at stock.
@@ -394,3 +396,17 @@ other 14.0, resolves 4.8) the run before; the light pass ps 2B523F819FA65EDE sta
 washed out with overblown glow (the 2-bit alpha read as 1.0). Render target bandwidth is not what limits the GPU
 here; the table above already showed GPU time following the GPU clock far more than the memory clock
 (844.8 MHz: 35.4 ms at RAM 1600, 34.2 ms at RAM 1866).
+
+## The deko3d renderer, stock clocks, 720p (2026-12-23)
+
+collector_usa, handheld, CPU 1020 / GPU 460.8 / RAM 1331 MHz, 1280x720, four cores, PGO, scene detail 0.60, fps cap 30. The same
+three Race Wars events each time. Average fps by draws a frame, from the renderer's 10 s reports:
+
+| draws a frame | 0605974 | 3b90b6d | 8830a88 (14 min) | e8606c6 (5 min) |
+|---|---|---|---|---|
+| over 3,400 (crowded starts) | 24.9 | 28.4 | 29.0 | 29.8 |
+| 2,900-3,400 | 28.2 | 29.8 | 29.9 | 30.0 |
+| under 2,900 | 29.3 | 30.0 | 30.0 | 30.0 |
+
+The lowest 10 s of a race in the last run: 29.1. Sound: 5 blocks without data in that run, none while racing. What each step
+changed is in [deko3d-port.md](deko3d-port.md). Other clocks: not measured yet. The README's table is made from this one.

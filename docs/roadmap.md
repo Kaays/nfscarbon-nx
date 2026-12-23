@@ -9,14 +9,18 @@
 4. the other editions (8);
 5. v2.0.0, as the big update.
 
-The goal is a playable frame rate at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz):
-25 FPS in normal races as a first target, 30 later. With an overclock the game already holds 30
-([README](../README.md#performance)), so most of the work below is about doing the same with less CPU and GPU.
+The sections below up to 6, and 9, were written for the first renderer (Vulkan on Mesa's NVK, up to v1.1.0), which was
+removed on 2026-12-23; their `carbon_gpu_*` keys and `app/renderer` paths are gone with it. They stay as a record until they are
+rewritten.
+
+The goal was a playable frame rate at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz):
+25 FPS in normal races as a first target, 30 later. **Reached**: 30 FPS at 720p, 29-30 at crowded starts
+([README](../README.md#performance)).
 
 Each piece is independent. Pick one, say so in an issue so two people do not do the same thing, and send the
 measurements with the change: [measurements.md](measurements.md) shows how every number so far was taken.
 
-Measured at stock clocks in Race Wars (the heaviest scene): 3 cores at 270-290 % of 300 %. Per thread:
+Measured at stock clocks in Race Wars (the heaviest scene) with the first renderer: 3 cores at 270-290 % of 300 %. Per thread:
 
 | Thread | CPU | What it is |
 |---|---|---|
@@ -133,8 +137,7 @@ moment, or a short video at 60 fps, would help find which pass it is.
 **Waiting (asked for 2026-12-21, after the deko3d renderer).** nfsmw-nx v2's game menu (its `app/src/game_menu.cpp`,
 `nfsmw/nfsmw_menu_ajustes.cpp` and panels, about 3,800 lines; GPL-3.0, its code approved for this port) is much better
 than the menu that L+R+Right opens here. **Size: large.** It is tied to Most Wanted's app, settings file and panels:
-each row has to be mapped to Carbon's settings. The default renderer is to be removed (the player's decision,
-2026-12-21), so its rows are mapped to the deko3d renderer's settings only. The plan (the player, 2026-12-22): once
+each row has to be mapped to Carbon's settings. The first renderer is gone (2026-12-23), so its rows are mapped to the deko3d renderer's settings only. The plan (the player, 2026-12-22): once
 the deko3d renderer has no problems left, this menu comes in with its settings and its update of the NRO, and the release notes say that L + R + Right opens
 it. (The rows this port had added to Options > Video are already gone.) docs/deko3d-port.md, "Settings
 with this renderer", has what each row maps to.

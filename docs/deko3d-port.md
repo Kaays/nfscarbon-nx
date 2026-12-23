@@ -1,4 +1,8 @@
-# The deko3d renderer at Direct3D level (work in progress, branch `deko3d`)
+# The deko3d renderer at Direct3D level
+
+The only renderer since 2026-12-23. The sections below follow the work in order: where they speak of a default or current
+renderer, `DEKO3D=on` or `nfscarbon_renderer`, they mean the first one (Vulkan on Mesa's NVK, `app/renderer`), which was still
+there then ("The first renderer is gone", at the end).
 
 ## Why
 
@@ -604,3 +608,21 @@ Each fix made in the current renderer is checked again with the new one, and car
 
 The hooks outside the renderer (audio, video, render mode, LOD bias, options menu, frame handoff) do not depend on
 it. The ring-space wait hook has no use without the ring.
+
+## The first renderer is gone (2026-12-23)
+
+After the runs at 30 fps the player asked for it: "eski renderere bagli ne varsa silebiliriz". Removed: `app/renderer/`,
+`mesa/`, the NVK link, the emulated Xenos GPU from the Switch build, `nfscarbon_renderer`, `DEKO3D=`, the Mesa argument of
+`tools/build.sh`, the shader pack of pipelines (`tools/make_shader_pack.py`), and two hooks with no use here (the render mode
+of `carbon_single_pass`, the D3D trace). What stayed of it:
+
+- `app/src/guest_gpu.cpp`: the GPU's registers and the vblank, the guest-only mode of the old graphics system on its own;
+- `carbon_gpu_fps_cap` and `carbon_gpu_vsync`, under their old names so that a player's toml goes on working;
+- `sdk/src/ui/switch_vulkan_stubs.c`: "no driver" for the two entry points plume's Vulkan half names, and `posix_memalign`,
+  which only Mesa's library had supplied (FFmpeg and `small_alloc.cpp` use it);
+- `Active()` in the layer's hooks, always true: taking the question out changes the flow of the hottest hooks, and their
+  recorded PGO profiles would not fit any more. It goes with the next recording.
+
+**Checked here**: the tree configured and compiled with GCC 14 for aarch64 against libnx's and deko3d's headers (all but the
+generated game code), and the names without a definition compared with the symbols of the last NRO that ran: none is missing.
+**Not checked yet**: the real toolchain's build and a run on the console.

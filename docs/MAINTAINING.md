@@ -6,15 +6,18 @@ disc is added, how problems were found, and what is still open. Read it together
 ## The build, in one paragraph
 
 ReXGlue turns the game's PowerPC `default.xex` into C++ (`tools/codegen.sh`, output in `app/generated/`), which is
-compiled with the SDK (`sdk/`), the native Vulkan renderer (`app/renderer/`) and the port's own code (`app/src/`)
-into one NRO (`tools/build.sh`). Each disc ("edition", `REGION`) has its own function list
+compiled with the SDK (`sdk/`), the deko3d renderer (`app/renut/`, `app/thirdparty/`) with Carbon's layer for it (`app/src/deko3d/`;
+[deko3d-port.md](deko3d-port.md)) and the port's own code (`app/src/`) into one NRO (`tools/build.sh`). Each disc ("edition", `REGION`) has its own function list
 (`app/nfscarbon_manifest_<region>.toml`) and code generator options (`app/overrides_<region>.toml`).
 
 ```
 REGION=<region> bash tools/codegen.sh                     # after a pull that touched manifests or hooks,
                                                           # and always when switching edition
-REGION=<region> [PGO=generate|use] bash tools/build.sh <mesa-sdk dir> <jobs>
+REGION=<region> [PGO=generate|use] bash tools/build.sh <jobs>
 ```
+
+- `tools/deko3d_tools.sh` once, for the shader tools; `tools/deko3d_game_shaders.sh <folder of containers>` makes the game's
+  shaders from the ones the console captured (`shader_capture/`), then build again.
 
 - `app/generated` holds one edition at a time; `build.sh` refuses to build another one ("app/generated is for
   'pal2', not 'usa'"). Run codegen for the edition first.
@@ -36,8 +39,8 @@ REGION=<region> [PGO=generate|use] bash tools/build.sh <mesa-sdk dir> <jobs>
 - Hook sources are written with **USA** addresses and listed in `app/hooks_usa.txt`. For another edition,
   `codegen.sh` maps every address (`tools/map_edition.py`) and writes translated copies to `app/src_<region>/`
   (`tools/region_sources.py`). A source with one unmapped address is left out for that edition, so check the
-  codegen output: "11 hook sources translated" means all of them (count the `src/` lines of `hooks_usa.txt`).
-- `tools/all_regions.sh <mesa sdk> [jobs]` runs codegen and build for every extracted edition and writes
+  codegen output: as many "hook sources translated" as `src/` lines in `hooks_usa.txt` means all of them.
+- `tools/all_regions.sh [jobs]` runs codegen and build for every extracted edition and writes
   `out/regions/report.txt` (hooks mapped, sources left out, PGO, build result) and one NRO per edition;
   `tools/package_release.sh` then zips each NRO with `app/nfscarbon.toml` for the release.
 - `app/CMakeLists.txt` has an explicit source list: a new `.cpp` must be added there (and to `hooks_usa.txt` if it
@@ -68,20 +71,14 @@ REGION=<region> [PGO=generate|use] bash tools/build.sh <mesa-sdk dir> <jobs>
 Logs are in `logs/` next to the NRO: `nfscarbon_*.log` (renderer and port), `rex/rex_perfil.log` (10-second
 profile: CPU per thread, audio counters, clocks; the last five sessions are kept), `rex/rex_crash.log`.
 
-Renderer debug cvars (toml or command line):
-
-| cvar | use |
-|---|---|
-| `carbon_gpu_trace_interval = N` | logs every pass, draw (shaders and every texture it reads) and resolve of one frame in N |
-| `carbon_gpu_dump_frame_interval = N` | saves that frame as `carbon_frames/frame_<n>.bmp`; with the same N, the picture matches the trace |
-| `carbon_gpu_trace_frame = n` | the same for one frame number |
-| `carbon_gpu_skip_ps = <hash,...>` | skips draws with these pixel shaders (find what a shader draws) |
-| `carbon_gpu_post_census` | lists the full-screen post-processing draws |
-
-Tracing writes thousands of lines per traced frame to the SD card and stalls the game for seconds at each one
-(sound runs ahead of cutscenes meanwhile): use it only for the scene being looked at.
+The renderer's own debug keys are in `app/renut/renut_engine/gpu/banjo_renut_tuning.cpp` (`*_diag_*`); what was learned with
+them is in [deko3d-port.md](deko3d-port.md). A run with a lot of logging writes to the SD card and stalls the game, so use
+them only for the scene being looked at.
 
 ## How the past problems were solved (and what they teach)
+
+Rows and notes that name `carbon_gpu_*` keys are about the first renderer (Vulkan, up to v1.1.0), which is no longer in the
+tree (it is in the history up to 3e94783).
 
 | Problem | Cause | Fix |
 |---|---|---|
@@ -121,9 +118,11 @@ frames. With all of them learned (Dec 18 16:06): three Race Wars races, no flash
 
 - ~~The road texture disappears for 1-2 s and comes back~~ (v1.x's renderer; seen once in a normal session, 2026-11-27).
   **Solved with the deko3d renderer** (the player, 2026-12-23).
-- **Crowded race starts at 19-20 FPS at stock clocks** (collector_pal, 540p; 28-30 mid-race). The game's preparation
-  thread is the limit and its time is spread over hundreds of functions: the hottest leaf functions are native now
-  (audio, vector math), the rest gives a few tenths of an FPS each. Lower resolution or overclocking is the answer.
+- ~~Crowded race starts at 19-20 FPS at stock clocks~~: 29-30 at 720p with the deko3d renderer (2026-12-23). The game's
+  preparation thread is still the limit there.
+- **With the next PGO recording** (not worth one by itself): drop the question `nfscarbon::d3d::Active()` and the way round
+  it from every hook of `app/src/deko3d` (one renderer is left, but the recorded profile knows the hooks by that shape), and
+  the cheaper float compares (deko3d-port.md).
 - Black frames at race starts: seen long ago, not since.
 - **Switch video clips drop 2-5 FPS on battery** ([#4](https://github.com/Kaays/nfscarbon-nx/issues/4)): the game
   looks fine but the saved clip stutters; on the charger the clip is smooth (CPU 1683 / GPU 921 / RAM 1600). Likely

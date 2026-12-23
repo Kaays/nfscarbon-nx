@@ -26,49 +26,43 @@ An **unofficial, work-in-progress** native Nintendo Switch port of the Xbox 360 
 
 It is not an emulator. The PowerPC code of the game's `default.xex` is statically recompiled to C++ with
 [ReXGlue](https://github.com/rexglue/rexglue-sdk), compiled for the Switch with devkitA64, and the game is drawn by a
-native Vulkan renderer running on NVK (Mesa).
+native renderer on **deko3d**, the Switch's own graphics API.
 
 > [!IMPORTANT]
-> **Playable.** The game boots, the menus, career, cutscenes and races all work, with sound and videos. At the
-> Switch's stock clocks it runs at about 28 FPS in races at 540p, with dips at crowded race starts; an overclock
-> brings it to a steady 30 FPS outside the heaviest moments (see [Performance](#performance)). Video settings
-> (resolution, FPS limit, motion blur, anti-aliasing and more) are in `nfscarbon.toml` (see [Settings](#settings)).
+> **Playable, and now at the console's own speed.** The game boots, the menus, career, cutscenes and races all work, with
+> sound and videos. With the new renderer races run at **30 FPS in 720p at the Switch's stock clocks**, with no overclock
+> (see [Performance](#performance)).
+>
+> **The renderer has changed.** Up to v1.1.0 the game was drawn with Vulkan on Mesa's NVK driver. The renderer in this
+> source tree works one level higher: it takes the game's Direct3D calls themselves and draws them with deko3d. The old
+> renderer and the Mesa driver are gone from the source. It will come out as **v2.0.0**; until then the
+> [releases](../../releases) and the installer page hand out **v1.1.0**, whose speed, settings and build steps are in
+> [its own README](https://github.com/Kaays/nfscarbon-nx/blob/v1.1.0/README.md).
+>
 > Editions: **USA**, **Europe**, **Europe (Nordic)**, **France**, **Italy**, **Germany**, **Spain** and both
-> **Collector's Editions** (see [Edition](#edition)). Latest version: see [Releases](../../releases).
+> **Collector's Editions** (see [Edition](#edition)). The new renderer has been played on the Collector's Edition (USA) so
+> far; the others follow before v2.0.0.
 
 ## Performance
 
-Measured on the Collector's Edition (Europe) in handheld mode, all settings as shipped in `nfscarbon.toml` apart
-from the resolution, four CPU cores ([how](#experimental-the-fourth-cpu-core)), in Race Wars and circuit races. The
-game is locked to 30 FPS by design, as on the Xbox 360; menus, free roam and cutscenes run at 30 at every setting
-below. All nine editions run the same code and perform the same.
+The new renderer at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz), handheld, **1280x720**,
+in Race Wars, the heaviest races of the game. The game is locked to 30 FPS by design, as on the Xbox 360.
 
-| CPU / GPU / RAM (MHz) | Resolution | Race starts (whole pack on screen) | Rest of the race |
-|---|---|---|---|
-| 1020 / 460.8 / 1331 (stock) | 540p | 19 FPS | 28 FPS |
-| 1224 / 614.4 / 1600 | 540p | 24 FPS | 30 FPS |
-| 1326 / 691.2 / 1600 | 540p | 25 FPS | 30 FPS |
-| 1326 / 691.2 / 1600 | 720p | 23.5 FPS | 26.5 FPS |
-| 1428 / 691.2 / 1600 | 720p | 23 FPS | 28 FPS |
-| 1428 / 768 / 1600 | 720p | 24.5 FPS | 29.5 FPS |
-| 1581 / 768 / 1600 | 720p | 26 FPS | 28 FPS |
-| 1581 / 844.8 / 1600 | 720p | 26 FPS | 29.5 FPS |
-| 1683 / 844.8 / 1866 | 720p | 28 FPS | 30 FPS |
-| 1785 / 921.6 / 1866 | 720p | 27.5 FPS | 30 FPS |
-| 1963.5 / 1152 / 2366 | 720p | 29.5 FPS | 30 FPS |
+| Scene | v1.1.0 (Vulkan), 540p | deko3d renderer, 720p |
+|---|---|---|
+| Race starts, the whole pack on screen | 19 FPS | **29-30 FPS** |
+| The rest of the race | 28 FPS | **30 FPS** |
+| Menus | 30 FPS | **30 FPS** |
 
 > [!NOTE]
-> These are **averages over whole sessions**. In the busiest moments, Race Wars starts above all, the frame rate
-> drops lower than the table shows for a few seconds. Different races and tracks give different numbers (rows at
-> the same clocks measured on different days differ by 1-2 FPS). The details of every session are in
-> [docs/measurements.md](docs/measurements.md).
+> Averages of two sessions of 14 and 5 minutes (2026-12-23) on the Collector's Edition (USA), with four CPU cores
+> ([how](#experimental-the-fourth-cpu-core)) and a [PGO build](#faster-build-with-pgo-recommended). "Race starts" are the
+> moments with over 3,400 draws a frame; the lowest ten seconds of the last session were at 29.1. The v1.1.0 column is the
+> Collector's Edition (Europe), at a lower resolution. Higher clocks have not been measured with the new renderer yet.
 
-- **Race starts are CPU-bound**: the game's own frame preparation runs on one core, so there only the CPU clock
-  helps, and the resolution makes little difference.
-- **The rest of the race at 720p is GPU-bound**: 540p (`carbon_gpu_render_scale = 75`) gives about 3 FPS more at
-  the same clocks, and a higher GPU clock helps.
-- **Sound** is clean from the first overclock rows on. At stock clocks it can crackle at crowded race starts,
-  when the frame rate drops.
+- **Race starts are CPU-bound**: the game's own frame preparation runs on one core and takes 31-33 ms of a 33.3 ms frame
+  there. This is what the last dips under 30 are.
+- **Sound** is clean in races at stock clocks. A few short gaps are left while a race loads.
 
 ### Why 30 FPS, and not 60
 
@@ -76,17 +70,21 @@ The target is a **steady 30 FPS**, the frame rate the game was made for on the X
 the Switch with this game:
 
 - **The CPU is the limit.** Every frame, the Switch's ARM cores run the game's own logic, physics, AI and rendering
-  setup, recompiled from the Xbox 360's PowerPC code. Even at the highest clocks in the table this takes most of a
-  33 ms frame at race starts. 60 FPS would need every frame done in 16.7 ms: about twice the CPU the Switch has.
+  setup, recompiled from the Xbox 360's PowerPC code. At crowded race starts this alone takes nearly the whole 33 ms
+  frame. 60 FPS would need every frame done in 16.7 ms: about twice the CPU the Switch has.
 - **A steady 30 feels better than an unsteady 40-60.** Frame pacing jumping between 16 and 33 ms looks worse than a
   locked 30, so the cap (`carbon_gpu_fps_cap = 30`) stays.
 
 ### Known issues
 
-- **The road texture can disappear for 1-2 seconds** and then come back.
-- **The first start compiles graphics pipelines in the background** for about 20-25 seconds, while the intro
-  videos play: the release's shader pack (`shaders/`) lists them, so the first race no longer stutters. Later
-  starts take about 0.2 s (the compiled pipelines are kept in `nfscarbon/cache/carbon_gpu`).
+- **Shaders the renderer does not have yet are not drawn**: the ones it has come from what was played so far
+  ([Build from source](#build-from-source), step 7), and one of those cannot be translated yet. v2.0.0 is to take all of
+  them from the disc.
+- **The first time a scene is drawn, its shaders are compiled on the console** and the game can hesitate for a moment. The
+  results are kept on the SD card, so it happens once.
+
+Gone with the new renderer: the road texture that disappeared for 1-2 seconds. Fixed since v1.1.0: the flash of light over
+the road every few seconds in races (another car's headlight).
 
 ## What you need
 
@@ -95,6 +93,9 @@ the Switch with this game:
   the extracted disc with its `default.xex`. No game files (graphics, sound, video, data) are included here or in the releases.
 
 ## Install (prebuilt NRO)
+
+> [!NOTE]
+> This installs **v1.1.0**, the latest release, with the previous renderer. v2.0.0 will come the same way.
 
 ### The easy way: the installer page
 
@@ -139,30 +140,38 @@ For working on the port (adding a disc, debugging, what is still open), see [doc
 
 Linux or WSL (Windows). Tested on WSL with Ubuntu. You need:
 
-- [devkitPro](https://devkitpro.org/wiki/Getting_Started) with `switch-dev` (devkitA64 and libnx) and `switch-zlib` (`sudo dkp-pacman -S switch-dev switch-zlib`);
-- CMake 3.25+, Ninja, Python 3.10+, Clang 20 or newer for the PC tools, Docker (for Mesa);
+- [devkitPro](https://devkitpro.org/wiki/Getting_Started) with `switch-dev`, which brings devkitA64, libnx and deko3d
+  (`sudo dkp-pacman -S switch-dev`);
+- CMake 3.25+, Ninja, Python 3.10+, git, zstd, and Clang 20 or newer for the PC tools;
 - about 16 GB of RAM (32 GB recommended) and 40-60 minutes for the final link with LTO.
+
+Docker, and the hour-long build of the Mesa driver, are not needed any more.
 
 | Step | Command | Time |
 |---|---|---|
 | 1. Third-party sources | `python3 tools/fetch_thirdparty.py` | a few minutes |
 | 2. Extract your game to `assets/game_root_usa` (ignored by git) | `python3 tools/fase1_extraer.py path/to/game.iso -o assets/game_root_usa` | a few minutes |
-| 3. NVK driver (Mesa, in Docker) → `out/mesa-sdk` | `bash tools/build_mesa_wsl.sh` | ~1 hour the first time |
+| 3. Shader tools for your PC (DXC, SPIRV-Cross, uam) → `out/deko3d_tools` | `bash tools/deko3d_tools.sh` | a few minutes |
 | 4. Code generator for your PC → `sdk/out/linux-amd64/rexglue` | `CLANG=clang CLANGXX=clang++ bash tools/build_rexglue_wsl.sh` | ~15 minutes |
 | 5. Translate the game to C++ → `app/generated/` (ignored by git) | `bash tools/codegen.sh` | ~5-7 minutes |
-| 6. Build the NRO → `app/out/switch-usa/nfscarbon.nro` | `bash tools/build.sh ~/nfscarbon-nx/out/mesa-sdk 4` | 40-60 minutes |
+| 6. Build the NRO → `app/out/switch-usa/nfscarbon.nro` | `bash tools/build.sh 4` | 40-60 minutes |
+| 7. The game's shaders, from your own copy (see below) | `bash tools/deko3d_game_shaders.sh path/to/shader_capture` | a few minutes |
 
 Notes:
 
-- **Step 3**: `tools/build_mesa_wsl.sh` clones [mesa-switch](https://github.com/danfromtico/mesa-switch) at commit
-  `1a8c1a66d6f`, applies `mesa/mesa-switch-nfsmw.patch` (from nfsmw-nx), fixes two problems of mesa-switch's Docker
-  build (the Rust parts were built for the wrong CPU, and the archive index was broken) and checks the result. The
-  driver is built from source on purpose, so anyone can see and change it.
+- **Step 3** builds the tools that turn shaders into the Switch GPU's format. The renderer's own shaders go through them
+  during step 6.
 - **Step 4**: the script's header lists the packages. `CLANG`/`CLANGXX` pick the compiler (by default `clang-20`).
 - **Step 5** must be run again after any change to `app/nfscarbon_manifest.toml`, `app/overrides.toml` or after
   adding a hook in `app/src`. At the end it prints `hooked functions: N; calls made direct: M`.
-- **Step 6** with `4` parallel jobs. More jobs need more RAM. The unstripped executable `app/out/switch-usa/nfscarbon`
-  is kept for `tools/symbolize_profile.py`.
+- **Step 6** with `4` parallel jobs. More jobs need more RAM. Earlier versions took the Mesa folder as the first argument;
+  there is no such argument now. The unstripped executable `app/out/switch-usa/nfscarbon` is kept for
+  `tools/symbolize_profile.py`.
+- **Step 7**: the game's shaders are game data, so they are not in this repository and have to come from your copy. For now
+  that takes one round on the console: start the NRO of step 6 and play. Shaders that are missing are not drawn, and each
+  one the game asks for is written to `sdmc:/switch/nfscarbon-nx/shader_capture/`. Copy that folder to the PC, run step 7 on
+  it, copy `out/deko3d_game_shaders/sd/deko3d_glsl.bin` next to the NRO on the SD card and run step 6 again (the list of
+  shaders is built into the NRO). For v2.0.0 the installer page is to make them straight from the disc.
 - **Editions**: the folders are per edition (`assets/game_root_<region>`, `pgo_<region>/`, `app/out/switch-<region>`).
   `REGION` picks the edition for steps 5 and 6 (`usa` by default, `pal2` for Europe, `pal` for Europe (Nordic), `fr`, `it`, `de`, `es`, `collector_usa`, `collector_pal`). For
   another edition, run step 5 for `usa` once
@@ -172,23 +181,24 @@ Notes:
 
 ### Faster build with PGO (recommended)
 
-A profile-guided build is about 25 % faster in the heaviest scenes (Race Wars: 20.7 → 25.8 fps). The profile is
+A profile-guided build was about 25 % faster in the heaviest scenes when it was measured (Race Wars, with the previous
+renderer: 20.7 → 25.8 fps), and the speeds above are of such a build. The profile is
 not in the repository (it is only valid for the exact sources it was taken from), so each builder makes their own:
 
-1. `PGO=generate bash tools/build.sh ~/nfscarbon-nx/out/mesa-sdk 4` builds an instrumented NRO (slower).
+1. `PGO=generate bash tools/build.sh 4` builds an instrumented NRO (slower).
 2. Play it on the Switch for 15-30 minutes, including a busy race (Race Wars). The profile is written every
    3 minutes to `sdmc:/switch/nfscarbon-nx/pgo/` (`pgo_<region>/` for another edition).
 3. Copy the contents of that `pgo/` folder from the SD card to `pgo_usa/` at the repository root
    (`~/nfscarbon-nx/pgo_usa/*.gcda`).
-4. `PGO=use bash tools/build.sh ~/nfscarbon-nx/out/mesa-sdk 4` builds the final NRO with the profile.
+4. `PGO=use bash tools/build.sh 4` builds the final NRO with the profile.
 
 Later builds keep the PGO mode of the build folder; `PGO=off` goes back to a plain build. After larger source
 changes, take a new profile.
 
 ### Experimental: the fourth CPU core
 
-The game is CPU-bound: at crowded race starts the three application cores are at 285-290 % of 300 %,
-and that is when the sound breaks up. A Switch application normally may not use core 3 (the system's).
+The game is CPU-bound: with the previous renderer the three application cores were at 285-290 % of 300 % at crowded race
+starts, and that is when the sound broke up. A Switch application normally may not use core 3 (the system's).
 A player reported ([#1](../../issues/1)) steady 30 FPS and clean sound with the fourth core enabled, and on
 our console the sound at Race Wars starts went from 59-179 missing blocks per 10 s to none at 1683 MHz.
 
@@ -214,38 +224,41 @@ Core 3 is shared with the system (HOME menu, overlays, background services): not
 | Setting | Default | What it does |
 |---|---|---|
 | `carbon_gpu_fps_cap` | `30` | frame rate cap (the game itself runs at 30) |
-| `carbon_gpu_render_scale` | `100` | resolution in % of 1280x720. `50` makes the menus GPU-light |
-| `carbon_gpu_reflection_faces` | `6` | car reflection cube faces redrawn per frame (6 = all). Lower is a little faster, but the car paint and windows show a stale reflection and people in in-car cutscenes disappear |
-| `nfscarbon_lod_bias` | `0.6` | scene detail: below 0.6 (0.0-1.0) small far objects drop out and lower LODs start sooner, fewer draws in crowded scenes |
-| `carbon_gpu_mirror_half_rate` | `false` | rear-view mirror at half rate (also makes the boss picture-in-picture box choppy) |
-| `carbon_gpu_motion_blur` | `true` | the game's speed blur (the picture blurs with speed and the NOS); `false` keeps it sharp, same frame rate |
-| `carbon_gpu_antialiasing` | `false` | edge smoothing on the finished frame (about 1 ms per frame) |
-| `carbon_gpu_vertex_arena_mb` | `256` | vertex buffer cache; at 128 it filled up and started over in Race Wars |
-| `nfscarbon_audio_mixer_priority` | `0x2A` (42) | Horizon priority of the game's audio mixer thread (0 = untouched) |
-| `nfscarbon_handoff_sleep` | `true` | the game's two render threads sleep instead of spinning on `Sleep(0)` |
-| `nfscarbon_renderer` | `carbon` | `carbon` native renderer, `xenos` the SDK's GPU emulation (slow, to compare) |
+| `carbon_gpu_vsync` | `false` | the vblank the game waits for after each frame at 60 Hz; `false` leaves the pacing to the cap |
+| `nfscarbon_lod_bias` | `0.6` | scene detail, 0.3-1.0 (1.0 = the game's own): lower values drop small far objects and switch to simpler models sooner, fewer draws in crowded scenes |
+| `nfscarbon_headlight_hold` | `true` | another car's headlight stays with its car: no flash of light over the road every few seconds |
+| `nfscarbon_switch_gpu_mhz` | `460` | GPU clock asked from the system in handheld mode; `0` leaves the clocks alone (for sys-clk and the like) |
+| `nfscarbon_switch_ram_1600` | `true` | leaves the RAM clock alone; `false` holds it at 1331 MHz in handheld mode |
+
+The game is drawn at 1280x720. The previous renderer's settings (`carbon_gpu_render_scale`, `carbon_gpu_antialiasing`,
+`carbon_gpu_motion_blur` and the others) do nothing now, and an older `nfscarbon.toml` that has them still works. Resolution,
+anti-aliasing and the rest come back with the in-game menu planned for v2.0.0.
 
 ## How it works
 
 | Folder | Contents |
 |---|---|
 | `app/` | The game: ReXGlue manifest, code generator options, hooks, Switch settings, CMake project |
-| `app/renderer/` | Carbon's native Vulkan renderer: reads the game's GPU command ring and draws it on NVK |
+| `app/src/deko3d/` | Carbon's layer for the renderer: the game's Direct3D functions it takes over |
+| `app/renut/` | The renderer itself (renut_nx_ultimate_base, as nfsmw-nx carries it) |
+| `app/thirdparty/` | plume with its deko3d back end, uam (the shader compiler that runs on the console), XenosRecomp, SMAA |
 | `sdk/` | ReXGlue SDK with nfsmw-nx's Horizon (Switch) layer: memory, threads, audio, input, presentation, profiler |
-| `mesa/` | The NVK driver patch (from nfsmw-nx) |
-| `tools/` | Extraction, code generation, build scripts, profiler symbolizer |
+| `tools/` | Extraction, code generation, the shader chain, build scripts, profiler symbolizer |
 | `docs/` | Measurements on the console and renderer notes |
 
 1. **The game's code**: `rexglue codegen` translates `default.xex` to C++ with `app/nfscarbon_manifest.toml`
    (the function list from nfs-carbon-recomp). `tools/direct_calls.py` makes calls between unhooked functions
    direct, so LTO can inline them. The generated code is never committed.
 2. **The Switch layer** (`sdk/`): the one nfsmw-nx runs on the console, almost unchanged.
-3. **The renderer** (`app/renderer/`): from nfs-carbon-recomp. It translates Xenos shaders at run time and keeps
-   a Vulkan pipeline cache on the SD card. On the Switch it is linked into the NRO.
-4. **Hooks** (`app/src/`): the D3D ring wait sleeps instead of spinning, the frame handoff between the game's two
-   render threads sleeps instead of `Sleep(0)` (ported from nfsmw-nx), the audio mixer thread priority, a watch on
-   the game's audio server that rescues stalled packets, native (bit-exact) versions of the audio server's hottest
-   loops, and a tolerance for indirect calls the analysis missed.
+3. **The renderer**: the game's own Direct3D keeps running, but its functions that talk to the GPU (draws, clears,
+   resolves, fences, presents) are hooked (`app/src/deko3d/`), and each draw goes with its state to the renderer
+   (`app/renut/`), which records it for deko3d on a thread of its own. The previous renderer read the finished GPU command
+   list back instead, packet by packet. The game's shaders are translated on the PC (XenosRecomp, DXC, SPIRV-Cross) to
+   GLSL, and uam compiles them on the console the first time they are used.
+4. **Hooks** (`app/src/`): the frame handoff between the game's two render threads sleeps instead of `Sleep(0)` (ported
+   from nfsmw-nx), the audio mixer thread priority, a watch on the game's audio server that rescues stalled packets,
+   native versions with the same results of the hottest loops (audio, vector math, effect parameters, visibility test), an
+   allocator with a free list for each thread, and a tolerance for indirect calls the analysis missed.
 5. **Audio decoding** (`sdk/src/audio/`): XMA through FFmpeg, the first frames of each stream on the calling thread
    and the rest on a worker.
 6. **Build**: LTO, the hottest functions grouped at the start of the code (`app/function_order.ld`) and, optionally,
@@ -254,8 +267,7 @@ Core 3 is shared with the system (HOME menu, overlays, background services): not
 ## How to help
 
 The port is split into independent pieces in **[docs/roadmap.md](docs/roadmap.md)**: what each one is, what has
-been measured so far, and where to start. Most of them are about CPU time, which would lower the overclock
-needed: the renderer's per-draw CPU cost, the GPU passes, the audio mixer and the game threads.
+been measured so far, and where to start.
 
 When something goes wrong, please [open an issue](../../issues/new/choose) with:
 
@@ -312,30 +324,47 @@ A disc whose `default.xex` has the same SHA-1 as one in the table above works wi
 
 ## Credits
 
-This port only exists because of the work of these people and projects:
+### A special thank you to StevensND
 
-- **[Sampreeth004 — nfs-carbon-recomp](https://github.com/Sampreeth004/nfs-carbon-recomp)**: the recompilation of
-  Need for Speed: Carbon (manifest, hooks) and the native Vulkan renderer. This port is built on it.
-- **[StevensND — nfsmw-nx](https://github.com/StevensND/nfsmw-nx)**: the Switch port of Need for Speed: Most Wanted.
-  Its SDK layer, NVK patch, toolchain and documentation are the reference this port follows, and several fixes
-  (frame handoff, code generator options) are ports of its solutions.
-- **[zofo007 — NFS-Carbon-NX](https://github.com/zofo007/NFS-Carbon-NX)** (GPL-3.0): another Switch port of Carbon.
-  Code taken from it, each with its source named in the file:
-  - the cutscene and boss face video decoding through FFmpeg (`app/src/video_hook.cpp`, `video_wmv3.*`): the game's
-    own decoder played the videos in slow motion on the Switch;
-  - the fast audio sample unpack, mode 1 (in `app/src/audio_native.cpp`): less CPU for the game's audio mixer;
-  - the scene detail hook (`app/src/lod_bias_hook.cpp`, `nfscarbon_lod_bias`): fewer draws in crowded scenes.
+This port would not be where it is without **[StevensND](https://github.com/StevensND)** and his port of
+[Need for Speed: Most Wanted](https://github.com/StevensND/nfsmw-nx). His work is under nearly every part of this one: the
+Switch layer of the SDK, the toolchain, the installer page, and the way to a renderer on deko3d, which he had running in
+Most Wanted first and which this port follows step by step. When something was wrong here, the answer was often already in
+his code or in his notes. Going from 19 FPS at 540p to 30 FPS at 720p on a console at stock clocks is owed to his solutions
+more than to anything else. Thank you for sharing them. If you like this port, have a look at his.
 
-  Its finding that the car reflection cube faces are often never read also helped here.
-- **[madelrandel-blip — NFSMW Recompiled](https://github.com/madelrandel-blip/NFSMW-Recompiled)**: the project
-  nfsmw-nx started from.
-- **[Tom Clay — ReXGlue SDK](https://github.com/rexglue/rexglue-sdk)**, built on the work of the
-  **[Xenia](https://xenia.jp)** team.
-- **[danfromtico](https://github.com/danfromtico/mesa-switch)** and **[NaGaa95](https://github.com/NaGaa95/mesa-switch)**:
-  mesa-switch, NVK on Horizon.
-- **[devkitPro](https://devkitpro.org)** and **[switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and
-  libnx.
+### Need for Speed: Carbon
+
 - **Electronic Arts and EA Black Box**: the creators of Need for Speed: Carbon.
+- **[Sampreeth004](https://github.com/Sampreeth004/nfs-carbon-recomp)**, nfs-carbon-recomp: the recompilation this port
+  started from (the function list, the first hooks, the tools around them) and the Vulkan renderer it drew with up to
+  v1.1.0.
+- **[zofo007](https://github.com/zofo007/NFS-Carbon-NX)**, NFS-Carbon-NX (GPL-3.0): the video decoding through FFmpeg
+  (`app/src/video_hook.cpp`, `video_wmv3.*`), the fast audio sample unpack (mode 1 in `app/src/audio_native.cpp`) and the
+  scene detail hook (`app/src/lod_bias_hook.cpp`).
+
+### The renderer
+
+- **[StevensND](https://github.com/StevensND/nfsmw-nx)**, nfsmw-nx 2.0.0: the renderer as this port carries it, the model
+  for Carbon's own layer, and the shader chain.
+- **[ChanseyIsTheBest](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base)**, renut_nx_ultimate_base: the
+  renderer on deko3d that nfsmw-nx 2.0.0 and this port are built on, with the fixes of all the ports gathered in it.
+- **[masterspike52](https://github.com/masterspike52/reNut)**, reNut: the renderer it all comes from.
+- **[renderbag](https://github.com/renderbag/plume)** and contributors: plume, the graphics layer under it.
+- **[fincs](https://github.com/devkitPro/deko3d)**: deko3d, and uam, the shader compiler that runs on the console, with
+  code of the **[Mesa](https://mesa3d.org)** project in it.
+- **[hedge-dev](https://github.com/hedge-dev/XenosRecomp)**: XenosRecomp, which translates the Xbox 360's shaders.
+
+### The ground it stands on
+
+- **[Tom Clay](https://github.com/rexglue/rexglue-sdk)**, the ReXGlue SDK, built on the work of the
+  **[Xenia](https://xenia.jp)** team.
+- **[madelrandel-blip](https://github.com/madelrandel-blip/NFSMW-Recompiled)**, NFSMW Recompiled: the project nfsmw-nx
+  started from.
+- **[devkitPro](https://devkitpro.org)** and **[switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and libnx.
+- **[danfromtico](https://github.com/danfromtico/mesa-switch)** and **[NaGaa95](https://github.com/NaGaa95/mesa-switch)**,
+  mesa-switch: the Vulkan driver of every version up to v1.1.0.
+- FFmpeg and the other libraries in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal
 
@@ -346,4 +375,4 @@ builder's own computer from their own copy. Users must provide their own legally
 homebrew requires custom firmware, which violates Nintendo's terms of service and can get a console banned.
 
 Source code under GPL-3.0 (see [LICENSE](LICENSE)), inherited from nfsmw-nx and NFSMW Recompiled. The SDK keeps its
-BSD-3-Clause license and the Mesa patch MIT ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+BSD-3-Clause license, and plume, XenosRecomp and SMAA MIT ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
