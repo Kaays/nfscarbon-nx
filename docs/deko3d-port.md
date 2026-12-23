@@ -538,7 +538,7 @@ drew correctly (the player's videos). Open:
     at 30-34. All three are now within a few ms of the 33.3 a steady 30 needs, so each has to lose some more.
     0 of 65,536 lists checked had changed since the call; of a million effect commits the game's function ran for 94;
     15 silent sound blocks (11 the run before); no errors. The system and what is not listed takes half a core.
-- **After it (not run on the console yet)**, both without touching the functions' flow, so the PGO profile stays good:
+- **After it (8830a88)**, both without touching the functions' flow, so the PGO profile stays good:
   - `tools/single_fma.py`: the game's single precision multiply-adds were a double precision fma rounded again, a chain of
     fcvt, fmadd, fcvt. Where all three operands are singles on every path (9,528 of 10,431) they are now the host's single
     precision fma, which rounds once, as the PowerPC does. About 13 % of the preparer's samples are on float work, most of
@@ -546,6 +546,9 @@ drew correctly (the player's videos). Open:
     walking random paths through all 1,737 functions: 370,957 converted operations met, every operand a single.
   - Settled meshes are looked at an eighth a frame, not a quarter: 1 MB of guest memory a frame was still read for them. A
     write of under 640 bytes into one can show up to seven frames late; longer ones are seen at once.
+  - **The run (2026-12-23, 19:20-19:34, 14 minutes, stock clocks, 720p)**: 29.0 fps over 3,400 draws (28.4 before), 29.9 at
+    2,900-3,400, 30.0 below. After the starts the races hold 30. The preparer needs 31-33 ms at 3,400-3,900 draws (33-34
+    before). No error, 11 silent blocks, 0 of 262,144 index lists changed. **The speed work ends here** (the player's plan).
 - **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
   heavy and some light.
 - **For the render thread (measured above)**:
@@ -584,8 +587,13 @@ renderer's keys. nfsmw-nx's game menu takes their place after the optimisation (
 Each fix made in the current renderer is checked again with the new one, and carried over where it is still needed:
 
 - the second headlight that jumps to another racer for 1-2 frames (the race flash, `carbon_gpu_headlight_guard`)
-  **Back with this renderer** (the player, 2026-12-22: a random car seems to flash its headlights in a race). The guard is in
-  the old renderer only. To be fixed later, not now;
+  **Back with this renderer** (the player, 2026-12-22: a random car seems to flash its headlights in a race), as the guard
+  was in the old one. **Now held where it comes from, in the game's code** (`app/src/headlight_hold.cpp`, 2026-12-23; not run
+  on the console yet). sub_82510570 (collector_usa) points two views (9 and 10 of the views at 0x82FD7090) along two
+  headlights every frame: the player's, and that of the first car in the list 0x83015BDC that is a racer (+60 -> +1144 is 2),
+  drawn (+36 at least 2), not hidden (+96) and has its lights on (+64 -> +12484, bits 0 and 1). 824F3448 gives both to every
+  shader as c0-c5. When the first car fails for a frame, the light is the next one's. The choice is now taken over after six
+  frames; the log says what failed (`[headlight]`);
 - shadows;
 - reflections and mirrors (their quality is not lowered);
 - resolves: the picture-in-picture box and the people that went missing with redundant resolves skipped;

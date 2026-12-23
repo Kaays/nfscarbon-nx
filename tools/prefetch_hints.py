@@ -15,11 +15,13 @@ A second sampling (the same day, with these in) showed the first one halved, and
   model textures    the preparer: 0.6 % on the seven textures of a model part, read one after the other
   animation list    the preparer: 0.5 % on a linked list's next node and the object it holds
 
-Two more changes of the same kind (the finished code, found by its instructions) are here:
+Three more changes of the same kind (the finished code, found by its instructions) are here:
   checksum          the scenery culling ends with a CRC-32 over the 64-byte matrix of every visible object, added
                     to a global that nothing in the game reads (every load and store of all functions looked
                     through): 1.2 % of the preparer. The loop is given a count of 0. The count comes from an asm
                     statement so that the compiler keeps the loop, and with it the function's flow and profile.
+  headlight         where the game has chosen whose headlight the world's second one is: app/src/headlight_hold.cpp
+                    keeps it with its car for a few frames (the race flash). A call, no branch.
   visibility test   the box against the view's six planes: app/src/frustum_native.cpp, called at the start of the
                     recompiled function while nfscarbon_frustum_native is set. This one adds a branch: GCC leaves
                     that function's own profile out (its callers keep theirs), and it only runs with the switch off.
@@ -78,6 +80,9 @@ PART_TEXTURES = " ".join("__builtin_prefetch(base + REX_LOAD_U32(ctx.r1.u32 + %d
 # node after it. The ring's head is a node too, inside an object: reading its +8 is harmless and only a prefetch uses it.
 NEXT_IN_RING = ("{ const uint32_t n_ = REX_LOAD_U32(r31.u32); __builtin_prefetch(base + REX_LOAD_U32(n_)); "
                 "__builtin_prefetch(base + uint32_t(REX_LOAD_U32(n_ + 8) + 37)); }")
+# r29: the list of cars; r26: how many of the two headlights are players'.
+HEADLIGHT = ("{ uint32_t nfscarbon_headlight_hold(uint8_t*, uint32_t, uint32_t, uint32_t) noexcept; "
+             "r26.u64 = nfscarbon_headlight_hold(base, ctx.r1.u32, r26.u32, r29.u32); }")
 NO_CHECKSUM = '{ uint32_t none_; __asm__("mov %w0, wzr" : "=r"(none_)); r11.u64 = none_; }'
 
 # (name, instructions in a row ("*": any operands), code)
@@ -100,6 +105,8 @@ RULES = [
                         "rlwinm r11,r25,0,6,6"], 3, PART_TEXTURES),
     ("animation list", ["lwz r3,8(r31)", "lbz r11,37(r3)", "cmplwi cr6,r11,0", "bne *", "lwz r11,0(r3)", "fmr f1,f31",
                         "lwz r11,24(r11)", "mtctr r11", "bctrl", "lwz r31,0(r31)"], 0, NEXT_IN_RING),
+    ("headlight", ["cmplw cr6,r30,r11", "bne *", "stw r25,80(r1)", "stw r27,84(r1)", "mr r27,r26", "cmplwi cr6,r26,2",
+                   "bge *", "lis *", "rlwinm r9,r26,4,0,27"], 4, HEADLIGHT),
     ("checksum", ["lwz r11,960(r30)", "li r5,0", "cmpwi cr6,r11,0", "ble *", "rotlwi r29,r11,0", "lis *",
                   "addi r31,r30,12", "addi *", "li r4,-1", "lwz r6,-4(r31)"], 0, NO_CHECKSUM),
 ]

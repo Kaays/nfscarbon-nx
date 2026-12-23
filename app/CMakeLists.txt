@@ -45,6 +45,8 @@ set(NFSCARBON_SOURCES
     src/effect_native.cpp
     # The game's visibility test of a box, native (called by the recompiled one: tools/prefetch_hints.py).
     src/frustum_native.cpp
+    # The world's second headlight stays with its car (the race flash; called by the recompiled code, as above).
+    src/headlight_hold.cpp
     # Small C++ allocations from free lists of each thread instead of malloc's one lock (Switch).
     src/small_alloc.cpp
     # Optional scene detail trim: scales the projected object size the game's LOD test sees.
