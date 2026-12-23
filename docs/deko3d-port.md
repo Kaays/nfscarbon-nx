@@ -514,7 +514,7 @@ drew correctly (the player's videos). Open:
     which nearly always find nothing to do.
   - The arena up to 512 bytes did not help malloc: 3.1 to 3.7 %, 3.4 of it on one load, the walk through the free pieces for
     about a dozen 13 KB copies of the device a frame.
-- **What followed from it (not run on the console yet)**:
+- **What followed from it (3b90b6d)**:
   - The executor: the effects' textures natively too, and the game's function only when something is left for it; allocations
     up to 16 KB from the arena (64 MB); a 16-bit index list stays in guest memory by the address it had at the call
     (`nfscarbon_deko3d_index_address`): finding its range and copying it was 6 %. The render thread keeps each list's range
@@ -524,6 +524,20 @@ drew correctly (the player's videos). Open:
     (`tools/prefetch_hints.py`).
   - Checked outside the console: 24,000 random boxes and 4,800 random effects in an emulator against the console build, the same
     answers, texture calls and memory; 400,000 draws of random lists on ARM code; 14 million allocations on six threads.
+  - **The run (2026-12-23, 18:31, the same three races, stock clocks)**: the largest step so far. The player saw no
+    fault in the picture.
+
+    | draws a frame | 0605974 | 3b90b6d |
+    |---|---|---|
+    | 3,400+ | 24.9 fps | 28.4 |
+    | 2,900-3,400 | 28.2 | 29.8 |
+    | 2,400-2,900 | 29.3 | 30.0 |
+
+    Frames over 34.5 ms: 1,057 instead of 2,217, most of them in the first 20 seconds of a race. At 3,600-4,200 draws the
+    preparer needs 33-34 ms of its own (35-40 before) and the executor's list takes 29-32 (34-37); the render thread stays
+    at 30-34. All three are now within a few ms of the 33.3 a steady 30 needs, so each has to lose some more.
+    0 of 65,536 lists checked had changed since the call; of a million effect commits the game's function ran for 94;
+    15 silent sound blocks (11 the run before); no errors. The system and what is not listed takes half a core.
 - **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
   heavy and some light.
 - **For the render thread (measured above)**:
