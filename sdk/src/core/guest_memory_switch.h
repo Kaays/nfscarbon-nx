@@ -71,6 +71,15 @@ typedef enum {
 /* Reserves the window. size is usually 0x120000000. Returns the base or NULL. */
 uint8_t* RexGmInit(size_t size);
 
+/* Before RexGmInit. false: the window anywhere, on 4 KB pages, committed 64 KB at a time (switch_window_blocks). */
+void RexGmSetWindowBlocks(bool on);
+
+/* How often a commit had to wait for the kernel's memory blocks. */
+uint64_t RexGmBlockRetries(void);
+
+/* The TLB's cost in game memory, the program's code and its data, a line of text at a time (banjo_tlb_test_s). */
+void RexGmLatencyTest(void (*emit)(const char*));
+
 /* * Releases everything. */
 void RexGmShutdown(void);
 

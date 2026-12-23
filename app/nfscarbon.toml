@@ -77,6 +77,13 @@ nfscarbon_switch_ram_1600 = true
 # libnx gives 8 MB; NFSMW ran out of it (error 0x235C) and ships 32.
 nfscarbon_switch_nvmap_mb = 32
 
+# The game's memory, and the program's code and data, on 2 MB memory blocks instead of
+# 4 KB pages: the processor finds its way in memory faster. About 100 MB more memory.
+# If the game does not start, set these to false one at a time, the last one first.
+switch_window_blocks = true
+switch_code_blocks = true
+switch_code_blocks_data = true
+
 # FPS and resolution for Status Monitor / SaltyNX overlays.
 nfscarbon_switch_saltynx = true
 nfscarbon_switch_reverse_clocks = false

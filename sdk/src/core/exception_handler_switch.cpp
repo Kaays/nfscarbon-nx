@@ -341,7 +341,7 @@ __asm__(".text\n"
  * abort() and exit() use it too, see switch_crash_hooks.c. That is why ctx can be null: then there
  * are no registers, only the stack from 'stack'.
  */
-extern "C" void _start(void);
+extern "C" char _start;
 
 namespace {
 

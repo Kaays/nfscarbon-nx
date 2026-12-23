@@ -450,7 +450,28 @@ drew correctly (the player's videos). Open:
   - No part of the device was found changed without its bit. Of about 500,000 looks at settled ranges in 600 race frames
     none found a change (5 in the whole run, all between two races).
   - 6 silent blocks.
-- **For the render thread (not measured yet)**:
+- **Indices in one pass, settled textures (2026-12-23, commit 585086c, `PGO=use`)**: three races, no error in the log.
+
+  | draws a frame | b83f661 | 678d424 | 585086c |
+  |---|---|---|---|
+  | 3,400 and more | 22.4 fps | 23.9 | 24.8 |
+  | 2,900-3,400 | 25.4 | 25.8 | 26.8 |
+  | 2,400-2,900 | 28.6 (2,546 draws) | 28.4 (2,790) | 29.5 (2,627) |
+  | 2,000-2,400 | 29.9 | 29.2 | 29.6 |
+
+  The render thread went from 38.3 to 35.9 ms a frame at 3,700 draws. 10 silent blocks, 4 of them at the first race's start.
+- **2 MB memory blocks (not measured yet)**. The guest window was never on a 2 MB boundary (`virtmemFindAslr`'s second
+  argument is a guard, not an alignment), so the kernel mapped all of the game's memory with 4 KB pages, and the
+  Cortex-A57's TLB (1,024 entries) covered 4 MB of it. From nfsmw-nx:
+  - `switch_window_blocks`: the window lined up, memory committed 2 MB at a time. The 0xE0000000 view maps 4 KB further on
+    and stays on 4 KB pages. Tried against a mock kernel with 30,000 random commits, protections and faults a run: before, no
+    2 MB mapping in line; now all but that view's, no page lost or mapped twice.
+  - `switch_code_blocks`, `switch_code_blocks_data`: the program's code, read-only data and data copied to where they line
+    up, before anything else runs (`sdk/src/ui/switch_code_blocks.cpp`). About 100 MB more memory. Nothing may return to
+    hbloader after it: every exit asks the system to close the program.
+  - The log says what happened (`[window blocks]`, `[code blocks]`), and 40 s after the start what the TLB costs
+    (`[tlb]`, `banjo_tlb_test_s`): "scattered" and "grouped" are about the same where blocks are in use.
+- **For the render thread (measured above)**:
   - An indexed draw's indices are read, widened, ranged and narrowed in one pass: the range is found where the game's thread
     copies them (`IndexRange16`), and `PrepareGeometry` checks it as it writes. A list that changed in between takes the
     old way. Checked on ARM with 200,000 random lists.

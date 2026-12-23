@@ -169,8 +169,7 @@ void RexSwitchPerfPresentQuiesce(NWindow *) {}
 void RexSwitchPerfHitch(uint64_t, uint64_t) {}
 // No system core in this SDK: the caller keeps its thread where it is.
 bool RexSwitchMoveCurrentThreadToSystemCore(int) { return false; }
-// Diagnostics of nfsmw-nx's SDK (guest memory latency, the speculative-load self-test, the first-touch commit rule).
-void RexGmLatencyTest(void (*)(const char *)) {}
+// Diagnostics of nfsmw-nx's SDK (the speculative-load self-test, the first-touch commit rule).
 uint32_t RexSpecLoadSelfTest(void) { return 0; }
 uint32_t g_rex_commit_first_touch = 0;
 // plume's deko3d back end hands its log to nfsmw-nx's SDK through this pointer (that SDK reports nvdrv retries with it);

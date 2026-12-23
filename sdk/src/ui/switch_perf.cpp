@@ -54,7 +54,7 @@
 #include "rex/ui/switch_sysclk.h"
 
 extern "C" {
-void _start(void);
+extern char _start;  /* a variable in every file: one LTO link refuses a function and a variable of one name */
 /* rexglue log folder, ending in '/' (switch_crash_hooks.c). */
 const char* RexSwitchLogDir(void);
 /*

@@ -41,10 +41,27 @@
 
 #include <malloc.h>
 
+#include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/memory/utils.h>
 
 #include "guest_memory_switch.h"
+
+REXCVAR_DEFINE_BOOL(switch_window_blocks, true, "Memory",
+                    "Switch: the game's memory lined up with 2 MB blocks and committed in them, so that finding a page "
+                    "costs the processor next to nothing. false: 4 KB pages, 64 KB at a time, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// Read from the settings file itself in switch_code_blocks.cpp, before the cvars exist: here so that the keys are known.
+REXCVAR_DEFINE_BOOL(switch_code_blocks, true, "Memory",
+                    "Switch: the program's code and read-only data on 2 MB blocks (about 100 MB more memory with the "
+                    "data). false: where the loader put them")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(switch_code_blocks_data, true, "Memory",
+                    "Switch: with switch_code_blocks, the program's own data as well")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
+// switch_code_blocks.cpp, in the executable: what became of the swap.
+extern "C" const char* RexCodeBlocksStatus(void);
 
 namespace rex::memory {
 
@@ -258,12 +275,19 @@ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, siz
   // Horizon has no named shared memory and no sparse memory. The "file" is the
   // window of the guest memory core, and it is reserved here, empty. Real memory
   // arrives with AllocFixed(kCommit).
+  if (!RexGmBase()) {
+    RexGmSetWindowBlocks(REXCVAR_GET(switch_window_blocks));
+  }
   if (!RexGmBase() && !RexGmInit(AlignUp(length))) {
     REXLOG_ERROR("No se pudo reservar la ventana del invitado de 0x{:X} bytes. "
                  "Hace falta title takeover: en modo applet no hay espacio.",
                  length);
     return kFileMappingHandleInvalid;
   }
+  REXLOG_INFO("[window blocks] guest window at 0x{:X}, {} a 2 MB boundary (switch_window_blocks)",
+              reinterpret_cast<uintptr_t>(RexGmBase()),
+              (reinterpret_cast<uintptr_t>(RexGmBase()) & 0x1FFFFF) ? "NOT on" : "on");
+  REXLOG_INFO("{}", RexCodeBlocksStatus());
   return kSwitchMapping;
 }
 
