@@ -41,6 +41,7 @@
 #include <rex/thread.h>
 
 #include "../generated/default/nfscarbon_pch.h"
+#include "executor_place.h"
 
 #if REX_PLATFORM_SWITCH
 // sdk/src/core/threading_switch.cpp (its header pulls in the SDK's newlib shims).
@@ -124,6 +125,7 @@ struct Counters {
 Counters g_preparer, g_executor;
 std::atomic<uint64_t> g_nocmd_waits{0}, g_nocmd_ns{0};
 std::atomic<int64_t> g_next_report_ms{0};
+thread_local bool t_is_executor = false;  // (placed by RaisePriorityOnce)
 
 int64_t NowNs() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -161,6 +163,8 @@ void RaisePriorityOnce(bool& done, const char* role) {
     REXLOG_INFO("[handoff] {} thread on cores {:#x}: {}", role, mask, ok ? "ok" : "refused");
     if (ok) {
       priority = REXCVAR_GET(nfscarbon_executor_priority);
+      t_is_executor = true;
+      nfscarbon::executor_place::SetExecutor(mask);
     }
   }
   if (priority >= 0x1C && priority <= 0x3B) {
@@ -234,6 +238,7 @@ void Report() {
   REXLOG_INFO("[handoff] last 10 s: preparer {}, executor {}; executor without commands {} waits, "
               "{:.1f} ms asleep",
               p, e, g_nocmd_waits.exchange(0), double(g_nocmd_ns.exchange(0)) / 1e6);
+  nfscarbon::executor_place::Report();
 }
 
 }  // namespace
@@ -290,11 +295,15 @@ extern "C" REX_FUNC(sub_824694C0) {
 // Right after the flag is set to 1 (sub_824E9A80).
 extern "C" REX_FUNC(sub_824F0210) {
   Notify();
+  nfscarbon::executor_place::ListOpened();
   __imp__sub_824F0210(ctx, base);
 }
 
 // Right after the executor sets the flag to 0; the preparer also calls it (an extra notification is harmless).
 extern "C" REX_FUNC(sub_829439E0) {
   Notify();
+  if (t_is_executor) {
+    nfscarbon::executor_place::ListDone();
+  }
   __imp__sub_829439E0(ctx, base);
 }

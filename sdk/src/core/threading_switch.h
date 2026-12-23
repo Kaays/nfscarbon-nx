@@ -190,6 +190,9 @@ bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned mask);
  * RexSwitchSystemCoreDescribe writes one line for the log.
  */
 unsigned RexSwitchProcessCoreMask(void);
+/* The calling thread's kernel handle (0 if libnx does not know the thread), and the cores of the thread of a handle. */
+uint32_t RexSwitchCurrentThreadHandle(void);
+bool RexSwitchSetThreadCores(uint32_t handle, unsigned mask);
 int RexSwitchSystemCore(void);
 bool RexSwitchUnpinCurrentThread(int core);
 void RexSwitchSystemCoreDescribe(char* out, size_t out_len);

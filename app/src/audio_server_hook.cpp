@@ -49,6 +49,7 @@
 #include <rex/platform.h>
 
 #include "../generated/default/nfscarbon_pch.h"
+#include "executor_place.h"
 
 REXCVAR_DEFINE_BOOL(nfscarbon_audio_rescue, true, "Carbon",
                     "Keep the game's audio server thread going if the XAudio voice stops returning "
@@ -300,7 +301,10 @@ extern "C" REX_FUNC(sub_82A4DB58) {
     ctx.r3.u64 = event;
     ctx.r4.u64 = uint32_t(r.active ? kRescueWaitMs : kWaitMs);
     ctx.r5.u64 = alertable;
+    // The frame executor may use this core while this thread sleeps, not while it mixes.
+    nfscarbon::executor_place::Mixer(false);
     __imp__sub_82A4DB58(ctx, base);
+    nfscarbon::executor_place::Mixer(true);
     const bool signaled = ctx.r3.u32 != kStatusTimeout;
     const int64_t now = NowMs();
 

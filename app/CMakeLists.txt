@@ -31,6 +31,8 @@ set(NFSCARBON_SOURCES
     src/nfscarbon_switch.cpp
     # The game's two render threads sleep until the frame flag changes (no Sleep(0) loops).
     src/frame_handoff_hook.cpp
+    # The frame executor off the audio mixer's core while the mixer works.
+    src/executor_place.cpp
     # The game's audio mixer thread above the other game threads.
     src/audio_thread_hook.cpp
     # The game's audio server: wait for its packet before each audio frame, rescue it if it stalls.

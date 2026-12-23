@@ -338,6 +338,17 @@ bool RexSwitchSetCurrentThreadCoresWithSystem(int preferred, unsigned mask) {
 }
 
 // See threading_switch.h.
+uint32_t RexSwitchCurrentThreadHandle(void) {
+  Thread* self = threadGetSelf();
+  return self != nullptr ? uint32_t(self->handle) : 0;
+}
+
+bool RexSwitchSetThreadCores(uint32_t handle, unsigned mask) {
+  // (-1: no ideal core. A thread on a core that leaves its mask is moved at once.)
+  return handle != 0 && mask != 0 && R_SUCCEEDED(svcSetThreadCoreMask(Handle(handle), -1, mask));
+}
+
+// See threading_switch.h.
 unsigned RexSwitchProcessCoreMask(void) {
   u64 process_mask = 0;
   if (R_FAILED(svcGetInfo(&process_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) {

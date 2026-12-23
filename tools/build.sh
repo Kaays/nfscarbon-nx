@@ -20,6 +20,10 @@ if [ "$GEN_REGION" != "$REGION" ]; then
   echo "app/generated is for '$GEN_REGION', not '$REGION': run REGION=$REGION bash tools/codegen.sh first" >&2
   exit 1
 fi
+# Another edition builds translated copies of the hook sources (app/src_<region>/): they follow a change of the sources.
+if [ "$REGION" != usa ] && [ -f "$ROOT/app/generated/map_usa_to_$REGION.txt" ]; then
+  "${PYTHON:-python3}" "$ROOT/tools/region_sources.py" --region "$REGION" --refresh
+fi
 # A hook on a function that had none at the last codegen would never be called: its callers go straight to the function.
 if [ -f "$ROOT/app/generated/hooked_functions.txt" ]; then
   HOOKED=$(mktemp)
