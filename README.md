@@ -46,7 +46,8 @@ native renderer on **deko3d**, the Switch's own graphics API.
 ## Performance
 
 The new renderer at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz), handheld, **1280x720**,
-in Race Wars, the heaviest races of the game. The game is locked to 30 FPS by design, as on the Xbox 360.
+in Race Wars, the heaviest races of the game. The frame rate is capped at 30
+(`carbon_gpu_fps_cap`), as on the Xbox 360.
 
 | Scene | v1.1.0 (Vulkan), 540p | deko3d renderer, 720p |
 |---|---|---|
@@ -63,17 +64,6 @@ in Race Wars, the heaviest races of the game. The game is locked to 30 FPS by de
 - **Race starts are CPU-bound**: the game's own frame preparation runs on one core and takes 31-33 ms of a 33.3 ms frame
   there. This is what the last dips under 30 are.
 - **Sound** is clean in races at stock clocks. A few short gaps are left while a race loads.
-
-### Why 30 FPS, and not 60
-
-The target is a **steady 30 FPS**, the frame rate the game was made for on the Xbox 360. 60 FPS is not possible on
-the Switch with this game:
-
-- **The CPU is the limit.** Every frame, the Switch's ARM cores run the game's own logic, physics, AI and rendering
-  setup, recompiled from the Xbox 360's PowerPC code. At crowded race starts this alone takes nearly the whole 33 ms
-  frame. 60 FPS would need every frame done in 16.7 ms: about twice the CPU the Switch has.
-- **A steady 30 feels better than an unsteady 40-60.** Frame pacing jumping between 16 and 33 ms looks worse than a
-  locked 30, so the cap (`carbon_gpu_fps_cap = 30`) stays.
 
 ### Known issues
 
@@ -223,7 +213,7 @@ Core 3 is shared with the system (HOME menu, overlays, background services): not
 
 | Setting | Default | What it does |
 |---|---|---|
-| `carbon_gpu_fps_cap` | `30` | frame rate cap (the game itself runs at 30) |
+| `carbon_gpu_fps_cap` | `30` | frame rate cap (30 on the Xbox 360; `0` = none) |
 | `carbon_gpu_vsync` | `false` | the vblank the game waits for after each frame at 60 Hz; `false` leaves the pacing to the cap |
 | `nfscarbon_lod_bias` | `0.6` | scene detail, 0.3-1.0 (1.0 = the game's own): lower values drop small far objects and switch to simpler models sooner, fewer draws in crowded scenes |
 | `nfscarbon_headlight_hold` | `true` | another car's headlight stays with its car: no flash of light over the road every few seconds |
