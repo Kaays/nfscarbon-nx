@@ -549,6 +549,7 @@ drew correctly (the player's videos). Open:
   - **The run (2026-12-23, 19:20-19:34, 14 minutes, stock clocks, 720p)**: 29.0 fps over 3,400 draws (28.4 before), 29.9 at
     2,900-3,400, 30.0 below. After the starts the races hold 30. The preparer needs 31-33 ms at 3,400-3,900 draws (33-34
     before). No error, 11 silent blocks, 0 of 262,144 index lists changed. **The speed work ends here** (the player's plan).
+    The next run, with the headlight change only (e8606c6, 5 minutes): 29.8 fps over 3,400 draws, 30.0 at 2,900-3,400.
 - **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
   heavy and some light.
 - **For the render thread (measured above)**:
@@ -588,12 +589,13 @@ Each fix made in the current renderer is checked again with the new one, and car
 
 - the second headlight that jumps to another racer for 1-2 frames (the race flash, `carbon_gpu_headlight_guard`)
   **Back with this renderer** (the player, 2026-12-22: a random car seems to flash its headlights in a race), as the guard
-  was in the old one. **Now held where it comes from, in the game's code** (`app/src/headlight_hold.cpp`, 2026-12-23; not run
-  on the console yet). sub_82510570 (collector_usa) points two views (9 and 10 of the views at 0x82FD7090) along two
+  was in the old one. **Solved: held where it comes from, in the game's code** (`app/src/headlight_hold.cpp`, 2026-12-23). sub_82510570 (collector_usa) points two views (9 and 10 of the views at 0x82FD7090) along two
   headlights every frame: the player's, and that of the first car in the list 0x83015BDC that is a racer (+60 -> +1144 is 2),
   drawn (+36 at least 2), not hidden (+96) and has its lights on (+64 -> +12484, bits 0 and 1). 824F3448 gives both to every
   shader as c0-c5. When the first car fails for a frame, the light is the next one's. The choice is now taken over after six
-  frames; the log says what failed (`[headlight]`);
+  frames; the log says what failed (`[headlight]`). **The run (e8606c6, 20:06-20:10)**: no flash seen by the player; 16 single
+  frames kept, 3.0 s apart to the frame, always the same car, always for the same reason: its byte +96 is 1 for that one
+  frame (it is drawn and its lights are on). Who sets that byte every three seconds is not known; it is the game's own;
 - shadows;
 - reflections and mirrors (their quality is not lowered);
 - resolves: the picture-in-picture box and the people that went missing with redundant resolves skipped;

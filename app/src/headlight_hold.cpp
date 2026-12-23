@@ -2,8 +2,8 @@
 // nfscarbon-nx: the second headlight of a race stays with its car.
 //
 // The world is lit by two headlights: the player's, and one of another racer. The game picks that racer anew every
-// frame: the first car of its list that is a racer, is drawn and has its lights on. In races the first one fails that
-// test for one or two frames about every three seconds, and for those frames the light is another car's, 30 to 450
+// frame: the first car of its list that is a racer, is drawn, is not hidden and has its lights on. In races the first
+// one has its hidden byte (+96) set for one frame every three seconds (the console's log, 2026-12-23), and for that frame the light is another car's, 30 to 450
 // metres away: the road and the walls around the player flash (the constants of the headlight pass, recorded on the
 // console 2026-12-18; the "random car flashing its headlights").
 //
