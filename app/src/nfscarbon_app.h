@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "frustum_native.h"
 #include "nfscarbon_switch.h"
 #include "small_alloc.h"
 #if defined(NFSCARBON_DEKO3D_LAYER)
@@ -124,6 +125,7 @@ class NfsCarbonApp : public rex::ReXApp {
     // Registered by the Xenos plugin; harmless (unregistered) with the native renderer.
     SetIfDefault("gpu_allow_invalid_fetch_constants", "true");
     nfscarbon::small_alloc::Enable();
+    nfscarbon::frustum_native::Enable();
   }
 
 #if defined(NFSCARBON_DEKO3D_LAYER)

@@ -131,9 +131,6 @@ struct Slot {
   u64 last_ticks = 0;
   bool busy = true;
   double cpu = 0.0;
-  u64 core_ticks[4]{};       // the same, core by core
-  float core_cpu[4]{};
-  bool core_known = false;   // false: the kernel does not tell
   u32 hot = 0;           // consecutive intervals of the audio mixer near a whole core
   bool demoted = false;  // its priority was dropped by the watchdog below
 };
@@ -435,19 +432,6 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
     if (R_FAILED(svcGetInfo(&ticks, InfoType_ThreadTickCount, h, UINT64_MAX))) {
       continue;
     }
-    // nfscarbon-nx: core by core as well. What is left of each core after its idle time and these is the system's.
-    {
-      u64 on[4]{};
-      bool ok = true;
-      for (u32 core = 0; core < 4; ++core) {
-        ok = ok && R_SUCCEEDED(svcGetInfo(&on[core], InfoType_ThreadTickCount, h, core));
-      }
-      s.core_known = ok && s.seen == h;
-      for (u32 core = 0; core < 4; ++core) {
-        s.core_cpu[core] = s.core_known ? float(double(on[core] - s.core_ticks[core]) * 100.0 / double(elapsed_ticks)) : 0.0f;
-        s.core_ticks[core] = on[core];
-      }
-    }
     if (s.seen != h) {  // new thread: no interval yet
       s.seen = h;
       s.last_ticks = ticks;
@@ -654,6 +638,8 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
   // nfscarbon-nx: the time each core had nothing to run. A thread below 100 % that waits for nothing was ready without a
   // core: this tells whether one was free. The kernel gives the idle time of the calling core only, so this thread
   // visits each (four moves every 10 s). Its own mask is one core (libnx makes threads so): the process's is used.
+  // What the cores did beyond our threads' CPU time went to the system and to threads not listed here. (Not core by
+  // core: the kernel answers 0 when asked for a thread's time on one core.)
   {
     static u64 idle_last[4];
     static bool idle_known[4];
@@ -662,13 +648,8 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
     const bool can = R_SUCCEEDED(svcGetThreadCoreMask(&own_core, &own_mask, CUR_THREAD_HANDLE)) && own_mask &&
                      R_SUCCEEDED(svcGetInfo(&process_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0));
     std::string line = "     cores idle:";
-    std::string rest = " | the system and unlisted threads:";
-    double ours[4]{};
-    for (const Slot& s : g_slots) {
-      for (u32 core = 0; s.handle.load() && core < 4; ++core) {
-        ours[core] += s.core_cpu[core];
-      }
-    }
+    double beyond = 0.0;
+    u32 told = 0;
     char part[96];
     for (u32 core = 0; can && core < 4; ++core) {
       if (!(process_mask >> core & 1) || R_FAILED(svcSetThreadCoreMask(CUR_THREAD_HANDLE, s32(core), 1u << core))) {
@@ -680,8 +661,8 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
           const double free_time = double(idle - idle_last[core]) * 100.0 / double(tick_freq) / seconds;
           std::snprintf(part, sizeof(part), " %u: %.0f%%", core, free_time);
           line += part;
-          std::snprintf(part, sizeof(part), " %u: %.0f%%", core, 100.0 - free_time - ours[core]);
-          rest += part;
+          beyond += 100.0 - free_time;
+          ++told;
         }
         idle_last[core] = idle;
         idle_known[core] = true;
@@ -690,7 +671,14 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
     if (can) {
       svcSetThreadCoreMask(CUR_THREAD_HANDLE, own_core, u32(own_mask));
     }
-    std::fprintf(f, "%s%s\n", line.c_str(), rest.c_str());
+    if (told == 4) {
+      for (const Slot& s : g_slots) {
+        beyond -= s.handle.load() ? s.cpu : 0.0;
+      }
+      std::snprintf(part, sizeof(part), " | the system and unlisted threads: %.0f%% of one core", beyond);
+      line += part;
+    }
+    std::fprintf(f, "%s\n", line.c_str());
   }
   // libnx calls: per second, with the ms per second the calling threads spend inside.
   {
@@ -835,10 +823,6 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
                  "mascara 0x%llX\n",
                  tid, s.name[0] ? s.name : "?", s.cpu, static_cast<unsigned>(prioridad),
                  static_cast<int>(preferido), static_cast<unsigned long long>(mascara));
-    if (activo && s.core_known) {
-      std::fprintf(f, "   on cores 0/1/2/3: %.1f/%.1f/%.1f/%.1f %%\n", double(s.core_cpu[0]), double(s.core_cpu[1]),
-                   double(s.core_cpu[2]), double(s.core_cpu[3]));
-    }
 
     auto lo = std::lower_bound(samples.begin(), samples.end(), i,
                                [](const Sample& a, size_t v) { return a.slot < v; });

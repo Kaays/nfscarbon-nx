@@ -7,9 +7,14 @@
 // its deferred capture are one allocation each), next to the render thread, which frees them.
 //
 // Requests up to 512 bytes come from ten size classes carved out of one arena, each thread keeping its own free lists:
-// no lock on the way in or out except when a list is refilled or handed back (128 blocks at a time). Everything larger,
-// everything allocated before the arena exists and everything once it is used up is the system allocator's; delete tells
-// the two apart by the arena's address range, which is exact. The aligned forms of new stay the library's.
+// no lock on the way in or out except when a list is refilled or handed back (128 blocks at a time). Everything larger
+// than the largest class, everything allocated before the arena exists and everything once it is used up is the system
+// allocator's; delete tells the two apart by the arena's address range, which is exact. The aligned forms of new stay
+// the library's.
+//
+// nfscarbon-nx: five more classes, 1 to 16 KB. The second console sampling showed 3.4 % of the render execution thread
+// on a single load of _malloc_r: newlib walking its list of free pieces for the dozen 13 KB copies of the device (and a
+// few index copies) that a frame allocates, about 70 us each. These classes may take up to 5/8 of the arena.
 //
 // A block of the arena given to free instead of delete would be an error in the caller (C++ forbids it) that the system
 // allocator tolerated. nfscarbon_small_alloc_mb = 0 turns all of it off.
@@ -27,8 +32,8 @@
 #include <mutex>
 #include <new>
 
-REXCVAR_DEFINE_INT32(nfscarbon_small_alloc_mb, 32, "Carbon",
-                     "Switch: MB for the program's small C++ allocations (up to 512 bytes), from free lists of each "
+REXCVAR_DEFINE_INT32(nfscarbon_small_alloc_mb, 64, "Carbon",
+                     "Switch: MB for the program's small C++ allocations (up to 16 KB), from free lists of each "
                      "thread instead of the system allocator's lock. 0 = the system allocator for all")
     .range(0, 256)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
@@ -37,15 +42,18 @@ REXCVAR_DEFINE_INT32(nfscarbon_small_alloc_mb, 32, "Carbon",
 
 namespace {
 
-constexpr uint32_t kClasses = 10;
-constexpr uint32_t kSize[kClasses] = {16, 32, 48, 64, 96, 128, 192, 256, 384, 512};
-constexpr size_t kMaxSmall = 512;
-constexpr uint32_t kBatch = 128;      // blocks moved between a thread and the global lists at a time
-constexpr uint32_t kKeep = 128;       // above this many free blocks of a class a thread hands half back
+constexpr uint32_t kClasses = 15;
+constexpr uint32_t kFirstLarge = 10;  // the classes from 1 KB on
+constexpr uint32_t kSize[kClasses] = {16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024, 2048, 4096, 8192, 16384};
+constexpr size_t kMaxSmall = 16384;
+// Blocks moved between a thread and the global lists at a time; above this many free blocks of a class a thread hands
+// half back.
+constexpr uint32_t kBatch[kClasses] = {128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 32, 16, 8, 4, 4};
 constexpr size_t kPiece = 64 * 1024;  // the arena is carved in pieces of this size, one class each
 constexpr size_t kMaxArena = size_t(1024) << 20;
 
-inline uint32_t ClassOf(size_t n) {  // n in 1..512
+inline uint32_t ClassOf(size_t n) {  // n in 1..16384
+  if (n > 512) return 32u - uint32_t(__builtin_clz(uint32_t(n - 1)));  // 10: up to 1024, ... 14: up to 16384
   if (n <= 64) return uint32_t((n - 1) >> 4);  // 16, 32, 48, 64
   if (n <= 128) return n <= 96 ? 4u : 5u;
   if (n <= 256) return n <= 192 ? 6u : 7u;
@@ -69,6 +77,7 @@ struct Global {
   uint8_t* carve = nullptr;          // the next uncarved piece
   uint8_t* cursor[kClasses] = {};    // the current piece of each class: its next block and its end
   uint8_t* limit[kClasses] = {};
+  uint8_t* large_end = nullptr;      // the classes from kFirstLarge carve no piece past this
   uint64_t exhausted = 0;
 };
 Global& G() {
@@ -83,10 +92,10 @@ struct Cache {
 };
 thread_local Cache t_cache;
 
-// Up to kBatch blocks of class c into the thread's list; the caller holds the global lock.
+// Up to kBatch[c] blocks of class c into the thread's list; the caller holds the global lock.
 void Refill(Global& g, Cache& tc, uint32_t c) {
   uint32_t got = 0;
-  while (got < kBatch && g.free[c]) {
+  while (got < kBatch[c] && g.free[c]) {
     Node* n = g.free[c];
     g.free[c] = n->next;
     n->next = tc.free[c];
@@ -95,8 +104,8 @@ void Refill(Global& g, Cache& tc, uint32_t c) {
   }
   const uint32_t size = kSize[c];
   uint8_t* const begin = g_begin.load(std::memory_order_relaxed);
-  uint8_t* const end = g_end.load(std::memory_order_relaxed);
-  while (got < kBatch) {
+  uint8_t* const end = c >= kFirstLarge ? g.large_end : g_end.load(std::memory_order_relaxed);
+  while (got < kBatch[c]) {
     if (!g.cursor[c] || g.cursor[c] + size > g.limit[c]) {
       if (!g.carve || g.carve + kPiece > end) {
         ++g.exhausted;
@@ -161,7 +170,7 @@ Cache::~Cache() {
   Node* n = static_cast<Node*>(p);
   n->next = tc.free[c];
   tc.free[c] = n;
-  if (++tc.count[c] > kKeep) [[unlikely]] Release(tc, c, kKeep / 2);
+  if (++tc.count[c] > kBatch[c]) [[unlikely]] Release(tc, c, kBatch[c] / 2);
   return true;
 }
 
@@ -193,6 +202,7 @@ void Enable() {
     Global& g = G();
     std::lock_guard lock(g.mutex);
     g.carve = static_cast<uint8_t*>(arena);
+    g.large_end = static_cast<uint8_t*>(arena) + bytes / 8 * 5;
   }
   g_end.store(static_cast<uint8_t*>(arena) + bytes, std::memory_order_release);
   g_begin.store(static_cast<uint8_t*>(arena), std::memory_order_release);

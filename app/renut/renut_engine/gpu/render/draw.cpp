@@ -9081,16 +9081,43 @@ bool PrepareAnyGeometry(const GuestDevice &device, const DrawCall &call, Geometr
   return true;
 }
 
+// nfscarbon-nx (2026-12-23): the ranges of the lists drawn from guest memory, by address and count. Render thread only.
+// A list drawn again is not looked through for its range: WriteRebasedIndices16, which reads all of it anyway, tells
+// whether the kept one is still exactly its own; if not, the entry goes and that draw takes the general path.
+struct KeptRange {
+  const u8 *src = nullptr;
+  u32 count = 0;
+  uint16_t lo = 0, hi = 0;
+};
+constexpr u32 kKeptRanges = 8192;
+KeptRange g_kept_ranges[kKeptRanges];
+inline KeptRange &KeptRangeOf(const u8 *src, u32 count) {
+  const uint64_t h = (uint64_t(uintptr_t(src)) >> 1 ^ uint64_t(count) << 40) * 0x9E3779B97F4A7C15ull;
+  return g_kept_ranges[h >> 51];
+}
+static_assert(kKeptRanges == 1u << (64 - 51));
+
+// 'mx' when 'src' has no kept range or has exactly the kept one (its indices less 'lo' go from 'mn' to 'mx'); else
+// 0xFFFF, more than any range's, and the kept one is forgotten.
+[[gnu::noinline]] uint16_t KeptRangeHolds(const u8 *src, u32 count, uint16_t lo, uint16_t mn, uint16_t mx) {
+  KeptRange &kept = KeptRangeOf(src, count);
+  if (kept.src != src || kept.count != count || (kept.lo == lo && mn == 0 && mx == uint16_t(kept.hi - lo))) [[likely]]
+    return mx;
+  kept = {};
+  return 0xFFFF;
+}
+
 // nfscarbon-nx (2026-12-23): 'count' big-endian 16-bit guest indices less 'lo' into 'out' as the host's; the largest
 // written (one below 'lo' wraps to a large one).
 uint16_t WriteRebasedIndices16(uint16_t *__restrict out, const u8 *__restrict src, u32 count, uint16_t lo) {
   u32 i = 0;
-  uint16_t mx = 0;
+  uint16_t mn = 0xFFFF, mx = 0;
 #if defined(__aarch64__)
   const uint16x8_t base = vdupq_n_u16(lo);
-  uint16x8_t vmx = vdupq_n_u16(0);
+  uint16x8_t vmn = vdupq_n_u16(0xFFFF), vmx = vdupq_n_u16(0);
   const auto one = [&](u32 k) {
     const uint16x8_t v = vsubq_u16(vreinterpretq_u16_u8(vrev16q_u8(vld1q_u8(src + size_t(k) * 2))), base);
+    vmn = vminq_u16(vmn, v);
     vmx = vmaxq_u16(vmx, v);
     vst1q_u16(out + k, v);
   };
@@ -9103,6 +9130,7 @@ uint16_t WriteRebasedIndices16(uint16_t *__restrict out, const u8 *__restrict sr
   }
   for (; i + 8 <= count; i += 8)
     one(i);
+  mn = vminvq_u16(vmn);
   mx = vmaxvq_u16(vmx);
 #endif
   for (; i < count; ++i) {
@@ -9110,9 +9138,10 @@ uint16_t WriteRebasedIndices16(uint16_t *__restrict out, const u8 *__restrict sr
     std::memcpy(&v, src + size_t(i) * 2, 2);
     v = uint16_t(uint16_t((v >> 8) | (v << 8)) - lo);
     out[i] = v;
+    mn = std::min(mn, v);
     mx = std::max(mx, v);
   }
-  return mx;
+  return KeptRangeHolds(src, count, lo, mn, mx);
 }
 
 // nfscarbon-nx (2026-12-23): an indexed triangle list whose copied indices came with their range (DrawCall::up_ranged:
@@ -13729,6 +13758,82 @@ bool SsasrPreshaderOn() {
 }
 // (pgr3-nx's motion blur row, pgr3_motion_blur and constant 1420, is PGR3's own: its game layer, not the base's; port 794.)
 }  // namespace
+
+// nfscarbon-nx (2026-12-23): index lists drawn from where they are in guest memory (draw.h, DrawCall::guest_list).
+void IndexRange16(const u8 *src, u32 count, uint16_t &lo, uint16_t &hi) {
+  u32 i = 0;
+  uint16_t mn = 0xFFFF, mx = 0;
+#if defined(__aarch64__)
+  uint16x8_t vmn = vdupq_n_u16(0xFFFF), vmx = vdupq_n_u16(0);
+  for (; i + 8 <= count; i += 8) {
+    const uint16x8_t v = vreinterpretq_u16_u8(vrev16q_u8(vld1q_u8(src + size_t(i) * 2)));
+    vmn = vminq_u16(vmn, v);
+    vmx = vmaxq_u16(vmx, v);
+  }
+  mn = vminvq_u16(vmn);
+  mx = vmaxvq_u16(vmx);
+#endif
+  for (; i < count; ++i) {
+    const auto v = uint16_t(src[size_t(i) * 2] << 8 | src[size_t(i) * 2 + 1]);
+    mn = std::min(mn, v);
+    mx = std::max(mx, v);
+  }
+  lo = mn;
+  hi = mx;
+}
+
+u32 IndexListCheck(const u8 *src, size_t bytes) {
+  uint64_t h = bytes;
+  size_t i = 0;
+  for (; i + 8 <= bytes; i += 8) {
+    uint64_t v;
+    std::memcpy(&v, src + i, 8);
+    h = std::rotl((h ^ v) * 0x9E3779B97F4A7C15ull, 29);
+  }
+  for (; i < bytes; ++i)
+    h = std::rotl((h ^ src[i]) * 0x9E3779B97F4A7C15ull, 29);
+  return u32(h ^ (h >> 32));
+}
+
+std::atomic<bool> g_guest_lists_hold{true};
+bool GuestListsHold() { return g_guest_lists_hold.load(std::memory_order_relaxed); }
+
+[[gnu::noinline, gnu::cold]] void GuestListVerify(const DrawCall &call) {
+  static uint64_t checked = 0, differ = 0;
+  const size_t bytes = size_t(call.count) * (call.up_indices_32 ? 4 : 2);
+  const u32 want = u32(call.up_hi) << 16 | call.up_lo;
+  ++checked;
+  if (IndexListCheck(call.up_indices, bytes) != want) {
+    ++differ;
+    g_guest_lists_hold.store(false, std::memory_order_relaxed);
+    if (differ <= 4)
+      RGPU_WARN("[index lists] a list of {} indices changed between the game's call and its draw ({} checked): the lists "
+                "are copied at the call from here on (nfscarbon_deko3d_index_address)", call.count, checked);
+  }
+  if (checked >= 4096 && (checked & (checked - 1)) == 0)
+    RGPU_INFO("[index lists] {} lists checked at their draw, {} had changed since the call "
+              "(nfscarbon_deko3d_index_address)", checked, differ);
+}
+
+[[gnu::noinline]] void GuestListReady(DrawCall &call) noexcept {
+  if (!call.guest_list)
+    return;
+  const u8 *const src = call.up_indices;
+  const size_t ahead = std::min<size_t>(size_t(call.count) * 2, 512);
+  for (size_t at = 0; at < ahead; at += 64)
+    __builtin_prefetch(src + at);
+  if (call.guest_checked) [[unlikely]]
+    GuestListVerify(call);
+  KeptRange &kept = KeptRangeOf(src, call.count);
+  if (kept.src != src || kept.count != call.count) [[unlikely]] {
+    IndexRange16(src, call.count, kept.lo, kept.hi);
+    kept.src = src;
+    kept.count = call.count;
+  }
+  call.up_lo = kept.lo;
+  call.up_hi = kept.hi;
+  call.up_ranged = true;
+}
 // Port 532: whether the reciprocal model is made at start (backend/video.cpp RequestRcpTableLocked: 2^23 significands,
 // a 32 MB readback). With ssasr_gpu_preshader_rcp off (the default since port 532) nothing reads it.
 bool PreshaderRcpWanted() {

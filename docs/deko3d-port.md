@@ -505,8 +505,25 @@ drew correctly (the player's videos). Open:
     seconds, over three races (2026-12-23, commit f3a8b3b). **The guess was wrong**: lists of 34.58 ms as before, 34.40 with
     the executor moved away while the mixer works, 35.10 never on the mixer's core. The last is the worst and cost that
     run frame rate (24.7 against 25.6 fps over 3,400 draws; 21 silent blocks). The old way stays (`nfscarbon_executor_place = 0`).
-  - The executor ended 60-70 % of its lists on core 3, which the system shares. `rex_perfil.log` now gives each thread's time
-    core by core and what is left of each core for the system, to see what that costs.
+  - The executor ended 60-70 % of its lists on core 3, which the system shares. The kernel does not tell a thread's time on
+    one core (it answers 0): `rex_perfil.log` gives what all four cores did beyond our threads instead.
+- **Second sampling run (0605974, 2026-12-23, the same three races)**: 24.9 fps over 3,400 draws, 28.2 at 2,900-3,400, 29.3
+  at 2,400-2,900 (sampling costs nothing visible there). What it says of the changes of the day, as shares of the thread:
+  - The scenery culling's prefetches worked: 5.3 to 2.7 % of the preparer.
+  - The effects' native float constants did not: 9.8 % before, 10.5 % after. 65 % of the function is its twelve other loops,
+    which nearly always find nothing to do.
+  - The arena up to 512 bytes did not help malloc: 3.1 to 3.7 %, 3.4 of it on one load, the walk through the free pieces for
+    about a dozen 13 KB copies of the device a frame.
+- **What followed from it (not run on the console yet)**:
+  - The executor: the effects' textures natively too, and the game's function only when something is left for it; allocations
+    up to 16 KB from the arena (64 MB); a 16-bit index list stays in guest memory by the address it had at the call
+    (`nfscarbon_deko3d_index_address`): finding its range and copying it was 6 %. The render thread keeps each list's range
+    and checks it as it writes the list. One in 128 is checked for changes; one changed list brings the copies back.
+  - The preparer: the box against the six planes natively (`app/src/frustum_native.cpp`, 3.0 %); a CRC-32 over the matrix of
+    every visible object that the game adds to a global nobody reads, left out (1.2 %); prefetches in four more places
+    (`tools/prefetch_hints.py`).
+  - Checked outside the console: 24,000 random boxes and 4,800 random effects in an emulator against the console build, the same
+    answers, texture calls and memory; 400,000 draws of random lists on ARM code; 14 million allocations on six threads.
 - **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
   heavy and some light.
 - **For the render thread (measured above)**:

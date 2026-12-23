@@ -309,6 +309,12 @@ inline void PlaceVertexShader(u8 *snapshot, const u8 *device) {
 #endif
 }
 
+// nfscarbon-nx (2026-12-23): the index list a capture keeps by address: a guest_list, else none (its copy follows).
+// Written without a branch: the callers keep the flow their profile (PGO) was recorded with.
+inline const u8 *OwnGuestList(const DrawCall &call) {
+  return reinterpret_cast<const u8 *>(reinterpret_cast<uintptr_t>(call.up_indices) & (uintptr_t(0) - uintptr_t(call.guest_list)));
+}
+
 // What a queued draw reads besides guest memory the game keeps until a fence.
 // ssasr-nx (2026-11-27, loads batch L122): what every draw writes on the game thread and reads on the render thread first,
 // on the record's first three cache lines (the state, the call, the bind, the kind, the narrowed flag, the vertex and
@@ -2513,6 +2519,7 @@ void DrawCaptureItem(DrawCapture *capture, bool give, bool chainless) {
     call.up_vertices = capture->vertices.data();
   if (!capture->indices.empty())
     call.up_indices = capture->indices.data();
+  GuestListReady(call);  // nfscarbon-nx
   const u8 *device = DeviceForDraw(*capture);
   if (chainless) [[unlikely]]
     g_chain_hint = {};  // nfsmw-nx (ZPass's depth-only pass): no chain hint, no packet key, nothing kept taken
@@ -2787,7 +2794,7 @@ bool TakeTwinCapture(u32 device_va, const DrawCall &call, DrawCapture *capture) 
   capture->call = call;
   SasrtNoteKickStreams(bytes);  // sasrt-nx (2026-12-02, sasrt_renut_kick_stream_copies; nothing when off)
   capture->call.up_vertices = nullptr;
-  capture->call.up_indices = nullptr;
+  capture->call.up_indices = OwnGuestList(call);  // nfscarbon-nx: null but for a guest_list
   return capture;
 }
 
@@ -2930,7 +2937,7 @@ DrawCapture *CaptureDeferred(u32 device_va, const DrawCall &call) {
   capture->call = call;
   SasrtNoteKickStreams(bytes);  // sasrt-nx (2026-12-02, sasrt_renut_kick_stream_copies; nothing when off)
   capture->call.up_vertices = nullptr;
-  capture->call.up_indices = nullptr;
+  capture->call.up_indices = OwnGuestList(call);  // nfscarbon-nx: null but for a guest_list
   if (DeltasOn()) {  // (the caller holds g_delta.mutex then)
     ++g_delta.narrowed;
     g_delta.narrowed_bytes += copied;
@@ -4655,7 +4662,7 @@ uint64_t ChangedConstantGroups(u8 *shadow, const u8 *bytes, u32 base, uint64_t m
           : g_capture_pool.Take(true);
   capture->call = call;
   capture->call.up_vertices = nullptr;
-  capture->call.up_indices = nullptr;
+  capture->call.up_indices = OwnGuestList(call);  // nfscarbon-nx: null but for a guest_list
   const auto *bytes = reinterpret_cast<const u8 *>(device);
   std::memcpy(&capture->vertex_shader, bytes + d3d::kDeviceOffsetVertexShaderLive, 4);  // nfsmw-nx (a copy in the base)
   // sasrt-nx (2026-12-02, sasrt_renut_kick_stream_copies; nothing when off). pgr4-nx (2026-12-10): called only when the
@@ -5188,7 +5195,7 @@ uint64_t g_backlog_cap = ~uint64_t(0);
       PrefetchLinesForWrite(capture->vertices.data(), up_vertex_bytes);
     capture->vertices.assign(call.up_vertices, call.up_vertices + up_vertex_bytes);
   }
-  if (call.up_indices) {
+  if (reinterpret_cast<uintptr_t>(call.up_indices) & (uintptr_t(call.guest_list) - 1)) {  // nfscarbon-nx: a guest_list stays
     NoteGrow(kGrowUpIndices, capture->indices.capacity(), up_index_bytes);
     GrowWithRoom(capture->indices, up_index_bytes, 1024);
     if (g_host_round.copy_ahead && capture->indices.capacity() >= up_index_bytes)  // renut-ultimate (A/B 707)

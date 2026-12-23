@@ -56,6 +56,10 @@ REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_copy_indices, true, "NFSCarbon/deko3d",
                     "deko3d renderer: each indexed draw's indices are copied when the game calls it. false: the render "
                     "thread finds and reads them later, which drew torn meshes in races")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_index_address, true, "NFSCarbon/deko3d",
+                    "deko3d renderer: with nfscarbon_deko3d_copy_indices, a draw takes only the address of its index list "
+                    "when the game calls it; the render thread reads the list there. false: the list is copied")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_skip_ring_copies, true, "NFSCarbon/deko3d",
                     "deko3d renderer: the game's draws do not copy their shader constants into the GPU command ring, which "
                     "nobody reads with this renderer. false: they do, as on the Xbox 360")
@@ -208,29 +212,23 @@ void TraceEvent(const Device &d, const std::string &what) {
   g_trace.text += "\n  " + what;
 }
 
-// The smallest and largest of 'count' big-endian 16-bit indices: read here, just before their copy, they are in this
-// thread's cache for it; the render thread, which gets the copy cold, then reads it once (render/draw.cpp
-// PrepareGeometry).
-[[gnu::noinline]] void IndexRange16(const u8 *src, u32 count, uint16_t &lo, uint16_t &hi) {
-  u32 i = 0;
-  uint16_t mn = 0xFFFF, mx = 0;
-#if defined(__aarch64__)
-  uint16x8_t vmn = vdupq_n_u16(0xFFFF), vmx = vdupq_n_u16(0);
-  for (; i + 8 <= count; i += 8) {
-    const uint16x8_t v = vreinterpretq_u16_u8(vrev16q_u8(vld1q_u8(src + size_t(i) * 2)));
-    vmn = vminq_u16(vmn, v);
-    vmx = vmaxq_u16(vmx, v);
+// A 16-bit list: left where it is for the render thread (guest_list), or, to be copied now, its range found: read here,
+// just before the copy, it is in this thread's cache for it. Noinline: the hook around it keeps the flow of its profile.
+[[gnu::noinline]] void ListAtTheCall(DrawCall &call) noexcept {
+  static const bool by_address = REXCVAR_GET(nfscarbon_deko3d_index_address);
+  if (!by_address || !renut::gpu::GuestListsHold()) {
+    renut::gpu::IndexRange16(call.up_indices, call.count, call.up_lo, call.up_hi);
+    call.up_ranged = true;
+    return;
   }
-  mn = vminvq_u16(vmn);
-  mx = vmaxvq_u16(vmx);
-#endif
-  for (; i < count; ++i) {
-    const auto v = uint16_t(src[size_t(i) * 2] << 8 | src[size_t(i) * 2 + 1]);
-    mn = std::min(mn, v);
-    mx = std::max(mx, v);
+  call.guest_list = true;
+  static u32 tick = 0;
+  if ((++tick & 127) == 0) [[unlikely]] {
+    const u32 check = renut::gpu::IndexListCheck(call.up_indices, size_t(call.count) * 2);
+    call.up_hi = uint16_t(check >> 16);
+    call.up_lo = uint16_t(check);
+    call.guest_checked = true;
   }
-  lo = mn;
-  hi = mx;
 }
 
 // Points an indexed draw at its indices in guest memory for QueueDraw to copy now; returns their bytes (0: left to the
@@ -240,6 +238,10 @@ void TraceEvent(const Device &d, const std::string &what) {
 // to a frame later, while Carbon's race prepares its next frame on another thread. The lists' own bytes do not change
 // in between (0 of 3.2 million), but the headers do: 45 of 20,552 looked at in one stretch of a race pointed at another
 // list by the time of their draw (the console, 2026-12-22).
+// So the address is what has to be taken at the call, not the list: a 16-bit list stays in guest memory, where the render
+// thread reads it once, into its upload ring (nfscarbon_deko3d_index_address). Looking through every list for its range
+// and copying it was 6 % of the execution thread. One list in 128 is checked again at its draw; one that changed (the
+// guest's own GPU would have read it late as well, so none should) has them copied from then on.
 u32 IndicesAtTheCall(const Device &d, DrawCall &call) {
   static const bool on = REXCVAR_GET(nfscarbon_deko3d_copy_indices);
   if (!on) return 0;
@@ -258,10 +260,9 @@ u32 IndicesAtTheCall(const Device &d, DrawCall &call) {
   call.up_indices_32 = wide;
   call.start_index = 0;
   if (!wide && call.count) {
-    IndexRange16(call.up_indices, call.count, call.up_lo, call.up_hi);
-    call.up_ranged = true;
+    ListAtTheCall(call);
   }
-  return call.count * size;
+  return (call.count * size) & (u32(call.guest_list) - 1);  // 0: nothing to copy
 }
 
 }  // namespace

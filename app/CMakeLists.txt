@@ -41,8 +41,10 @@ set(NFSCARBON_SOURCES
     src/audio_native.cpp
     # Native point transform and 4x4 matrix product (the game's vector math, same results).
     src/math_native.cpp
-    # The float constants of the game's effects, copied natively (same results).
+    # The parameters of the game's effects taken to the device natively (same results).
     src/effect_native.cpp
+    # The game's visibility test of a box, native (called by the recompiled one: tools/prefetch_hints.py).
+    src/frustum_native.cpp
     # Small C++ allocations from free lists of each thread instead of malloc's one lock (Switch).
     src/small_alloc.cpp
     # Optional scene detail trim: scales the projected object size the game's LOD test sees.

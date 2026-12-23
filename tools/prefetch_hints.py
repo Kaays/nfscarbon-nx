@@ -10,6 +10,20 @@ Found by console stack sampling (collector_usa, 2026-12-23), as a share of the t
   model parts       the preparer: 0.5 % on the next part (the game's own dcbt, which the generator leaves out)
   draw records      the render execution thread: 1.5 % + 1.3 % + 0.9 % + 0.6 % on a record and what it points to
 
+A second sampling (the same day, with these in) showed the first one halved, and the next places:
+  scenery culling   the preparer: 0.5 % on the second cache line of a visible object's record, and its nodes
+  model textures    the preparer: 0.6 % on the seven textures of a model part, read one after the other
+  animation list    the preparer: 0.5 % on a linked list's next node and the object it holds
+
+Two more changes of the same kind (the finished code, found by its instructions) are here:
+  checksum          the scenery culling ends with a CRC-32 over the 64-byte matrix of every visible object, added
+                    to a global that nothing in the game reads (every load and store of all functions looked
+                    through): 1.2 % of the preparer. The loop is given a count of 0. The count comes from an asm
+                    statement so that the compiler keeps the loop, and with it the function's flow and profile.
+  visibility test   the box against the view's six planes: app/src/frustum_native.cpp, called at the start of the
+                    recompiled function while nfscarbon_frustum_native is set. This one adds a branch: GCC leaves
+                    that function's own profile out (its callers keep theirs), and it only runs with the switch off.
+
 A rule is found by the PowerPC instructions around it (the comments of the generated code), so it holds for every
 edition; one that is not found exactly once is left out and said so. The code goes on the line of the last
 instruction and has no branches: the functions keep their lines and their flow, so their PGO profiles still match.
@@ -54,6 +68,18 @@ DRAW_RECORDS = (
     "__builtin_prefetch(base + REX_LOAD_U32(c_ + 20)); }"
 )
 
+# r30: a visible object's record. Its number of the model (+84) and the end of its matrix are on the next line.
+RECORD_SECOND_LINE = "__builtin_prefetch(base + uint32_t(r30.u32 + 84));"
+# r11: a node (48 bytes) put on the stack of nodes to look at.
+PUSHED_NODE = "__builtin_prefetch(base + r11.u32); __builtin_prefetch(base + uint32_t(r11.u32 + 47));"
+# 128(r1) on: the seven textures of the part. The draw record's first step reads each one's pointer at +0.
+PART_TEXTURES = " ".join("__builtin_prefetch(base + REX_LOAD_U32(ctx.r1.u32 + %d));" % (128 + 4 * k) for k in range(7))
+# r31: a node of a ring (+0: the next, +8: its object, whose byte +37 is read first). The next node's object and the
+# node after it. The ring's head is a node too, inside an object: reading its +8 is harmless and only a prefetch uses it.
+NEXT_IN_RING = ("{ const uint32_t n_ = REX_LOAD_U32(r31.u32); __builtin_prefetch(base + REX_LOAD_U32(n_)); "
+                "__builtin_prefetch(base + uint32_t(REX_LOAD_U32(n_ + 8) + 37)); }")
+NO_CHECKSUM = '{ uint32_t none_; __asm__("mov %w0, wzr" : "=r"(none_)); r11.u64 = none_; }'
+
 # (name, instructions in a row ("*": any operands), code)
 RULES = [
     ("scenery culling, objects", ["lhz r11,12(r26)", "li r25,0", "extsh r11,r11", "cmpwi cr6,r11,0", "ble *",
@@ -64,7 +90,47 @@ RULES = [
      "__builtin_prefetch(base + r11.u32);"),
     ("draw records", ["addi r31,r27,20", "addi r11,r31,-4", "li r10,128", "dcbt r10,r11", "lwz r11,0(r31)",
                       "addi r10,r29,4", "mulli r11,r11,112"], 3, DRAW_RECORDS),
+    ("scenery culling, record", ["lwz r11,12(r30)", "rlwinm r10,r11,0,4,4", "cmpwi cr6,r10,0", "bne *",
+                                 "rlwinm r10,r11,0,24,24", "cmpwi cr6,r10,0", "beq *", "oris r11,r11,2048"], 0,
+     RECORD_SECOND_LINE),
+    ("scenery culling, nodes", ["neg r11,r4", "lwz r10,44(r28)", "stb r29,0(r30)", "addi r30,r30,1", "extsh r11,r11",
+                                "rlwinm r9,r11,1,0,30", "add r11,r11,r9", "rlwinm r11,r11,4,0,27", "add r11,r11,r10",
+                                "stw r11,0(r31)"], 8, PUSHED_NODE),
+    ("model textures", ["lwz r10,4(r7)", "stw r10,144(r1)", "lwz r10,4(r8)", "stw r10,148(r1)", "beq *",
+                        "rlwinm r11,r25,0,6,6"], 3, PART_TEXTURES),
+    ("animation list", ["lwz r3,8(r31)", "lbz r11,37(r3)", "cmplwi cr6,r11,0", "bne *", "lwz r11,0(r3)", "fmr f1,f31",
+                        "lwz r11,24(r11)", "mtctr r11", "bctrl", "lwz r31,0(r31)"], 0, NEXT_IN_RING),
+    ("checksum", ["lwz r11,960(r30)", "li r5,0", "cmpwi cr6,r11,0", "ble *", "rotlwi r29,r11,0", "lis *",
+                  "addi r31,r30,12", "addi *", "li r4,-1", "lwz r6,-4(r31)"], 0, NO_CHECKSUM),
 ]
+
+# The visibility test: its first instructions, and where the two constants it loads come from.
+TEST = ["mflr r12", "stw r12,-8(r1)", "stfd f31,-16(r1)", "stwu r1,-128(r1)", "lfs f0,0(r4)", "mr r8,r3", "stfs f0,96(r1)",
+        "cmplwi cr6,r6,0"]
+TEST_HEAD = re.compile(r'^extern "C" uint64_t __fast_sub_[0-9A-F]{8}\(.*uint64_t p_r3, uint64_t p_r4, uint64_t p_r5, '
+                       r'uint64_t p_r6(?:, uint64_t p_lr)?\) \{$')
+
+
+def visibility_test(lines, code, i):
+    """The call at the start of the recompiled function (line number, text), or why not."""
+    head = code[i][0]
+    while head > 0 and not lines[head].endswith(") {"):
+        head -= 1
+    if not TEST_HEAD.match(lines[head]):
+        return None, "its arguments are not in registers in this edition"
+    body = [(op, args or "") for _, op, args in code[i:i + 60]]
+    high = [a for op, a in body if op == "lis" and a.startswith("r10,")]
+    low = [a for op, a in body if op == "addi" and a.startswith("r10,r10,")]
+    half = [a for op, a in body if op == "lfs" and re.fullmatch(r"f0,-?\d+\(r10\)", a)]
+    zero = [a for op, a in body if op == "lfs" and re.fullmatch(r"f5,-?\d+\(r10\)", a)]
+    if not (len(high) == len(low) == len(half) == len(zero) == 1):
+        return None, "its constants were not found"
+    base = (int(high[0].split(",")[1]) << 16) + int(low[0].split(",")[2])
+    at = [(base + int(a.split(",")[1].split("(")[0])) & 0xFFFFFFFF for a in (half[0], zero[0])]
+    return (head, " { extern bool nfscarbon_frustum_native; uint64_t nfscarbon_frustum_test(const uint8_t*, uint32_t, "
+            "uint32_t, uint32_t, uint32_t, uint32_t, uint32_t); if (nfscarbon_frustum_native) return "
+            "nfscarbon_frustum_test(base, uint32_t(p_r3), uint32_t(p_r4), uint32_t(p_r5), uint32_t(p_r6), "
+            f"0x{at[0]:08X}u, 0x{at[1]:08X}u); }} " + MARK), None
 
 COMMENT = re.compile(r"^\t// ([a-z][a-z0-9.]*)(?: (\S.*?))?\s*$")
 
@@ -82,7 +148,8 @@ def main():
         sys.exit(f"no generated sources in {folder}")
     found = {name: [] for name, *_ in RULES}
     texts = {}
-    first_ops = {r[1][0].split(" ")[0] for r in RULES}
+    tests = []
+    first_ops = {r[1][0].split(" ")[0] for r in RULES} | {"mflr"}
     for path in files:
         lines = path.read_text(encoding="utf-8").split("\n")
         code = []  # (line, op, args)
@@ -96,6 +163,10 @@ def main():
         for i, (_, op, _) in enumerate(code):
             if op not in first_ops:
                 continue
+            if op == "mflr" and i + len(TEST) <= len(code) and all(
+                    matches(s, code[i + k][1], code[i + k][2]) for k, s in enumerate(TEST)):
+                tests.append((path, visibility_test(lines, code, i)))
+                texts[path] = lines
             for name, shape, at, text in RULES:
                 if i + len(shape) <= len(code) and all(matches(s, code[i + k][1], code[i + k][2]) for k, s in enumerate(shape)):
                     # The last line of the instruction: the one before the next comment or label.
@@ -117,6 +188,16 @@ def main():
             lines[end] += " " + text + " " + MARK
         path.write_text("\n".join(lines), encoding="utf-8", newline="")
         print(f"prefetch hints: {name}: {path.name}:{end + 1}")
+    if len(tests) != 1:
+        print(f"prefetch hints: visibility test: found {len(tests)} times, left out")
+        return
+    path, (place, why) = tests[0]
+    if not place:
+        print(f"prefetch hints: visibility test: left out, {why}")
+        return
+    texts[path][place[0]] += place[1]
+    path.write_text("\n".join(texts[path]), encoding="utf-8", newline="")
+    print(f"prefetch hints: visibility test: {path.name}:{place[0] + 1}")
 
 
 if __name__ == "__main__":

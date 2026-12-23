@@ -65,8 +65,22 @@ struct DrawCall {
   // nfscarbon-nx (2026-12-23): the smallest and largest of 16-bit up_indices, found where they were copied (the game's
   // thread, whose cache holds them then); up_ranged: they are. PrepareGeometry checks them as it writes the host's.
   bool up_ranged = false;
+  // nfscarbon-nx (2026-12-23): up_indices is the guest's own list, where the draw's index buffer pointed at the call; it
+  // is not copied (GuestListReady). guest_checked: up_lo and up_hi hold IndexListCheck of it at the call, high half first.
+  bool guest_list = false;
+  bool guest_checked = false;
   uint16_t up_lo = 0, up_hi = 0;
 };
+
+// nfscarbon-nx (2026-12-23): the smallest and largest of 'count' big-endian 16-bit indices.
+void IndexRange16(const u8 *src, u32 count, uint16_t &lo, uint16_t &hi);
+// A check of a list's bytes, to tell whether it changed between the call and its draw.
+u32 IndexListCheck(const u8 *src, size_t bytes);
+// The render thread, before a queued draw: a guest_list's lines asked for, its range from the last time it was drawn
+// (WriteRebasedIndices16 finds out if it is another list now) and, one in 128, the check. Nothing for other draws.
+void GuestListReady(DrawCall &call) noexcept;
+// false once a check has failed: the lists are copied at the call again.
+bool GuestListsHold();
 
 // Reads the guest vertex buffers (and vertex fetch buffers) the draws recorded
 // since the last call use into their host copies. Draws leave the reads for
