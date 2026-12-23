@@ -497,6 +497,17 @@ drew correctly (the player's videos). Open:
   - `tools/prefetch_hints.py`, at the end of codegen: four prefetches where the game walks lists of cold records (scenery
     culling, model parts, draw records), about 3 % of the preparer and 4 % of the executor. On the lines there are and
     without branches, so that the functions keep their PGO profiles.
+- **Why less work did not show: two threads hold the frame together (2026-12-23)**. From the `[handoff]` lines of three runs
+  (the preparer's sleep, and the executor's time from the opening of a list to its end): at 3,000-4,000 draws the preparer
+  needs 29-39 ms of its own and sleeps 2-8, the executor's list takes 33-35 ms. One of them faster alone changes little.
+  - The executor runs 27 ms of its 33-35: for about 6 it is ready without a core. Horizon moves a waiting thread only to an
+    idle core. The likely cause: when the mixer (0x2A, pinned to core 2, busy 60-80 %) wakes up on the executor's core, the
+    executor waits there until it is done, although core 1 runs the render thread of lower priority.
+  - `app/src/executor_place.cpp` (not measured yet): the mixer's thread takes its core out of the executor's mask while it
+    mixes. `nfscarbon_executor_place = 3` compares that, the old way and never using that core in turns of two seconds; the
+    `[executor]` line of the log gives the mean frame and list of each.
+- **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
+  heavy and some light.
 - **For the render thread (measured above)**:
   - An indexed draw's indices are read, widened, ranged and narrowed in one pass: the range is found where the game's thread
     copies them (`IndexRange16`), and `PrepareGeometry` checks it as it writes. A list that changed in between takes the
