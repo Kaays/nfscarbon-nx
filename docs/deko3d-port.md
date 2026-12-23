@@ -500,12 +500,13 @@ drew correctly (the player's videos). Open:
 - **Why less work did not show: two threads hold the frame together (2026-12-23)**. From the `[handoff]` lines of three runs
   (the preparer's sleep, and the executor's time from the opening of a list to its end): at 3,000-4,000 draws the preparer
   needs 29-39 ms of its own and sleeps 2-8, the executor's list takes 33-35 ms. One of them faster alone changes little.
-  - The executor runs 27 ms of its 33-35: for about 6 it is ready without a core. Horizon moves a waiting thread only to an
-    idle core. The likely cause: when the mixer (0x2A, pinned to core 2, busy 60-80 %) wakes up on the executor's core, the
-    executor waits there until it is done, although core 1 runs the render thread of lower priority.
-  - `app/src/executor_place.cpp` (not measured yet): the mixer's thread takes its core out of the executor's mask while it
-    mixes. `nfscarbon_executor_place = 3` compares that, the old way and never using that core in turns of two seconds; the
-    `[executor]` line of the log gives the mean frame and list of each.
+  - The executor runs 27 ms of its 33-35: for about 6 it is ready without a core, or waits. A guess was the mixer (0x2A, pinned
+    to core 2) keeping it waiting there; `app/src/executor_place.cpp` compared three ways in the game, in turns of two
+    seconds, over three races (2026-12-23, commit f3a8b3b). **The guess was wrong**: lists of 34.58 ms as before, 34.40 with
+    the executor moved away while the mixer works, 35.10 never on the mixer's core. The last is the worst and cost that
+    run frame rate (24.7 against 25.6 fps over 3,400 draws; 21 silent blocks). The old way stays (`nfscarbon_executor_place = 0`).
+  - The executor ended 60-70 % of its lists on core 3, which the system shares. `rex_perfil.log` now gives each thread's time
+    core by core and what is left of each core for the system, to see what that costs.
 - **The player's test races** are always the same three Race Wars events: crowded with cars, in different surroundings, some
   heavy and some light.
 - **For the render thread (measured above)**:

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // nfscarbon-nx: the frame executor off the audio mixer's core while the mixer works.
 //
-// In crowded races (2026-12-23) the executor takes 33-35 ms from the opening of a command list to its end and runs for
+// Measured (2026-12-23, three races, some 2,200 lists each): no gain worth having. Lists 34.58 ms as before, 34.40 with the
+// executor moved away while the mixer works; never on the mixer's core was the worst, 42.6 against 41.2 ms for the slow
+// frames and more of them. So 0 is the default and the wait below has another cause.
+//
+// The idea: in crowded races the executor takes 33-35 ms from the opening of a command list to its end and runs for
 // 27 of them: for about 6 ms it is ready without a core. It may use every core but the preparer's, at 0x2B; the audio
 // mixer (0x2A) is pinned to core 2 and works 60-80 % of the time there. When the mixer wakes up on the core the executor
 // is on, the executor waits until the mixer is done: Horizon moves a waiting thread only to a core with nothing to do,
@@ -25,7 +29,7 @@
 #include <rex/logging.h>
 #include <rex/platform.h>
 
-REXCVAR_DEFINE_INT32(nfscarbon_executor_place, 3, "Carbon",
+REXCVAR_DEFINE_INT32(nfscarbon_executor_place, 0, "Carbon",
                      "Switch, with four cores: the frame executor and the audio mixer's core. 0 = the executor may wait "
                      "there for the mixer, 1 = moved away while the mixer works, 2 = never on it, 3 = compared in turns "
                      "of two seconds, the result in the log")
@@ -69,7 +73,7 @@ int Place(int64_t now) {
 }  // namespace
 
 void SetExecutor(unsigned mask) {
-  if ((RexSwitchProcessCoreMask() & 8u) == 0 || REXCVAR_GET(nfscarbon_executor_place) == 0) {
+  if ((RexSwitchProcessCoreMask() & 8u) == 0) {
     return;
   }
   g_mask.store(mask, std::memory_order_relaxed);
