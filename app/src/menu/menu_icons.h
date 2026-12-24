@@ -13,7 +13,7 @@ namespace blur {
 
 enum class MenuIcon {
   kNone, kGear, kScreen, kTrophy, kPad, kGlobe, kGauge, kChip, kBolt, kHeadlight, kRumble, kLayout, kJoyCon, kThrottle,
-  kStick, kKeys, kDrop, kLetter, kHalf, kHandheld, kTv, kDynamic, kSmooth, kUpscale, kSharp, kTexture, kScene, kSun,
+  kStick, kKeys, kDrop, kLetter, kHalf, kMotion, kHandheld, kTv, kDynamic, kSmooth, kUpscale, kSharp, kTexture, kScene, kSun,
   kUp, kDown, kLeft, kRight, kBars, kReset, kText
 };
 
@@ -44,6 +44,7 @@ inline MenuIcon IconOfKey(const std::string& key) {
       {"banjo_renut_dynamic_resolution_docked", MenuIcon::kDynamic},
       {"renut_aa_handheld", MenuIcon::kSmooth},
       {"renut_aa_docked", MenuIcon::kSmooth},
+      {"carbon_gpu_motion_blur", MenuIcon::kMotion},
       {"banjo_renut_upscale_filter", MenuIcon::kUpscale},
       {"renut_mako_sharpness", MenuIcon::kSharp},
       {"renut_anisotropic_filtering", MenuIcon::kTexture},
@@ -193,6 +194,10 @@ inline void DrawMenuIcon(ImDrawList* dl, MenuIcon icon, ImVec2 c, float s, ImU32
       ring(0, 0, 0.82f);
       dl->PathArcTo(c, r * 0.82f, -kPi * 0.5f, kPi * 0.5f);
       dl->PathFillConvex(col);
+      break;
+    case MenuIcon::kMotion:
+      ring(0.38f, 0, 0.5f);
+      line(-0.95f, -0.42f, -0.02f, -0.42f), line(-0.72f, 0, -0.3f, 0), line(-0.95f, 0.42f, -0.02f, 0.42f);
       break;
     case MenuIcon::kHandheld:
       rect(-0.98f, -0.55f, 0.98f, 0.55f, 0.2f);

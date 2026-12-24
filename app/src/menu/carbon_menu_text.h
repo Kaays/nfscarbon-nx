@@ -414,5 +414,35 @@ inline MenuTexts kCoresTitle = {
     "若借其他遊戲或從相簿啟動，則無法變更：請製作一個轉發程式（forwarder）。",
     "Başka bir oyunun yerine ya da albümden başlatıldığında değiştirilemez: bir forwarder oluşturun.",
 };
+inline MenuTexts kBlur = {
+    "Motion Blur",
+    "Flou de mouvement",
+    "Bewegungsunschärfe",
+    "Sfocatura di movimento",
+    "Desenfoque de movimiento",
+    "Rozmycie ruchu",
+    "Размытие движения",
+    "Desfoque de movimento",
+    "モーションブラー",
+    "모션 블러",
+    "动态模糊",
+    "動態模糊",
+    "Hareket bulanıklığı",
+};
+inline MenuTexts kBlurHelp = {
+    "Blurs the screen edges at speed and with nitrous. Off gives a sharper picture.",
+    "Floute les bords de l'écran à grande vitesse et avec le nitro. Désactivé, l'image est plus nette.",
+    "Verwischt die Bildränder bei hohem Tempo und mit Nitro. Aus ergibt ein schärferes Bild.",
+    "Sfoca i bordi dello schermo ad alta velocità e con il nitro. Disattivata, l'immagine è più nitida.",
+    "Difumina los bordes de la pantalla a gran velocidad y con el nitro. Sin él, la imagen es más nítida.",
+    "Rozmywa krawędzie ekranu przy dużej prędkości i z nitro. Wyłączone daje ostrzejszy obraz.",
+    "Размывает края экрана на скорости и с нитро. Без него картинка чётче.",
+    "Desfoca as bordas da tela em alta velocidade e com nitro. Desligado deixa a imagem mais nítida.",
+    "高速走行とニトロ使用時に画面の端をぼかします。オフにすると画面がより鮮明になります。",
+    "고속 주행과 니트로 사용 시 화면 가장자리를 흐리게 합니다. 끄면 화면이 더 선명합니다.",
+    "高速行驶和使用氮气时模糊画面边缘。关闭后画面更清晰。",
+    "高速與使用氮氣時模糊畫面邊緣。關閉後畫面更清晰。",
+    "Hızlıyken ve nitro kullanırken ekranın kenarlarını bulanıklaştırır. Kapalıyken görüntü daha keskindir.",
+};
 
 }  // namespace nfscarbon::menu

@@ -228,7 +228,7 @@ at once, or when the menu closes; those marked `*` wait for the next start. It w
   headlight flash fix, rumble, button layout, sideways Joy-Cons, throttle on the right stick, left stick sensitivity, and
   the menu's own buttons, colour, font and background.
 - **Picture**: resolution in handheld mode (540p to 720p) and on the TV (720p to 1080p), fixed or dynamic, anti-aliasing
-  (SMAA or FXAA) for each, the upscaling method, texture sharpness, scene detail and brightness.
+  (SMAA or FXAA) for each, motion blur, the upscaling method, texture sharpness, scene detail and brightness.
 - **Achievements**: the game's own list.
 - **P1-P4 Controls**: the Switch button for each Xbox 360 button, for each player.
 
@@ -253,8 +253,8 @@ your saves and settings stay. `update_check = false` in `nfscarbon.toml` turns t
 | `nfscarbon_switch_gpu_mhz` | `460` | GPU clock asked from the system in handheld mode; `0` leaves the clocks alone (for sys-clk and the like) |
 | `nfscarbon_switch_ram_1600` | `true` | leaves the RAM clock alone; `false` holds it at 1331 MHz in handheld mode |
 
-The previous renderer's settings (`carbon_gpu_render_scale`, `carbon_gpu_antialiasing`, `carbon_gpu_motion_blur` and the
-others) do nothing now, and an older `nfscarbon.toml` that has them still works.
+The previous renderer's settings (`carbon_gpu_render_scale`, `carbon_gpu_antialiasing` and the
+others; not `carbon_gpu_motion_blur`) do nothing now, and an older `nfscarbon.toml` that has them still works.
 
 ## How it works
 

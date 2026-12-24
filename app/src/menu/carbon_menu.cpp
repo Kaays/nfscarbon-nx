@@ -170,6 +170,7 @@ std::string PictureRows(std::vector<Row>& rows, int language_row) {
                          smoothing(), 0, false));
   rows.push_back(MakeRow(GameMenuText(blur::T_AA_DOCKED), "renut_aa_docked", GameMenuText(blur::H_AA_DOCKED),
                          smoothing(), 0, false));
+  rows.push_back(MakeRow(kBlur[l], "carbon_gpu_motion_blur", kBlurHelp[l], OnOff(), 0, false));
   rows.push_back(MakeRow(GameMenuText(blur::T_UPSCALE), "banjo_renut_upscale_filter", GameMenuText(blur::H_UPSCALE),
                          {Number("Nearest", "3"), Number("Bilinear", "0"), Number("FSR Full", "2"),
                           Number("FSR Lite", "5"), Number("MAKO", "6")},
@@ -309,7 +310,7 @@ void Prepare() {
          {&kPicture, &kOriginal, &kStick, &kHigh, &kCustom, &kStickOriginalHelp, &kStickHighHelp, &kStickCustomHelp,
           &kDeadZone, &kAntiDeadZone, &kOuterDeadZone, &kCurve, &kDeadZoneHelp, &kAntiDeadZoneHelp, &kOuterDeadZoneHelp,
           &kCurveHelp, &kLanguageHelp, &kDetail, &kDetailHelp, &kAniso, &kAnisoHelp, &kFlash, &kFlashHelp, &kGpuClock,
-          &kGpuClockHelp, &kCoresNow, &kCoresTitle}) {
+          &kGpuClockHelp, &kCoresNow, &kCoresTitle, &kBlur, &kBlurHelp}) {
       texts += (*t)[l];
     }
   }

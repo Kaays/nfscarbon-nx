@@ -572,7 +572,7 @@ The game menu (`app/src/menu/`, L + R + Right; roadmap 11) sets them. What each 
 
 | Setting | In the engine |
 |---|---|
-| Motion blur | the speed blur's blend is the pixel shader 3B8A8C3126B9085C, amount in its constant c0.x. Drawing it with 0 did not take the blur away for the player: another pass makes at least part of it |
+| Motion blur | `carbon_gpu_motion_blur`: the speed blur's blend is the pixel shader 3B8A8C3126B9085C, its amount the pixel constant **c173.x**, drawn with 0 when off (`carbon_d3d_draw.cpp`). The first try wrote c0.x, where the first renderer's packed constants had it, and took nothing away: the game's value there was already 0 |
 | Anisotropic filtering | `renut_anisotropic_filtering` |
 | Anti-aliasing, resolution | `renut_aa_handheld` / `_docked`, `banjo_renut_render_height_handheld` / `_docked`; both need the pixel shader of the final composite in `banjo_renut_smaa_after_ps`. In the traced race frames 12BA66BD88654AD6 draws the 1280x720 picture right before the HUD (`app/src/menu/carbon_menu.cpp` sets it since 2026-12-24) |
 | FPS limit, scene detail | `carbon_gpu_fps_cap`, `nfscarbon_lod_bias` |

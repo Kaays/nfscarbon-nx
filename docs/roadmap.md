@@ -155,4 +155,4 @@ should answer:
   and against cut and wrong files; its network and renames on the console were not.
 
 Left out of Most Wanted's menu: frame generation (needs Lossless Scaling's file), MSAA (races draw single-sampled), the
-music, saves and gamer picture tabs. Motion blur: which pass makes the rest of it is not known (docs/deko3d-port.md).
+music, saves and gamer picture tabs.

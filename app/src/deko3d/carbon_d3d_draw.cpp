@@ -31,6 +31,7 @@
 #endif
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -65,6 +66,10 @@ REXCVAR_DEFINE_BOOL(nfscarbon_deko3d_skip_ring_copies, true, "NFSCarbon/deko3d",
                     "nobody reads with this renderer. false: they do, as on the Xbox 360")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+// The first renderer's key, so an older nfscarbon.toml that has it off goes on working.
+REXCVAR_DEFINE_BOOL(carbon_gpu_motion_blur, true, "Carbon",
+                    "The game's speed blur (it grows with speed and the NOS). false = always sharp. The game menu's row");
+
 namespace nfscarbon::d3d {
 namespace {
 
@@ -73,6 +78,53 @@ std::mutex g_pixel_shaders_mutex;
 std::unordered_map<u32, u64> g_pixel_shaders;
 
 constexpr u32 kPixelShader = 0x307C;  // d3d_carbon.h
+
+// The speed blur: a full-screen blend at the end of the bloom chain, colour = sharp + (blurred - sharp) * c173.x * alpha,
+// c173.x the amount the game sets each frame. With carbon_gpu_motion_blur off that draw is queued with 0 there, so the
+// sharp picture goes through; the chain itself still runs, as the pause screen and the cutscenes in races read it. (The
+// try of 2026-12-22 wrote c0.x: the first renderer packed the constants, and c0 was only the first one of the pack.)
+constexpr u64 kSpeedBlurBlend = 0x3B8A8C3126B9085Cull;
+constexpr u32 kSpeedBlurAmount = 0x1700 + 173 * 16;                // the device's pixel constants (d3d_carbon.h)
+constexpr u64 kSpeedBlurGroup = u64(1) << (63 - 173 / 4);          // c172-c175 in the masks of the flushed groups
+std::atomic<u32> g_speed_blur[4] = {};                             // the game's objects with that shader
+
+// Around a draw's QueueDraw / QueueDeferredDraw, which both take the device's constants before they return. Only in the
+// draws without indices: the game draws its full-screen quads with them (one draw of four vertices in the traced frames),
+// and the indexed ones, nearly all of a frame, are left as they are.
+class SpeedBlurOff {
+ public:
+  explicit SpeedBlurOff(const Device &d) {
+    const u32 ps = d.W(kPixelShader);
+    bool blur = false;
+    for (const auto &object : g_speed_blur) blur |= ps != 0 && object.load(std::memory_order_relaxed) == ps;
+    if (blur && !REXCVAR_GET(carbon_gpu_motion_blur)) [[unlikely]] Take(d);
+  }
+  ~SpeedBlurOff() {
+    if (word_) [[unlikely]] Set(amount_);
+  }
+  SpeedBlurOff(const SpeedBlurOff &) = delete;
+  SpeedBlurOff &operator=(const SpeedBlurOff &) = delete;
+
+ private:
+  [[gnu::noinline, gnu::cold]] void Take(const Device &d) {
+    word_ = reinterpret_cast<be_u32 *>(d.bytes + kSpeedBlurAmount);
+    amount_ = *word_;
+    Set(0);
+    static u32 noted = 0;  // the first draw, and the first one the game wanted blurred
+    const bool some = std::bit_cast<float>(amount_) != 0.0f;
+    if (!(noted & 1) || (some && !(noted & 2))) {
+      noted |= some ? 3 : 1;
+      REXLOG_INFO("[motion blur] off: its blend is drawn with amount 0 (the game's here: {:.3f})",
+                  std::bit_cast<float>(amount_));
+    }
+  }
+  [[gnu::noinline]] void Set(u32 value) {
+    *word_ = value;
+    NoteFlushedConstantGroups(0, kSpeedBlurGroup);  // compared by the next capture
+  }
+  be_u32 *word_ = nullptr;
+  u32 amount_ = 0;
+};
 constexpr u32 kIndexBuffer = 0x2F7C;  // the bound index buffer (d3d_carbon.h)
 constexpr u32 kTriangleList = 4;
 constexpr u32 kMaxTiles = 15;  // the device keeps 15 tile rectangles (0x30B8..0x31A8)
@@ -290,6 +342,16 @@ void TraceSwap() {
 void NotePixelShader(u32 object, u64 hash) {
   std::lock_guard lock(g_pixel_shaders_mutex);
   g_pixel_shaders[object] = hash;
+  // The object's memory may have been another shader's.
+  for (auto &slot : g_speed_blur) {
+    u32 same = object;
+    slot.compare_exchange_strong(same, 0);
+  }
+  if (hash != kSpeedBlurBlend) return;
+  for (auto &slot : g_speed_blur) {
+    u32 empty = 0;
+    if (slot.compare_exchange_strong(empty, object)) break;
+  }
 }
 }  // namespace nfscarbon::d3d
 
@@ -356,6 +418,7 @@ extern "C" REX_FUNC(sub_826DECF8) {
   call.start_vertex = start;
   call.count = count;
   TraceDraw(d, count);
+  const SpeedBlurOff blur(d);
   QueueDraw(dev, call, 0, 0);
 }
 
@@ -383,7 +446,12 @@ extern "C" REX_FUNC(sub_826DE220) {
   call.up_vertices = p;
   call.up_stride = stride;
   call.up_vertex_count = count;
-  if (d) TraceDraw(d, count);
+  if (!d) {
+    QueueDeferredDraw(dev, call, p, u32(bytes));
+    return;
+  }
+  TraceDraw(d, count);
+  const SpeedBlurOff blur(d);
   QueueDeferredDraw(dev, call, p, u32(bytes));
 }
 
