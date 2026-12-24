@@ -31,6 +31,7 @@
 
 #include "game_menu_fonts.h"
 #include "cjk_glyphs.h"
+#include "menu_icons.h"
 #include "game_menu_text.h"
 namespace renut::gpu {
 std::string OverlayDiag();  // overlay/overlay_drawer.cpp, the presents that drew the menus
@@ -55,8 +56,8 @@ REXCVAR_DEFINE_STRING(menu_language, "System", "UI",
                       "The game menu's language: System (the console's) or English, French, German, Italian, Spanish, "
                       "Polish, Russian, Portuguese, Japanese, Korean, Chinese (Simplified), Chinese (Traditional) or "
                       "Turkish. The game's own texts are in the disc's language");
-REXCVAR_DEFINE_STRING(menu_color, "Orange", "UI",
-                      "The game menu's colour: Green, Yellow, Red, Blue, Purple, Pink, Orange, White or Rainbow");
+REXCVAR_DEFINE_STRING(menu_color, "Carbon", "UI",
+                      "The game menu's colour: Carbon (petrol blue and yellow, as the game's own screens), Green, Yellow, Red, Blue, Purple, Pink, Orange, White or Rainbow");
 // Port 700 (Street12-NX v0.91.0, 2026-11-28, GPL-3.0): the console's shared fonts can be left alone. An emulator without the
 // system archives (Ryujinx with keys and no firmware) throws at the first pl request and the run ends; with this off the menu
 // uses its own font only (System falls back to Roboto, no merged glyphs). On: as before.
@@ -185,20 +186,19 @@ std::string ButtonName(const std::string& raw) {
   return raw;
 }
 
-// ---- Colours: green and black ---------------------------------------------------------------------------------------
+// ---- Colours --------------------------------------------------------------------------------------------------------
 
 const ImVec4 kBlack(0.014f, 0.014f, 0.016f, 0.97f);
 const ImVec4 kText(0.950f, 0.950f, 0.930f, 1.00f);
 const ImVec4 kTextDim(0.640f, 0.640f, 0.620f, 1.00f);
 const ImVec4 kWarn(1.000f, 0.720f, 0.180f, 1.00f);  // the four-core option's warning, and its Off
 
-// blur-nx (2026-11-18): menu_color. The accent and its shades, set at
-// every frame (Rainbow turns through the hues every 12 s); Green is the first menu's colours exactly.
-ImVec4 kAccent(0.200f, 0.930f, 0.420f, 1.00f);
-ImVec4 kAccentDim(0.090f, 0.420f, 0.190f, 1.00f);
-ImVec4 kAccentDark(0.050f, 0.230f, 0.105f, 1.00f);
-ImVec4 kPanel(0.030f, 0.060f, 0.038f, 1.00f);
-ImVec4 kPending(0.780f, 0.960f, 0.350f, 1.00f);  // a * setting's value for the next start
+// blur-nx (2026-11-18): menu_color. The accent and its shades, set at every frame (Rainbow turns through the hues every
+// 12 s). nfscarbon-nx: Carbon, the default, has the petrol blue of the game's own screens and their yellow for what is
+// chosen (kMark); with the others kMark is the accent itself.
+ImVec4 kAccent, kAccentDim, kAccentDark, kPanel;
+ImVec4 kMark;     // the chosen row's value and its arrows
+ImVec4 kPending;  // a * setting's value for the next start
 bool g_rainbow = false;
 float g_rainbow_hue = 0.0f;
 
@@ -214,13 +214,13 @@ void SetTheme(const std::string& name, double time) {
     float r, g, b;
   };
   static const Named kNamed[] = {
-      {"Yellow", 0.98f, 0.86f, 0.20f}, {"Red", 0.96f, 0.27f, 0.25f},    {"Blue", 0.27f, 0.56f, 1.00f},
-      {"Purple", 0.67f, 0.42f, 1.00f}, {"Pink", 1.00f, 0.44f, 0.76f},   {"Orange", 1.00f, 0.58f, 0.17f},
-      {"White", 0.93f, 0.93f, 0.93f},
+      {"Green", 0.20f, 0.93f, 0.42f},  {"Yellow", 0.98f, 0.86f, 0.20f}, {"Red", 0.96f, 0.27f, 0.25f},
+      {"Blue", 0.27f, 0.56f, 1.00f},   {"Purple", 0.67f, 0.42f, 1.00f}, {"Pink", 1.00f, 0.44f, 0.76f},
+      {"Orange", 1.00f, 0.58f, 0.17f}, {"White", 0.93f, 0.93f, 0.93f},
   };
   g_rainbow = rex::string::compare_case(name.c_str(), "Rainbow") == 0;
-  ImVec4 a(0.200f, 0.930f, 0.420f, 1.0f);
-  bool green = !g_rainbow;
+  ImVec4 a(0.255f, 0.690f, 0.830f, 1.0f);  // Carbon
+  bool carbon = !g_rainbow;
   if (g_rainbow) {
     g_rainbow_hue = float(std::fmod(time / 12.0, 1.0));
     a = Hue(g_rainbow_hue);
@@ -228,22 +228,15 @@ void SetTheme(const std::string& name, double time) {
     for (const Named& n : kNamed)
       if (rex::string::compare_case(name.c_str(), n.name) == 0) {
         a = ImVec4(n.r, n.g, n.b, 1.0f);
-        green = false;
+        carbon = false;
       }
-  }
-  if (green) {  // the default: the first menu's own colours
-    kAccent = ImVec4(0.200f, 0.930f, 0.420f, 1.00f);
-    kAccentDim = ImVec4(0.090f, 0.420f, 0.190f, 1.00f);
-    kAccentDark = ImVec4(0.050f, 0.230f, 0.105f, 1.00f);
-    kPanel = ImVec4(0.030f, 0.060f, 0.038f, 1.00f);
-    kPending = ImVec4(0.780f, 0.960f, 0.350f, 1.00f);
-    return;
   }
   auto scale = [&](float f, float base) { return ImVec4(a.x * f + base, a.y * f + base, a.z * f + base, 1.0f); };
   kAccent = a;
   kAccentDim = scale(0.45f, 0.0f);
   kAccentDark = scale(0.24f, 0.0f);
   kPanel = scale(0.06f, 0.015f);
+  kMark = carbon ? ImVec4(0.960f, 0.840f, 0.250f, 1.0f) : a;
   kPending = ImVec4(a.x * 0.5f + 0.5f, a.y * 0.5f + 0.5f, a.z * 0.5f + 0.38f, 1.0f);  // lighter
 }
 
@@ -253,6 +246,35 @@ ImU32 U32(const ImVec4& c, float alpha = 1.0f) { return ImGui::GetColorU32(ImVec
 ImVec4 BackgroundBlack() {
   const int percent = std::clamp(int(REXCVAR_GET(menu_background_opacity)), 0, 100);
   return ImVec4(kBlack.x, kBlack.y, kBlack.z, float(percent) / 100.0f);
+}
+
+// nfscarbon-nx: what lies on the window's black, under its contents: a light of the accent from the lower left, a weave of
+// thin diagonals (carbon fibre) and three slanted bars at the right. A few hundred triangles; it follows the opacity.
+void Backdrop(ImDrawList* dl, const ImVec2& a, const ImVec2& b, float unit) {
+  const float strength = std::clamp(float(REXCVAR_GET(menu_background_opacity)) / 80.0f, 0.0f, 1.0f);
+  const float inset = 3.0f;  // inside the border's round corners
+  const ImVec2 p(a.x + inset, a.y + inset), q(b.x - inset, b.y - inset);
+  const float w = q.x - p.x, h = q.y - p.y;
+  dl->PushClipRect(p, q, true);
+  const ImU32 none = U32(kAccent, 0.0f);
+  dl->AddRectFilledMultiColor(p, ImVec2(p.x + w * 0.62f, q.y), U32(kAccent, 0.07f * strength), none, none,
+                              U32(kAccent, 0.26f * strength));
+  // The weave: pairs of diagonals one way, single ones the other.
+  const float step = unit * 0.55f;
+  const ImU32 thread = U32(kAccent, 0.055f * strength), cross = U32(kAccent, 0.030f * strength);
+  for (float x = p.x - h; x < q.x; x += step)
+    dl->AddLine(ImVec2(x, q.y), ImVec2(x + h, p.y), thread, 1.0f);
+  for (float x = p.x - h; x < q.x; x += step * 2.0f)
+    dl->AddLine(ImVec2(x, p.y), ImVec2(x + h, q.y), cross, 1.0f);
+  // The bars, wider to the left, slanted as the chosen tab.
+  float x = q.x - unit * 1.2f;
+  for (int i = 0; i < 3; ++i) {
+    const float bar = unit * (0.8f + 0.7f * float(i)), slant = h * 0.55f;
+    dl->AddQuadFilled(ImVec2(x - bar, p.y), ImVec2(x, p.y), ImVec2(x - slant, q.y), ImVec2(x - slant - bar, q.y),
+                      U32(kAccent, (0.060f - 0.014f * float(i)) * strength));
+    x -= bar + unit * 0.9f;
+  }
+  dl->PopClipRect();
 }
 
 // ---- The player's file, key by key ----------------------------------------------------------------------------------
@@ -491,10 +513,10 @@ std::vector<Setting> MakeSettings(const std::string& file) {
        Q("ZL+ZR+(-)", "ZL+ZR+MINUS"), Q(Tr(C_STICKS), "LSTICK+RSTICK")},
       0, TrS(H_MENUBUTTONS, file.c_str()), false);
   add(T_MENUCOLOR, "menu_color",
-      {Q(Tr(C_GREEN), "Green"), Q(Tr(C_YELLOW), "Yellow"), Q(Tr(C_RED), "Red"), Q(Tr(C_BLUE), "Blue"),
+      {Q("Carbon", "Carbon"), Q(Tr(C_GREEN), "Green"), Q(Tr(C_YELLOW), "Yellow"), Q(Tr(C_RED), "Red"), Q(Tr(C_BLUE), "Blue"),
        Q(Tr(C_PURPLE), "Purple"), Q(Tr(C_PINK), "Pink"), Q(Tr(C_ORANGE), "Orange"), Q(Tr(C_WHITE), "White"),
        Q(Tr(C_RAINBOW), "Rainbow")},
-      6, Tr(H_MENUCOLOR), false);
+      0, Tr(H_MENUCOLOR), false);
   add(T_MENUFONT, "menu_font",
       {Q(Tr(C_SYSTEM), "System"), Q(Tr(C_PIXEL), "Pixel"), Q("Roboto", "Roboto"), Q("Karla", "Karla"),
        Q("Cousine", "Cousine")},
@@ -655,8 +677,10 @@ GameMenuStyle GameMenuLook(const ImGuiIO& io) {  // nfsmw-nx (2026-12-19): game_
   s.dim = kTextDim;
   s.accent = kAccent;
   s.accent_dark = kAccentDark;
+  s.mark = kMark;
   return s;
 }
+void GameMenuBackdrop(ImDrawList* dl, const ImVec2& a, const ImVec2& b, float unit) { Backdrop(dl, a, b, unit); }
 bool GameMenuWriteKey(const std::filesystem::path& config, const std::string& key, const std::string& toml) {
   FileEdit e;
   e.key = key;
@@ -774,6 +798,15 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
       atlas->AddFontFromMemoryTTF(shared.address, int(shared.size), px, &merge, kRanges);
     }
 #endif
+    // nfscarbon-nx: last, the letters none of them has (Turkish and Polish ones, in some), from the NRO's own Roboto.
+    if (data != kMenuFontRoboto) {
+      ImFontConfig merge = config;
+      merge.MergeMode = true;
+      merge.PixelSnapH = false;
+      merge.OversampleH = 2;
+      atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(kMenuFontRoboto), int(sizeof(kMenuFontRoboto)), px, &merge,
+                                  kRanges);
+    }
     return f;
   };
   // Japanese and Chinese (thousands of characters) at the 720-line sizes only; a 1080-line display scales them.
@@ -1018,6 +1051,7 @@ void GameMenuDialog::Apply(Setting& s) {
   if (s.key == "menu_font") {  // the atlas made again before the next frame, with this font
     rex::cvar::SetFlagByName(s.key, c.raw);
     imgui_drawer()->RequestFontRebuild();
+    relabel_ = true;  // the rows have another height: the chosen one back in view
     return;
   }
   if (s.key == "input_menu_combo") {  // the driver's own copy (the key's string is read at start only), and the key
@@ -1126,10 +1160,11 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
   if (state_ == State::kOpening && !AnyButtonDown())
     state_ = State::kOpen;  // the six buttons that opened it are up: from now on the presses are the menu's
 
-  if (relabel_) {  // the language row
+  if (relabel_) {  // the language or the font changed
     relabel_ = false;
     g_lang = UiLanguage();
     Relabel();
+    scroll_to_row_ = true;
   }
   ImFont* font = MenuFont(io);
   if (font)
@@ -1221,7 +1256,7 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
   ImGui::SetNextWindowFocus();
   ImGui::PushStyleColor(ImGuiCol_WindowBg, BackgroundBlack());  // port 180: menu_background_opacity
   ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
-  ImGui::PushStyleColor(ImGuiCol_Border, kAccent);
+  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(kAccent.x * 0.7f, kAccent.y * 0.7f, kAccent.z * 0.7f, 1.0f));
   ImGui::PushStyleColor(ImGuiCol_Text, kText);
   ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, kPanel);
   ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, kAccentDim);
@@ -1238,6 +1273,10 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
   if (ImGui::Begin("##game_menu", nullptr, flags)) {
     if (!font)
       ImGui::SetWindowFontScale(scale);
+    {
+      const ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+      Backdrop(ImGui::GetWindowDrawList(), at, ImVec2(at.x + size.x, at.y + size.y), font_px);
+    }
     const float width = ImGui::GetContentRegionAvail().x;
     DrawTabs(width);
     // The Achievements tab has no help: its list takes the footer's help space (the window's height stays).
@@ -1288,12 +1327,10 @@ void GameMenuDialog::DrawTabs(float width) {
   ImFont* tab_font = ImGui::GetFont();
   float tab_size = font;
   float sep = font * 1.1f, pad = font * 0.45f;
-  // nfsmw-nx (2026-12-19): with a game's own tabs the names may not fit: the second to fourth players' tabs are then
-  // their number alone (J2, P2), and as a last resort all of them are smaller.
-  bool short_players = false;
+  // Each tab has its icon; a player's controls are the pad and the player's number (P1, O2) alone.
   auto name_of = [&](int i) {
     std::string name = TabName(i);
-    if (short_players && i > kP1) {
+    if (i >= kP1) {
       const size_t digit = name.find_first_of("1234");
       if (digit != std::string::npos) {
         const size_t space = name.rfind(' ', digit);
@@ -1303,11 +1340,17 @@ void GameMenuDialog::DrawTabs(float width) {
     }
     return name;
   };
+  auto icon_of = [](int i) {
+    return i == kSettings ? MenuIcon::kGear : i == kPicture ? MenuIcon::kScreen : i == kAchievements ? MenuIcon::kTrophy
+           : i >= kP1 ? MenuIcon::kPad : MenuIcon::kNone;
+  };
+  // The icon's width with its gap, for a text size.
+  auto icon_w = [&](int i, float size) { return icon_of(i) == MenuIcon::kNone ? 0.0f : size * 1.25f; };
   auto total_of = [&](ImFont* f, float size, float s) {
     float total = 0.0f;
     for (int i = 0; i < kTabCount; ++i)
       if ((i != kPicture || !picture_.empty()) && (i != kMusic || !music_.empty()) && (i != kSaves || !saves_.empty()))
-        total += f->CalcTextSizeA(size, FLT_MAX, 0.0f, name_of(i).c_str()).x + (i ? s : 0.0f);
+        total += f->CalcTextSizeA(size, FLT_MAX, 0.0f, name_of(i).c_str()).x + icon_w(i, size) + (i ? s : 0.0f);
     return total;
   };
   if (total_of(tab_font, tab_size, sep) > room) {
@@ -1315,7 +1358,6 @@ void GameMenuDialog::DrawTabs(float width) {
     tab_size = g_text_size;
     sep = tab_size * 1.1f;
     pad = tab_size * 0.45f;
-    short_players = total_of(tab_font, tab_size, sep) > room;
     if (const float now = total_of(tab_font, tab_size, sep); now > room) {
       const float k = room / now;
       tab_size *= k;
@@ -1328,14 +1370,12 @@ void GameMenuDialog::DrawTabs(float width) {
   for (int i = 0; i < kTabCount; ++i) {
     if ((i == kPicture && picture_.empty()) || (i == kMusic && music_.empty()) || (i == kSaves && saves_.empty()))
       continue;
-    if (i) {
-      const ImVec2 bar(x + sep * 0.5f, origin.y + height * 0.22f);
-      dl->AddLine(bar, ImVec2(bar.x, origin.y + height * 0.78f), U32(kAccentDim), 2.0f);
+    if (i)
       x += sep;
-    }
     const std::string name = name_of(i);
+    const float before = icon_w(i, tab_size);
     const ImVec2 ts = tab_font->CalcTextSizeA(tab_size, FLT_MAX, 0.0f, name.c_str());
-    const ImVec2 a(x - pad, origin.y + height * 0.1f), b(x + ts.x + pad, origin.y + height * 0.9f);
+    const ImVec2 a(x - pad, origin.y + height * 0.1f), b(x + before + ts.x + pad, origin.y + height * 0.9f);
     ImGui::SetCursorScreenPos(a);
     ImGui::PushID(i);
     ImGui::InvisibleButton("##tab", ImVec2(b.x - a.x, b.y - a.y));
@@ -1344,11 +1384,18 @@ void GameMenuDialog::DrawTabs(float width) {
       scroll_to_row_ = true;
     }
     ImGui::PopID();
-    if (i == tab_)
-      dl->AddRectFilled(a, b, U32(kAccent), 6.0f);
-    dl->AddText(tab_font, tab_size, ImVec2(x, origin.y + (height - ts.y) * 0.5f),
-                i == tab_ ? U32(kBlack, 1.0f / kBlack.w) : U32(kText), name.c_str());
-    x += ts.x;
+    const float slant = height * 0.16f;
+    const bool chosen = i == tab_;
+    if (chosen) {  // slanted, down to the line under the tabs
+      dl->AddQuadFilled(ImVec2(a.x + slant, a.y), ImVec2(b.x + slant, a.y), ImVec2(b.x - slant, origin.y + height + 2.0f),
+                        ImVec2(a.x - slant, origin.y + height + 2.0f), U32(kAccent));
+    }
+    const ImU32 ink = chosen ? U32(ImVec4(kBlack.x, kBlack.y, kBlack.z, 1.0f)) : U32(kText);
+    if (before > 0.0f)
+      DrawMenuIcon(dl, icon_of(i), ImVec2(x + tab_size * 0.42f, origin.y + height * 0.5f), tab_size * 0.86f,
+                   chosen ? ink : U32(kAccent));
+    dl->AddText(tab_font, tab_size, ImVec2(x + before, origin.y + (height - ts.y) * 0.5f), ink, name.c_str());
+    x += before + ts.x;
   }
   // The thick line under the tabs (with Rainbow, the hues along it, turning).
   if (g_rainbow) {
@@ -1412,18 +1459,25 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
     ImGui::PopID();
     // The row: a band and a bar for the chosen one, a thin line under the others.
     const ImVec2 a(p.x, p.y + 2.0f), b(p.x + width, p.y + row_height_ - 2.0f);
-    if (sel) {
-      dl->AddRectFilled(a, b, U32(kAccentDark), 6.0f);
-      dl->AddRectFilled(a, ImVec2(a.x + 5.0f, b.y), U32(kAccent), 2.0f);
+    if (sel) {  // the accent, fading to the right
+      dl->AddRectFilledMultiColor(a, b, U32(kAccent, 0.50f), U32(kAccent, 0.10f), U32(kAccent, 0.10f), U32(kAccent, 0.50f));
+      dl->AddRectFilled(a, ImVec2(a.x + 5.0f, b.y), U32(kMark));
     } else {
       dl->AddLine(ImVec2(a.x + pad, b.y + 1.0f), ImVec2(b.x - pad, b.y + 1.0f), U32(kAccentDim, 0.35f), 1.0f);
     }
     const float ty = p.y + (row_height_ - font) * 0.5f;
+    // The icon, and the label after it (a row under another, which starts with spaces, has none).
     std::string label = s.label;
-    dl->AddText(ImVec2(p.x + pad * 1.6f, ty), U32(sel ? kText : kTextDim), label.c_str());
+    const float label_x = p.x + pad * 1.6f + font * 1.75f;
+    if (const MenuIcon icon = IconOfKey(s.key); icon != MenuIcon::kNone) {
+      const XboxButton* xb = controls && i < std::size(kXboxButtons) ? &kXboxButtons[i] : nullptr;
+      DrawMenuIcon(dl, icon, ImVec2(p.x + pad * 1.6f + font * 0.5f, p.y + row_height_ * 0.5f), font * 0.95f,
+                   U32(sel ? kText : kAccent), xb ? xb->label : nullptr);
+    }
+    dl->AddText(ImVec2(label_x, ty), U32(sel ? kText : kTextDim), label.c_str());
     if (s.restart) {
       const float lw = ImGui::CalcTextSize(label.c_str()).x;
-      dl->AddText(ImVec2(p.x + pad * 1.6f + lw + font * 0.15f, ty), U32(kAccent), "*");
+      dl->AddText(ImVec2(label_x + lw + font * 0.15f, ty), U32(kAccent), "*");
     }
     // The value, between its arrows.
     std::string value;
@@ -1442,12 +1496,19 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
     const bool warn = s.key == "four_core_mode" && s.value != s.default_choice;  // Off: the warning's colour
     const ImVec2 vs = ImGui::CalcTextSize(value.c_str());
     const float vx = p.x + value_x + (value_w - vs.x) * 0.5f;
-    dl->AddText(ImVec2(vx, ty), U32(warn ? kWarn : pending ? kPending : (sel ? kAccent : kText)), value.c_str());
+    dl->AddText(ImVec2(vx, ty), U32(warn ? kWarn : pending ? kPending : (sel ? kMark : kText)), value.c_str());
     if (sel && s.key != kResetKey && !s.button) {
-      const float cy = p.y + row_height_ * 0.5f, h = font * 0.32f;
+      // Two chevrons each way.
+      const float cy = p.y + row_height_ * 0.5f, h = font * 0.27f;
       const float lx = p.x + value_x + arrow_w * 0.35f, rx = p.x + value_x + value_w - arrow_w * 0.35f;
-      dl->AddTriangleFilled(ImVec2(lx, cy), ImVec2(lx + h * 1.3f, cy - h), ImVec2(lx + h * 1.3f, cy + h), U32(kAccent));
-      dl->AddTriangleFilled(ImVec2(rx, cy), ImVec2(rx - h * 1.3f, cy - h), ImVec2(rx - h * 1.3f, cy + h), U32(kAccent));
+      for (int k = 0; k < 2; ++k) {
+        const float d = float(k) * h * 1.1f;
+        const ImU32 c = U32(kMark, k ? 0.45f : 1.0f);
+        const ImVec2 l[] = {ImVec2(lx + d + h, cy - h), ImVec2(lx + d, cy), ImVec2(lx + d + h, cy + h)};
+        const ImVec2 r[] = {ImVec2(rx - d - h, cy - h), ImVec2(rx - d, cy), ImVec2(rx - d - h, cy + h)};
+        dl->AddPolyline(l, 3, c, 0, font * 0.12f);
+        dl->AddPolyline(r, 3, c, 0, font * 0.12f);
+      }
     }
     if (pending) {
       const char* tag = Tr(F_NEXT);

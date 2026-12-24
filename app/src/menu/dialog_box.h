@@ -52,7 +52,10 @@ class DialogBox : public rex::ui::ImGuiDialog {
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove |
                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing;
     if (width <= 0) flags |= ImGuiWindowFlags_AlwaysAutoResize;
-    return ImGui::Begin(id, nullptr, flags);
+    const bool shows = ImGui::Begin(id, nullptr, flags);
+    const ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+    blur::GameMenuBackdrop(ImGui::GetWindowDrawList(), at, ImVec2(at.x + size.x, at.y + size.y), style_.font_size);
+    return shows;
   }
   void EndBox() {
     ImGui::End();

@@ -26,6 +26,7 @@
 
 struct ImFont;
 struct ImFontAtlas;
+struct ImDrawList;
 struct ImGuiIO;
 
 namespace rex {
@@ -174,9 +175,11 @@ struct GameMenuStyle {
   ImFont* font = nullptr;
   ImFont* small_font = nullptr;
   float font_size = 0, small_size = 0;
-  ImVec4 back, text, dim, accent, accent_dark;
+  ImVec4 back, text, dim, accent, accent_dark, mark;
 };
 GameMenuStyle GameMenuLook(const ImGuiIO& io);
+// The menu's backdrop (its light, weave and bars) in the window at a-b; unit: the text's size.
+void GameMenuBackdrop(ImDrawList* dl, const ImVec2& a, const ImVec2& b, float unit);
 bool GameMenuWriteKey(const std::filesystem::path& config, const std::string& key, const std::string& toml);
 // The menu's own text (game_menu_text.h's MenuText ids: On, Off, System ...) in the menu's language.
 const char* GameMenuText(int id);
