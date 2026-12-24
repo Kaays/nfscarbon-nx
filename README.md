@@ -130,8 +130,9 @@ For working on the port (adding a disc, debugging, what is still open), see [doc
 
 Linux or WSL (Windows). Tested on WSL with Ubuntu. You need:
 
-- [devkitPro](https://devkitpro.org/wiki/Getting_Started) with `switch-dev`, which brings devkitA64, libnx and deko3d
-  (`sudo dkp-pacman -S switch-dev`);
+- [devkitPro](https://devkitpro.org/wiki/Getting_Started) with `switch-dev`, which brings devkitA64, libnx and deko3d,
+  and `switch-curl` for the update from the console (`sudo dkp-pacman -S switch-dev switch-curl`; without `switch-curl`
+  everything builds but the updater);
 - CMake 3.25+, Ninja, Python 3.10+, git, zstd, and Clang 20 or newer for the PC tools;
 - about 16 GB of RAM (32 GB recommended) and 40-60 minutes for the final link with LTO.
 
@@ -199,7 +200,10 @@ Measured with the same build at stock clocks and 720p (2026-12-23):
 | Sound in crowded races | breaks up | clean |
 
 The game's threads use every core the process is given. What gives the process core 3 is the launcher
-(the forwarder's NPDM), so this needs a HOME Menu forwarder, not title takeover:
+(the forwarder's NPDM), so this needs a HOME Menu forwarder, not title takeover. The forwarder needs a **39-bit address
+space**. If it was made with three cores, **4-core mode** in the [game menu](#the-game-menu) gives it the fourth from its
+next start (it writes the forwarder's `main.npdm` in `atmosphere/contents`, and takes it away again when turned off; not
+tried on the console yet). Or make the forwarder with four:
 
 1. In [Sphaira](https://github.com/ITotalJustice/sphaira), install a forwarder for `nfscarbon.nro`,
    set its CPU core count to **4** and its address space to **39-bit**. Replace an existing forwarder by deleting it first (the game
@@ -215,6 +219,29 @@ Core 3 is shared with the system (HOME menu, overlays, background services): not
 
 ## Settings
 
+### The game menu
+
+**L + R + D-pad right** opens it at any time (the game keeps running: pause first in a race), **+** closes it. Changes apply
+at once, or when the menu closes; those marked `*` wait for the next start. It writes them to `nfscarbon.toml`.
+
+- **Settings**: the menu's language (13, with the console's by default), frame rate cap, 4-core mode, handheld GPU clock,
+  headlight flash fix, rumble, button layout, sideways Joy-Cons, throttle on the right stick, left stick sensitivity, and
+  the menu's own buttons, colour, font and background.
+- **Picture**: resolution in handheld mode (540p to 720p) and on the TV (720p to 1080p), fixed or dynamic, anti-aliasing
+  (SMAA or FXAA) for each, the upscaling method, texture sharpness, scene detail and brightness.
+- **Achievements**: the game's own list.
+- **P1-P4 Controls**: the Switch button for each Xbox 360 button, for each player.
+
+**L + R + D-pad down** opens the card of a new version when there is one: a notice says so shortly after the start. It
+downloads this edition's file from the [releases](../../releases), checks it, and puts the new `nfscarbon.nro` in place;
+your saves and settings stay. `update_check = false` in `nfscarbon.toml` turns the question to GitHub off.
+
+> [!NOTE]
+> New, and not played with much yet. The resolution and anti-aliasing rows are new to Carbon altogether; the defaults are
+> the game's own picture at 1280x720.
+
+### nfscarbon.toml
+
 `nfscarbon.toml` describes each setting. The main ones:
 
 | Setting | Default | What it does |
@@ -226,9 +253,8 @@ Core 3 is shared with the system (HOME menu, overlays, background services): not
 | `nfscarbon_switch_gpu_mhz` | `460` | GPU clock asked from the system in handheld mode; `0` leaves the clocks alone (for sys-clk and the like) |
 | `nfscarbon_switch_ram_1600` | `true` | leaves the RAM clock alone; `false` holds it at 1331 MHz in handheld mode |
 
-The game is drawn at 1280x720. The previous renderer's settings (`carbon_gpu_render_scale`, `carbon_gpu_antialiasing`,
-`carbon_gpu_motion_blur` and the others) do nothing now, and an older `nfscarbon.toml` that has them still works. Resolution,
-anti-aliasing and the rest come back with the in-game menu planned for v2.0.0.
+The previous renderer's settings (`carbon_gpu_render_scale`, `carbon_gpu_antialiasing`, `carbon_gpu_motion_blur` and the
+others) do nothing now, and an older `nfscarbon.toml` that has them still works.
 
 ## How it works
 
@@ -236,6 +262,7 @@ anti-aliasing and the rest come back with the in-game menu planned for v2.0.0.
 |---|---|
 | `app/` | The game: ReXGlue manifest, code generator options, hooks, Switch settings, CMake project |
 | `app/src/deko3d/` | Carbon's layer for the renderer: the game's Direct3D functions it takes over |
+| `app/src/menu/` | The game menu and the update from the console (nfsmw-nx's, with Carbon's settings) |
 | `app/renut/` | The renderer itself (renut_nx_ultimate_base, as nfsmw-nx carries it) |
 | `app/thirdparty/` | plume with its deko3d back end, uam (the shader compiler that runs on the console), XenosRecomp, SMAA |
 | `sdk/` | ReXGlue SDK with nfsmw-nx's Horizon (Switch) layer: memory, threads, audio, input, presentation, profiler |

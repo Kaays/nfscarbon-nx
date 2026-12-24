@@ -27,8 +27,9 @@ REGION=<region> [PGO=generate|use] bash tools/build.sh <jobs>
   `.gcda` files straight into `pgo_<region>/` at the repo root (not into a subfolder) and build with `PGO=use`.
   25-30 varied minutes are enough (menus, a cutscene, 2-3 Race Wars, a normal race, a pursuit, a canyon duel):
   the profile is about ratios, not length. PGO gives about 15-20 % in crowded scenes and nothing at the 30 cap.
-- The version shown in the HOME menu is `VERSION` in `app/CMakeLists.txt` (author "Kaays"); it is baked in at
-  build time, so every edition must be rebuilt for a new number.
+- The version is `NFSCARBON_VERSION` in `app/CMakeLists.txt`: the number the HOME menu shows (author "Kaays") and the one
+  the updater compares with the latest release's tag. It is baked in at build time, so every edition must be rebuilt for a
+  new number.
 - Test machine: Switch Lite, CPU 1683 / GPU 844 / RAM 2133 MHz, four cores (Sphaira forwarder with 4 cores and a
   39-bit address space).
 
@@ -136,3 +137,19 @@ frames. With all of them learned (Dec 18 16:06): three Race Wars races, no flash
 - No game files, keys or guest images in the repository; game data is only read for identification and analysis.
 - Code taken from another project keeps its source and licence named in the file and in the README credits (GPL).
 - Release notes in `docs/releases/v<version>.md`, pasted into the GitHub release.
+- The update from the console (`app/src/menu/carbon_update.cpp`) reads the latest release: its tag must be a plain version
+  (`v2.1.0`), and each edition's file must be named `nfscarbon-nx-<region>.zip` with `nfscarbon.nro` and `nfscarbon.toml`
+  in it, as `tools/package_release.sh` makes them. What the card says is new comes from a comment in the release text that
+  GitHub does not show (up to 6 short lines a language: en fr de it es pl ru pt ja ko zh-Hans zh-Hant tr; without it, the
+  text's first lines that start with a dash):
+
+  ```
+  <!-- nfscarbon-nx-news
+  {"en": ["Faster race starts"], "tr": ["Yarış başlangıçları daha hızlı"], "shaders": 1}
+  -->
+  ```
+
+  `"shaders"` is `kShaders` in that file. When a version needs a new `deko3d_glsl.bin`, raise both: consoles then send the
+  player to the installer page instead of updating by themselves.
+- To try an update without a release: put GitHub's answer (JSON, with the zip's path on the SD card as
+  `browser_download_url`) on the SD card and set `update_url = "/path/to/it.json"` in `nfscarbon.toml`.

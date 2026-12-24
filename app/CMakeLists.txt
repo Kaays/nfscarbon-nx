@@ -11,6 +11,8 @@
 
 cmake_minimum_required(VERSION 3.25)
 project(nfscarbon LANGUAGES CXX)
+# This port's version: the NRO's, and the one the updater compares with GitHub's latest release.
+set(NFSCARBON_VERSION "2.0.0")
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -58,6 +60,12 @@ set(NFSCARBON_SOURCES
     # Videos (cutscenes and the in-race picture-in-picture faces) through FFmpeg's WMV3 decoder.
     src/video_hook.cpp
     src/video_wmv3.cpp
+    # The game menu (L + R + D-pad right) with Carbon's settings, and the update from the console (L + R + D-pad down).
+    src/menu/game_menu.cpp
+    src/menu/carbon_menu.cpp
+    src/menu/carbon_update.cpp
+    src/menu/carbon_update_toml.cpp
+    src/menu/menu_platform.cpp
     # achievements/names.toml (names, texts, gamerscore from the XDBF) for store apps such as PortZone.
     src/achievement_names.cpp
     # PGO: profile dump of the instrumented build (empty unless NFSCARBON_PGO=generate).
@@ -92,6 +100,46 @@ add_executable(nfscarbon ${NFSCARBON_SOURCES})
 target_link_libraries(nfscarbon PRIVATE libavcodec libavutil)
 
 rexglue_setup_target(nfscarbon)
+
+# The game menu's fonts (Dear ImGui's misc/fonts; licences in THIRD_PARTY_NOTICES.md) and the nfscarbon.toml this version
+# ships with (what the player changed is told from it when an update brings a new one), as headers.
+set(_menu_dir "${CMAKE_BINARY_DIR}/menu")
+set(_menu_fonts_dir "${REXSDK_DIR}/thirdparty/imgui/misc/fonts")
+set(_menu_fonts "// Made by app/CMakeLists.txt from sdk/thirdparty/imgui/misc/fonts (do not edit).\n#pragma once\n")
+foreach(_pair "kMenuFontProggyTiny:ProggyTiny.ttf" "kMenuFontRoboto:Roboto-Medium.ttf" "kMenuFontKarla:Karla-Regular.ttf"
+              "kMenuFontCousine:Cousine-Regular.ttf")
+    string(REPLACE ":" ";" _parts "${_pair}")
+    list(GET _parts 0 _var)
+    list(GET _parts 1 _file)
+    file(READ "${_menu_fonts_dir}/${_file}" _hex HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _hex "${_hex}")
+    string(APPEND _menu_fonts "alignas(4) static const unsigned char ${_var}[] = {${_hex}};\n")
+endforeach()
+file(CONFIGURE OUTPUT "${_menu_dir}/game_menu_fonts.h" CONTENT "${_menu_fonts}" @ONLY)
+set(_shipped_toml "${CMAKE_CURRENT_SOURCE_DIR}/nfscarbon.toml")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_shipped_toml}")
+file(READ "${_shipped_toml}" _shipped_toml_text)
+file(CONFIGURE OUTPUT "${_menu_dir}/shipped_toml.h" CONTENT
+"// Made by app/CMakeLists.txt from app/nfscarbon.toml (do not edit).
+#pragma once
+inline constexpr const char* kShippedToml = R\"CARBONTOML(@_shipped_toml_text@)CARBONTOML\";
+" @ONLY)
+target_include_directories(nfscarbon PRIVATE "${_menu_dir}")
+target_compile_definitions(nfscarbon PRIVATE "NFSCARBON_VERSION=\"${NFSCARBON_VERSION}\""
+                           "NFSCARBON_REGION_NAME=\"${NFSCARBON_REGION}\"")
+# The updater needs devkitPro's curl (sudo dkp-pacman -S switch-curl, which brings zlib). Without it the game builds all
+# the same and does not look for new versions.
+set(_curl "${DEVKITPRO}/portlibs/switch/lib/libcurl.a")
+set(_zlib "${DEVKITPRO}/portlibs/switch/lib/libz.a")
+if(EXISTS "${_curl}" AND EXISTS "${_zlib}")
+    target_compile_definitions(nfscarbon PRIVATE NFSCARBON_UPDATER=1)
+    set_property(SOURCE src/menu/carbon_update.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+                 "${DEVKITPRO}/portlibs/switch/include" "${REXSDK_DIR}/thirdparty/inja/third_party/include")
+    target_link_libraries(nfscarbon PRIVATE "${_curl}" "${_zlib}")
+    message(STATUS "Updater: on (version ${NFSCARBON_VERSION}, edition ${NFSCARBON_REGION})")
+else()
+    message(STATUS "Updater: OFF, no libcurl in ${DEVKITPRO}/portlibs/switch (sudo dkp-pacman -S switch-curl)")
+endif()
 
 # The deko3d renderer and Carbon's layer.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/deko3d_engine.cmake")
@@ -230,5 +278,5 @@ endif()
 rexglue_switch_add_nro(nfscarbon
     NAME "Need for Speed Carbon"
     AUTHOR "Kaays"
-    VERSION "1.1.0"
+    VERSION "${NFSCARBON_VERSION}"
     ${NFSCARBON_ICON_ARG})

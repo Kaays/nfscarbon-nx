@@ -13,11 +13,17 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include <rex/input/input_driver.h>
 
 namespace rex::input::nx {
+
+// For the game menu: the button maps built again from input_p1_* ... input_p4_*, and the menu's buttons from now on
+// (input_menu_combo's form; false when they are not two or more known buttons).
+void RebuildButtonMaps();
+bool SetGameMenuCombo(const std::string& text);
 
 // Polls the pads directly from HID shared memory on the calling guest thread.
 // Unlike the SDL driver it needs no window and no UI-thread event pump.

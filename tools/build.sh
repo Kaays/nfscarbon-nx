@@ -5,7 +5,7 @@
 #   REGION=pal tools/build.sh    (edition; default usa. Builds in app/out/switch-<region>, PGO profile in pgo_<region>/)
 #   PGO=generate|use|off tools/build.sh    (not given: what the build folder already has)
 #
-# Needs devkitPro (DEVKITPRO, default /opt/devkitpro), CMake 3.25+, Ninja, the generated code (tools/codegen.sh) and the
+# Needs devkitPro (DEVKITPRO, default /opt/devkitpro; switch-curl for the updater), CMake 3.25+, Ninja, the generated code (tools/codegen.sh) and the
 # shader tools (tools/deko3d_tools.sh, once).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -62,6 +62,9 @@ if [ -n "${PGO:-}" ]; then
     exit 1
   fi
   cmake -S "$ROOT/app" -B "$OUT" -DNFSCARBON_PGO="$PGO" >/dev/null
+fi
+if [ ! -f "${DEVKITPRO:-/opt/devkitpro}/portlibs/switch/lib/libcurl.a" ]; then
+  echo "note: no switch-curl: this NRO will not look for new versions (sudo dkp-pacman -S switch-curl)"
 fi
 start=$(date +%s)
 cmake --build "$OUT" -j "$JOBS"

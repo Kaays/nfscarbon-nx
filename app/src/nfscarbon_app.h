@@ -23,6 +23,9 @@
 #include "deko3d/carbon_d3d_app.h"  // the deko3d renderer at Direct3D level
 #include "frustum_native.h"
 #include "guest_gpu.h"
+#include "menu/carbon_menu.h"
+#include "menu/carbon_update.h"
+#include "menu/game_menu.h"
 #include "nfscarbon_switch.h"
 #include "small_alloc.h"
 
@@ -92,6 +95,25 @@ class NfsCarbonApp : public rex::ReXApp {
     // The toml has been read; the renderer is created later, in OnFinalizePaths.
     nfscarbon::switch_port::ApplyEarlySettings();
     SetIfDefault("audio_threads_avoid_core", "1");  // the render thread's
+    nfscarbon::menu::PrepareSettings();
+  }
+
+  // The game menu (L + R + D-pad right) and the new version's window (L + R + D-pad down), as nfsmw-nx makes them.
+  void OnConfigureFonts(ImFontAtlas* atlas) override {
+    nfscarbon::menu::Prepare();
+    blur::AddGameMenuFonts(atlas);
+  }
+
+  void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
+    game_menu_ = std::make_unique<blur::GameMenuDialog>(
+        drawer, config_path(), [this] { return runtime(); }, [this] { return immediate_drawer(); });
+    update_.reset(nfscarbon::update::CreateDialog(
+        drawer, config_path(), [this] { return game_menu_ ? game_menu_->LanguageRow() : 0; },
+        [this] {
+          app_context().CallInUIThreadDeferred([this] {
+            if (window()) window()->RequestClose();
+          });
+        }));
   }
 
   void OnPostSetup() override {
@@ -118,7 +140,11 @@ class NfsCarbonApp : public rex::ReXApp {
     nfscarbon::deko3d_app::Resize();
   }
 
-  void OnShutdown() override { nfscarbon::deko3d_app::Stop(); }
+  void OnShutdown() override {
+    update_.reset();  // before the SDK's ImGuiDrawer
+    game_menu_.reset();
+    nfscarbon::deko3d_app::Stop();
+  }
 
   void OnPostLaunchModule(rex::system::XThread* thread) override {
     (void)thread;
@@ -127,6 +153,9 @@ class NfsCarbonApp : public rex::ReXApp {
   }
 
  private:
+  std::unique_ptr<blur::GameMenuDialog> game_menu_;
+  std::unique_ptr<rex::ui::ImGuiDialog> update_;
+
   static std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),
                    [](unsigned char c) { return char(std::tolower(c)); });

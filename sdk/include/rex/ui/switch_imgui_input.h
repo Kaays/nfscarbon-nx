@@ -129,6 +129,18 @@ inline void Stick(ImGuiIO& io, ImGuiKey arriba, ImGuiKey abajo, ImGuiKey izquier
 
 }  // namespace detalle
 
+// The buttons of an L+R+... shortcut still held (leidos: the buttons now, 0 without a gamepad). blur-nx (2026-11-18): out
+// of AplicarEntrada, so that the frames ImGuiDrawer skips (no dialog shows) keep it too.
+inline void SeguirAtajos(uint64_t leidos, EstadoEntradaUi& estado) {
+  constexpr uint64_t kModificador = kBotonL | kBotonR;
+  constexpr uint64_t kDeAtajo =
+      kBotonArriba | kBotonAbajo | kBotonIzquierda | kBotonDerecha | kBotonZL;
+  if ((leidos & kModificador) == kModificador) {
+    estado.de_atajo |= leidos & kDeAtajo;
+  }
+  estado.de_atajo &= leidos;
+}
+
 // Translates a HID reading into ImGui events. ImGui discards events that repeat
 // the previous state, so it can be called every frame.
 inline void AplicarEntrada(ImGuiIO& io, const EntradaUi& e, EstadoEntradaUi& estado) {
@@ -147,13 +159,7 @@ inline void AplicarEntrada(ImGuiIO& io, const EntradaUi& e, EstadoEntradaUi& est
   // start the A/B tests. The driver only sees them when the game polls the gamepad, and the menu
   // changes later, on the UI thread; meanwhile the held D-pad would repeat here and move the focus.
   // They stay excluded even if L or R is released before them.
-  constexpr uint64_t kModificador = kBotonL | kBotonR;
-  constexpr uint64_t kDeAtajo =
-      kBotonArriba | kBotonAbajo | kBotonIzquierda | kBotonDerecha | kBotonZL;
-  if ((leidos & kModificador) == kModificador) {
-    estado.de_atajo |= leidos & kDeAtajo;
-  }
-  estado.de_atajo &= leidos;
+  SeguirAtajos(leidos, estado);
   const uint64_t b = leidos & ~estado.de_atajo;
 
   // Y is not passed to ImGui. The left face button is ImGui's menu button: held, it opens the window

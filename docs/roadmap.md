@@ -5,10 +5,8 @@
 1. ~~a little more speed, if there is some to be had~~ done: 30 fps at stock clocks and 720p, 29-30 at crowded starts;
 2. ~~the one bug left, a random car's headlight flash~~ solved (docs/deko3d-port.md, "Before the new renderer becomes the
    default");
-3. Most Wanted's menu (11): L + R + Right opens it, L + R + Down updates the NRO by itself when there is an update. With its
-   four-core option (`four_core_mode`; `RexSwitchApplyFourCoreMode` in its sdk/src/core/threading_switch.cpp): the game writes
-   `main.npdm` for the forwarder that started it to `/atmosphere/contents/<id>/exefs/`, and its next start has four cores.
-   Forwarders only: under title takeover nothing is written;
+3. Most Wanted's menu (11): **in the source since 2026-12-24**, to be tried on the console: L + R + Right opens it, L + R +
+   Down updates the NRO from the console when there is a new version, and its 4-core mode;
 4. the other editions (8);
 5. v2.0.0, as the big update, with a ready forwarder: an .nsp exported from Sphaira (1.1.4 or later) with 4 CPU cores and a
    39-bit address space, so nobody has to set these by hand. It holds the NRO's path, not the NRO: one with
@@ -138,12 +136,23 @@ Likely a render target or resolve read before it is written (stale or cleared co
 post-processing pass (bloom, exposure) getting a wrong value for a frame. `carbon_gpu_dump_frame_interval` around the
 moment, or a short video at 60 fps, would help find which pass it is.
 
-## 11. Most Wanted's new in-game menu
+## 11. Most Wanted's in-game menu
 
-**Waiting (asked for 2026-12-21, after the deko3d renderer).** nfsmw-nx v2's game menu (its `app/src/game_menu.cpp`,
-`nfsmw/nfsmw_menu_ajustes.cpp` and panels, about 3,800 lines; GPL-3.0, its code approved for this port) is much better
-than the menu that L+R+Right opens here. **Size: large.** It is tied to Most Wanted's app, settings file and panels:
-each row has to be mapped to Carbon's settings. The first renderer is gone (2026-12-23), so its rows are mapped to the deko3d renderer's settings only. The plan (the player, 2026-12-22): once
-the deko3d renderer has no problems left, this menu comes in with its settings and its update of the NRO, and the release notes say that L + R + Right opens
-it. (The rows this port had added to Options > Video are already gone.) docs/deko3d-port.md, "Settings
-with this renderer", has what each row maps to.
+**In the source since 2026-12-24** (`app/src/menu/`, from nfsmw-nx 2.0.3's `app/src/game_menu.cpp`; GPL-3.0, its code
+approved for this port), with a Turkish text added. Drawn and driven on the PC with the real source (every language, 720p
+and 1080p; Japanese, Korean and Chinese need the console's fonts); **not run on the console yet**. What the first runs
+should answer:
+
+- the menu opens on L + R + Right, takes the controller and gives it back, and costs nothing while closed;
+- **resolution and anti-aliasing**: new to Carbon. The engine does both right after the draw of the pixel shader
+  12BA66BD88654AD6, the finished picture before the HUD (`banjo_renut_smaa_after_ps`, set in `carbon_menu.cpp`). Seen in the
+  traces of the Collector's Edition (USA) in races: whether the garage and the other editions draw their picture with it is
+  not known. Where they do not, the frame is drawn at 720p as before;
+- above 720 lines on the TV the swapchain and the HUD go to 1080p (`banjo_renut_display_height_docked`): docked play has not
+  been tested with this renderer at all;
+- **4-core mode**: writes the forwarder's `main.npdm`. Nothing is written for a forwarder that already has four cores;
+- **the updater**: its download, checks, unpacking and merge of the settings were run on the PC against GitHub's v1.1.0 zip
+  and against cut and wrong files; its network and renames on the console were not.
+
+Left out of Most Wanted's menu: frame generation (needs Lossless Scaling's file), MSAA (races draw single-sampled), the
+music, saves and gamer picture tabs. Motion blur: which pass makes the rest of it is not known (docs/deko3d-port.md).

@@ -568,14 +568,13 @@ drew correctly (the player's videos). Open:
 
 ### Settings with this renderer
 
-The rows this port added to the game's Options > Video are gone (the player's decision, 2026-12-22): they set the old
-renderer's keys. nfsmw-nx's game menu takes their place after the optimisation (roadmap 11). What it can set here:
+The game menu (`app/src/menu/`, L + R + Right; roadmap 11) sets them. What each one is here:
 
 | Setting | In the engine |
 |---|---|
 | Motion blur | the speed blur's blend is the pixel shader 3B8A8C3126B9085C, amount in its constant c0.x. Drawing it with 0 did not take the blur away for the player: another pass makes at least part of it |
 | Anisotropic filtering | `renut_anisotropic_filtering` |
-| Anti-aliasing, resolution | `renut_aa_handheld` / `_docked`, `banjo_renut_render_height_handheld` / `_docked`; both need the pixel shader of the final composite in `banjo_renut_smaa_after_ps`. In the traced race frames 12BA66BD88654AD6 draws the 1280x720 picture right before the HUD |
+| Anti-aliasing, resolution | `renut_aa_handheld` / `_docked`, `banjo_renut_render_height_handheld` / `_docked`; both need the pixel shader of the final composite in `banjo_renut_smaa_after_ps`. In the traced race frames 12BA66BD88654AD6 draws the 1280x720 picture right before the HUD (`app/src/menu/carbon_menu.cpp` sets it since 2026-12-24) |
 | FPS limit, scene detail | `carbon_gpu_fps_cap`, `nfscarbon_lod_bias` |
 
 ## Steps

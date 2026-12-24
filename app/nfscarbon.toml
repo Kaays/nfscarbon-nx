@@ -2,9 +2,11 @@
 #
 # Copy it next to the NRO: sdmc:/switch/nfscarbon-nx/nfscarbon.toml
 # Command-line arguments take precedence over this file.
+#
+# In the game, L + R + D-pad right opens a menu with these settings and more; it writes what you change here.
 
 # --- Picture and speed ------------------------------------------------------
-# The game is drawn at its own 1280x720 by the deko3d renderer. More settings come with the in-game menu.
+# The game is drawn at its own 1280x720. Resolution, anti-aliasing and the rest of the picture are in the in-game menu.
 
 # Frame rate cap (0 = none). Carbon runs at 30 on the Xbox 360.
 carbon_gpu_fps_cap = 30
@@ -59,3 +61,6 @@ nfscarbon_tolerate_unregistered_calls = true
 
 # Face buttons by position (Xbox layout) instead of by letter.
 input_xbox_layout = false
+
+# Asks GitHub for a new version of the port shortly after the start; L + R + D-pad down then offers to install it.
+update_check = true

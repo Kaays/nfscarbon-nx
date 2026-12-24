@@ -10,13 +10,22 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <bit>
+#include <cctype>
+#include <chrono>
+#include <cmath>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include <rex/chrono/clock.h>
 #include <rex/cvar.h>
+#include <rex/input/right_stick_throttle_rule.h>
 #include <rex/logging.h>
+#include <rex/ui/imgui_dialog.h>
 #include <rex/ui/keybinds.h>
 #include <rex/ui/ui_event.h>
 #include <rex/ui/virtual_key.h>
@@ -30,6 +39,68 @@
 REXCVAR_DEFINE_BOOL(input_xbox_layout, false, "Input",
                     "Face buttons by position, as on an Xbox pad (the bottom button, B, acts as A). "
                     "false = by letter: A accepts and B goes back");
+
+// From nfsmw-nx's driver (StevensND; banjo-nx, sa2-nx, blur-nx and pgr3-nx before it), for the game menu.
+// Remapping, per player: which Switch buttons press each Xbox 360 button. Empty = the default (the layout above for
+// A/B/X/Y; for the rest, the button in the same place). A comma-separated list of: A B X Y L R ZL ZR PLUS MINUS LSTICK
+// RSTICK UP DOWN LEFT RIGHT SL SR, or NONE.
+#define REX_INPUT_MAP_CVARS(P, WHO)                                                                                 \
+  REXCVAR_DEFINE_STRING(input_##P##_a, "", "Input", WHO ": Switch buttons for the Xbox A button (empty = default)"); \
+  REXCVAR_DEFINE_STRING(input_##P##_b, "", "Input", WHO ": Switch buttons for the Xbox B button");                  \
+  REXCVAR_DEFINE_STRING(input_##P##_x, "", "Input", WHO ": Switch buttons for the Xbox X button");                  \
+  REXCVAR_DEFINE_STRING(input_##P##_y, "", "Input", WHO ": Switch buttons for the Xbox Y button");                  \
+  REXCVAR_DEFINE_STRING(input_##P##_lb, "", "Input", WHO ": Switch buttons for the left bumper (default L)");       \
+  REXCVAR_DEFINE_STRING(input_##P##_rb, "", "Input", WHO ": Switch buttons for the right bumper (default R)");      \
+  REXCVAR_DEFINE_STRING(input_##P##_lt, "", "Input", WHO ": Switch buttons for the left trigger (default ZL)");     \
+  REXCVAR_DEFINE_STRING(input_##P##_rt, "", "Input", WHO ": Switch buttons for the right trigger (default ZR)");    \
+  REXCVAR_DEFINE_STRING(input_##P##_start, "", "Input", WHO ": Switch buttons for Start (default PLUS)");           \
+  REXCVAR_DEFINE_STRING(input_##P##_back, "", "Input", WHO ": Switch buttons for Back (default MINUS)");            \
+  REXCVAR_DEFINE_STRING(input_##P##_ls, "", "Input", WHO ": Switch buttons for the left stick click (LSTICK)");     \
+  REXCVAR_DEFINE_STRING(input_##P##_rs, "", "Input", WHO ": Switch buttons for the right stick click (RSTICK)");    \
+  REXCVAR_DEFINE_STRING(input_##P##_up, "", "Input", WHO ": Switch buttons for D-pad up (default UP)");             \
+  REXCVAR_DEFINE_STRING(input_##P##_down, "", "Input", WHO ": Switch buttons for D-pad down (default DOWN)");       \
+  REXCVAR_DEFINE_STRING(input_##P##_left, "", "Input", WHO ": Switch buttons for D-pad left (default LEFT)");       \
+  REXCVAR_DEFINE_STRING(input_##P##_right, "", "Input", WHO ": Switch buttons for D-pad right (default RIGHT)")
+REX_INPUT_MAP_CVARS(p1, "Player 1");
+REX_INPUT_MAP_CVARS(p2, "Player 2");
+REX_INPUT_MAP_CVARS(p3, "Player 3");
+REX_INPUT_MAP_CVARS(p4, "Player 4");
+#undef REX_INPUT_MAP_CVARS
+
+// The game menu's buttons (DispatchMenuShortcuts), and the gate in Poll follows them.
+REXCVAR_DEFINE_STRING(input_menu_combo, "L+R+RIGHT", "Input",
+                      "The Switch buttons that open the game menu, held together: two or more of A B X Y L R ZL ZR PLUS "
+                      "MINUS LSTICK RSTICK UP DOWN LEFT RIGHT SL SR, joined by + (for example \"L+R+MINUS\"). A name "
+                      "not known, or a single button, keeps L+R+RIGHT. While two or more of its L, R, ZL and ZR are "
+                      "held, its other buttons do not reach the game");
+REXCVAR_DEFINE_BOOL(input_joycon_sideways, false, "Input",
+                    "Single Joy-Cons of players 2 to 4 are held sideways (face buttons, stick and SL/SR turned "
+                    "accordingly)");
+REXCVAR_DEFINE_BOOL(input_right_stick_throttle, false, "Input",
+                    "The right stick pushed right is the right trigger (RT), as far as it is pushed: all the way is the "
+                    "whole trigger, halfway half (a 6 % dead zone at the centre); the game then gets no right stick. ZR "
+                    "still gives the whole trigger");
+// The left stick's response, for steering (RandomTask-1's, in nfsmw-nx). The game ignores the first part of the travel
+// (its own dead zone) and a Switch stick travels less than an Xbox 360 one, so little is left for small corrections.
+// With an anti dead zone, the smallest push past the dead zone already reaches the edge of the game's. Each axis on its
+// own: the game steers with X only. All 0 and curve 1 (the default here) leave the stick as it is.
+REXCVAR_DEFINE_DOUBLE(input_left_stick_deadzone, 0.0, "Input",
+                      "Left stick: fraction of the travel ignored around the centre, so a resting stick sends 0")
+    .range(0.0, 0.5);
+REXCVAR_DEFINE_DOUBLE(input_left_stick_anti_deadzone, 0.0, "Input",
+                      "Left stick: output where the travel starts, past the dead zone (about 0.2-0.24 is near the "
+                      "game's own dead zone); 0 = none")
+    .range(0.0, 0.9);
+REXCVAR_DEFINE_DOUBLE(input_left_stick_outer_deadzone, 0.0, "Input",
+                      "Left stick: fraction of the travel at the edge that already counts as fully pushed; 0 = none")
+    .range(0.0, 0.5);
+REXCVAR_DEFINE_DOUBLE(input_left_stick_curve, 1.0, "Input",
+                      "Left stick: response curve over the travel. 1 = linear, above 1 = finer near the centre, below 1 "
+                      "= quicker near the centre")
+    .range(0.2, 4.0);
+
+// L + R + Down (the app's: the new version's card), on the thread that polls the pad.
+void (*rex_switch_update_combo)() = nullptr;
 
 namespace rex::ui {
 // rex/ui/overlay/debug_overlay.h (not included here because it pulls in ImGui).
@@ -49,41 +120,196 @@ constexpr uint32_t kRepeatRateMs = 100;
 // counter, so a pad that reconnects never gets an id it had before.
 constexpr uint64_t kDeviceIdTag = 0x4E5800;  // "NX"
 
-struct ButtonMapping {
-  uint64_t npad;
-  uint16_t xinput;
+// Which Switch buttons press each Xbox 360 button: per player (1 to 4), one table per face-button layout
+// (input_xbox_layout), that player's overrides (input_p1_* ... input_p4_*) applied to both. Built at Setup, and again
+// when the game menu changes a map (RebuildButtonMaps, blur-nx 2026-11-18): under g_tables_mutex, which Poll holds
+// while it copies its player's table.
+struct ButtonTable {
+  std::array<uint64_t, 16> buttons{};  // per XInput button bit (X_INPUT_GAMEPAD_*: bit i)
+  uint64_t left_trigger = 0, right_trigger = 0;
 };
+std::array<std::array<ButtonTable, 2>, 4> g_tables;  // [player 1 to 4][0 by letter, 1 by position]
+std::mutex g_tables_mutex;
 
-// Face buttons by letter (the default): the Switch's A is the Xbox A.
-constexpr std::array<ButtonMapping, 4> kFrontalesPorLetra = {{
-    {HidNpadButton_A, X_INPUT_GAMEPAD_A},
-    {HidNpadButton_B, X_INPUT_GAMEPAD_B},
-    {HidNpadButton_X, X_INPUT_GAMEPAD_X},
-    {HidNpadButton_Y, X_INPUT_GAMEPAD_Y},
-}};
+constexpr int BitIndex(uint16_t bit) { return std::countr_zero(bit); }
 
-// By position (input_xbox_layout), as on an Xbox pad: the bottom one is A.
-// On Switch pads that button is labelled B.
-constexpr std::array<ButtonMapping, 4> kFrontalesPorPosicion = {{
-    {HidNpadButton_B, X_INPUT_GAMEPAD_A},
-    {HidNpadButton_A, X_INPUT_GAMEPAD_B},
-    {HidNpadButton_Y, X_INPUT_GAMEPAD_X},
-    {HidNpadButton_X, X_INPUT_GAMEPAD_Y},
-}};
+// One name of input_pN_*: the Switch buttons it stands for (0 for NONE), false when unknown.
+bool SwitchButtonByName(std::string name, uint64_t& out) {
+  for (char& c : name) c = char(std::toupper(static_cast<unsigned char>(c)));
+  static const std::pair<const char*, uint64_t> kNames[] = {
+      {"A", HidNpadButton_A},          {"B", HidNpadButton_B},          {"X", HidNpadButton_X},
+      {"Y", HidNpadButton_Y},          {"L", HidNpadButton_L},          {"R", HidNpadButton_R},
+      {"ZL", HidNpadButton_ZL},        {"ZR", HidNpadButton_ZR},        {"PLUS", HidNpadButton_Plus},
+      {"+", HidNpadButton_Plus},       {"MINUS", HidNpadButton_Minus},  {"-", HidNpadButton_Minus},
+      {"LSTICK", HidNpadButton_StickL}, {"L3", HidNpadButton_StickL},  {"RSTICK", HidNpadButton_StickR},
+      {"R3", HidNpadButton_StickR},    {"UP", HidNpadButton_Up},        {"DOWN", HidNpadButton_Down},
+      {"LEFT", HidNpadButton_Left},    {"RIGHT", HidNpadButton_Right},  {"SL", HidNpadButton_AnySL},
+      {"SR", HidNpadButton_AnySR},     {"NONE", 0},
+  };
+  for (const auto& [n, mask] : kNames)
+    if (name == n) {
+      out = mask;
+      return true;
+    }
+  return false;
+}
 
-// The other buttons are the same with both layouts.
-constexpr std::array<ButtonMapping, 10> kButtonMappings = {{
-    {HidNpadButton_Up, X_INPUT_GAMEPAD_DPAD_UP},
-    {HidNpadButton_Down, X_INPUT_GAMEPAD_DPAD_DOWN},
-    {HidNpadButton_Left, X_INPUT_GAMEPAD_DPAD_LEFT},
-    {HidNpadButton_Right, X_INPUT_GAMEPAD_DPAD_RIGHT},
-    {HidNpadButton_Plus, X_INPUT_GAMEPAD_START},
-    {HidNpadButton_Minus, X_INPUT_GAMEPAD_BACK},
-    {HidNpadButton_L, X_INPUT_GAMEPAD_LEFT_SHOULDER},
-    {HidNpadButton_R, X_INPUT_GAMEPAD_RIGHT_SHOULDER},
-    {HidNpadButton_StickL, X_INPUT_GAMEPAD_LEFT_THUMB},
-    {HidNpadButton_StickR, X_INPUT_GAMEPAD_RIGHT_THUMB},
-}};
+// "A, ZR" -> their buttons; false (and logged) when a name is unknown, then the default stays.
+bool ParseButtonList(const char* cvar, const std::string& list, uint64_t& out) {
+  uint64_t mask = 0;
+  std::string token;
+  auto flush = [&]() {
+    if (token.empty()) return true;
+    uint64_t m = 0;
+    if (!SwitchButtonByName(token, m)) {
+      REXLOG_WARN("{}: unknown Switch button \"{}\" (A B X Y L R ZL ZR PLUS MINUS LSTICK RSTICK UP DOWN LEFT RIGHT "
+                  "SL SR NONE); the default is kept",
+                  cvar, token);
+      return false;
+    }
+    mask |= m;
+    token.clear();
+    return true;
+  };
+  for (char c : list) {
+    if (c == ',' || c == ';' || c == '|' || c == ' ' || c == '\t') {
+      if (!flush()) return false;
+    } else {
+      token += c;
+    }
+  }
+  if (!flush()) return false;
+  out = mask;
+  return true;
+}
+
+void BuildButtonTables() {
+  std::array<std::array<ButtonTable, 2>, 4> tables;  // blur-nx (2026-11-18): built aside, then swapped in
+  for (auto& player : tables) {
+    for (int layout = 0; layout < 2; ++layout) {
+      ButtonTable& t = player[layout];
+      t = {};
+      const bool by_position = layout == 1;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_A)] = by_position ? HidNpadButton_B : HidNpadButton_A;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_B)] = by_position ? HidNpadButton_A : HidNpadButton_B;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_X)] = by_position ? HidNpadButton_Y : HidNpadButton_X;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_Y)] = by_position ? HidNpadButton_X : HidNpadButton_Y;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_DPAD_UP)] = HidNpadButton_Up;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_DPAD_DOWN)] = HidNpadButton_Down;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_DPAD_LEFT)] = HidNpadButton_Left;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_DPAD_RIGHT)] = HidNpadButton_Right;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_START)] = HidNpadButton_Plus;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_BACK)] = HidNpadButton_Minus;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_LEFT_SHOULDER)] = HidNpadButton_L;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_RIGHT_SHOULDER)] = HidNpadButton_R;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_LEFT_THUMB)] = HidNpadButton_StickL;
+      t.buttons[BitIndex(X_INPUT_GAMEPAD_RIGHT_THUMB)] = HidNpadButton_StickR;
+      t.left_trigger = HidNpadButton_ZL;
+      t.right_trigger = HidNpadButton_ZR;
+    }
+  }
+  // The overrides: the same in both layouts, since they name Switch buttons.
+  struct Override {
+    const char* name;
+    std::string value;
+    int bit;  // XInput bit index; -1 / -2 = left / right trigger
+  };
+#define REX_INPUT_OVERRIDES(P)                                                                      \
+  {                                                                                                 \
+    {"input_" #P "_a", REXCVAR_GET(input_##P##_a), BitIndex(X_INPUT_GAMEPAD_A)},                  \
+    {"input_" #P "_b", REXCVAR_GET(input_##P##_b), BitIndex(X_INPUT_GAMEPAD_B)},                  \
+    {"input_" #P "_x", REXCVAR_GET(input_##P##_x), BitIndex(X_INPUT_GAMEPAD_X)},                  \
+    {"input_" #P "_y", REXCVAR_GET(input_##P##_y), BitIndex(X_INPUT_GAMEPAD_Y)},                  \
+    {"input_" #P "_lb", REXCVAR_GET(input_##P##_lb), BitIndex(X_INPUT_GAMEPAD_LEFT_SHOULDER)},    \
+    {"input_" #P "_rb", REXCVAR_GET(input_##P##_rb), BitIndex(X_INPUT_GAMEPAD_RIGHT_SHOULDER)},   \
+    {"input_" #P "_lt", REXCVAR_GET(input_##P##_lt), -1},                                         \
+    {"input_" #P "_rt", REXCVAR_GET(input_##P##_rt), -2},                                         \
+    {"input_" #P "_start", REXCVAR_GET(input_##P##_start), BitIndex(X_INPUT_GAMEPAD_START)},      \
+    {"input_" #P "_back", REXCVAR_GET(input_##P##_back), BitIndex(X_INPUT_GAMEPAD_BACK)},         \
+    {"input_" #P "_ls", REXCVAR_GET(input_##P##_ls), BitIndex(X_INPUT_GAMEPAD_LEFT_THUMB)},       \
+    {"input_" #P "_rs", REXCVAR_GET(input_##P##_rs), BitIndex(X_INPUT_GAMEPAD_RIGHT_THUMB)},      \
+    {"input_" #P "_up", REXCVAR_GET(input_##P##_up), BitIndex(X_INPUT_GAMEPAD_DPAD_UP)},          \
+    {"input_" #P "_down", REXCVAR_GET(input_##P##_down), BitIndex(X_INPUT_GAMEPAD_DPAD_DOWN)},    \
+    {"input_" #P "_left", REXCVAR_GET(input_##P##_left), BitIndex(X_INPUT_GAMEPAD_DPAD_LEFT)},    \
+    {"input_" #P "_right", REXCVAR_GET(input_##P##_right), BitIndex(X_INPUT_GAMEPAD_DPAD_RIGHT)}, \
+  }
+  const Override overrides[4][16] = {REX_INPUT_OVERRIDES(p1), REX_INPUT_OVERRIDES(p2), REX_INPUT_OVERRIDES(p3),
+                                     REX_INPUT_OVERRIDES(p4)};
+#undef REX_INPUT_OVERRIDES
+  for (size_t player = 0; player < tables.size(); ++player) {
+    for (const Override& o : overrides[player]) {
+      if (o.value.empty()) continue;
+      uint64_t mask = 0;
+      if (!ParseButtonList(o.name, o.value, mask)) continue;
+      for (ButtonTable& t : tables[player]) {
+        if (o.bit == -1) t.left_trigger = mask;
+        else if (o.bit == -2) t.right_trigger = mask;
+        else t.buttons[o.bit] = mask;
+      }
+      REXLOG_INFO("{} = {}", o.name, o.value);
+    }
+  }
+  std::lock_guard<std::mutex> lock(g_tables_mutex);
+  g_tables = tables;
+}
+
+// blur-nx (2026-11-18): the game menu's buttons (input_menu_combo; SetGameMenuCombo): 0 until Setup sets them.
+std::atomic<uint64_t> g_game_menu_combo{0};
+
+// "A+B+X+Y+L+R" -> their buttons; 0 when a name is unknown or there are fewer than two.
+uint64_t ParseMenuCombo(const std::string& text) {
+  uint64_t mask = 0;
+  std::string token;
+  int count = 0;
+  bool bad = false;
+  auto flush = [&]() {
+    if (token.empty()) return;
+    uint64_t m = 0;
+    if (!SwitchButtonByName(token, m) || m == 0) bad = true;
+    mask |= m;
+    ++count;
+    token.clear();
+  };
+  for (char c : text) {
+    if (c == '+' || c == ',' || c == ' ' || c == '\t')
+      flush();
+    else
+      token += c;
+  }
+  flush();
+  return bad || count < 2 || std::popcount(mask) < 2 ? 0 : mask;
+}
+
+// The presses of a single Joy-Con held sideways, as a two-handed controller reports the same places (the right face
+// button is A, the bottom one B, the top one X, the left one Y). The system names a single Joy-Con's buttons as they
+// are printed; held sideways the left Joy-Con's arrow buttons and the right Joy-Con's letters turn a quarter: same
+// table as devkitPro's SDL (pad_mapping_left_joy / pad_mapping_right_joy). SL / SR are the triggers (ZL / ZR) and stay
+// readable as SL / SR for input_p1_* ... input_p4_*; minus or plus is Start; the stick
+// click is LSTICK.
+uint64_t SidewaysLeftJoyCon(uint64_t p) {
+  uint64_t v = 0;
+  if (p & HidNpadButton_Down) v |= HidNpadButton_A;
+  if (p & HidNpadButton_Left) v |= HidNpadButton_B;
+  if (p & HidNpadButton_Right) v |= HidNpadButton_X;
+  if (p & HidNpadButton_Up) v |= HidNpadButton_Y;
+  if (p & HidNpadButton_LeftSL) v |= HidNpadButton_ZL | HidNpadButton_LeftSL;
+  if (p & HidNpadButton_LeftSR) v |= HidNpadButton_ZR | HidNpadButton_LeftSR;
+  if (p & HidNpadButton_Minus) v |= HidNpadButton_Plus;
+  if (p & HidNpadButton_StickL) v |= HidNpadButton_StickL;
+  return v;
+}
+uint64_t SidewaysRightJoyCon(uint64_t p) {
+  uint64_t v = 0;
+  if (p & HidNpadButton_X) v |= HidNpadButton_A;
+  if (p & HidNpadButton_A) v |= HidNpadButton_B;
+  if (p & HidNpadButton_Y) v |= HidNpadButton_X;
+  if (p & HidNpadButton_B) v |= HidNpadButton_Y;
+  if (p & HidNpadButton_RightSL) v |= HidNpadButton_ZL | HidNpadButton_RightSL;
+  if (p & HidNpadButton_RightSR) v |= HidNpadButton_ZR | HidNpadButton_RightSR;
+  if (p & HidNpadButton_Plus) v |= HidNpadButton_Plus;
+  if (p & HidNpadButton_StickR) v |= HidNpadButton_StickL;
+  return v;
+}
 
 // The order of this list is also the order in which events are sent if
 // multiple buttons change at once. Same table as the SDL driver.
@@ -136,6 +362,37 @@ enum class RepeatState {
 
 int16_t ClampStickAxis(s32 value) {
   return static_cast<int16_t>(std::clamp<s32>(value, INT16_MIN, INT16_MAX));
+}
+
+// nfsmw-nx (its SDK, rebase 2026-12-02): the input_left_stick_* response.
+struct StickResponse {
+  double deadzone;
+  double anti_deadzone;
+  double outer_deadzone;
+  double curve;
+};
+
+StickResponse LeftStickResponse() {
+  return {REXCVAR_GET(input_left_stick_deadzone), REXCVAR_GET(input_left_stick_anti_deadzone),
+          REXCVAR_GET(input_left_stick_outer_deadzone), REXCVAR_GET(input_left_stick_curve)};
+}
+
+bool IsIdentity(const StickResponse& r) {
+  return r.deadzone <= 0.0 && r.anti_deadzone <= 0.0 && r.outer_deadzone <= 0.0 && r.curve == 1.0;
+}
+
+// One axis through the left stick response: dead zone, then the travel stretched from the anti dead zone to full,
+// shaped by the curve.
+int16_t ShapeStickAxis(int16_t value, const StickResponse& r) {
+  const double magnitude = std::abs(static_cast<double>(value)) / 32767.0;
+  if (magnitude <= r.deadzone) {
+    return 0;
+  }
+  const double span = std::max(1.0 - r.deadzone - r.outer_deadzone, 0.01);
+  const double travel = std::pow(std::min((magnitude - r.deadzone) / span, 1.0), r.curve);
+  const double output = std::min(r.anti_deadzone + (1.0 - r.anti_deadzone) * travel, 1.0);
+  const auto shaped = static_cast<int16_t>(std::lround(output * 32767.0));
+  return value < 0 ? static_cast<int16_t>(-shaped) : shaped;
 }
 
 // Check if the analog inputs exceed their thresholds to become a button press
@@ -197,6 +454,8 @@ struct SwitchInputDriver::Slot {
    * See DispatchMenuShortcuts.
    */
   uint64_t menu_shortcuts = 0;
+  // The game menu combo's shoulders: those the game got before the pair was held, and those kept from it.
+  uint64_t combo_given = 0, combo_hidden = 0;
 
   // Keystroke synthesis, per pad rather than per guest user.
   uint64_t key_buttons = 0;
@@ -267,6 +526,11 @@ X_STATUS SwitchInputDriver::Setup() {
     slots_[i] = std::move(slot);
   }
   hidPermitVibration(true);
+  BuildButtonTables();
+  if (!SetGameMenuCombo(REXCVAR_GET(input_menu_combo))) {
+    REXLOG_WARN("input_menu_combo = \"{}\" is not two or more known buttons: L+R+RIGHT", REXCVAR_GET(input_menu_combo));
+    SetGameMenuCombo("L+R+RIGHT");
+  }
   initialized_ = true;
   return X_STATUS_SUCCESS;
 }
@@ -293,33 +557,86 @@ void SwitchInputDriver::Poll(size_t index) {
     return;
   }
 
-  const uint64_t held = padGetButtons(&slot.pad);
-  DispatchMenuShortcuts(slot, held);
-  X_INPUT_GAMEPAD gamepad{};
-  uint16_t buttons = 0;
-  const auto& frontales =
-      REXCVAR_GET(input_xbox_layout) ? kFrontalesPorPosicion : kFrontalesPorLetra;
-  for (const ButtonMapping& mapping : frontales) {
-    if (held & mapping.npad) {
-      buttons |= mapping.xinput;
+  uint64_t held = padGetButtons(&slot.pad);
+  HidAnalogStickState left = padGetStickPos(&slot.pad, 0);
+  HidAnalogStickState right = padGetStickPos(&slot.pad, 1);
+  // A single Joy-Con held sideways (input_joycon_sideways): its presses as a two-handed controller's, and its one stick
+  // as the left stick, turned a quarter for the grip. The system is told the hold type when the setting changes.
+  {
+    static std::atomic<int> told{0};  // the system's default: held upright
+    const int want = REXCVAR_GET(input_joycon_sideways) ? 1 : 0;
+    int was = told.load(std::memory_order_relaxed);
+    if (was != want && told.compare_exchange_strong(was, want)) {
+      hidSetNpadJoyHoldType(want ? HidNpadJoyHoldType_Horizontal : HidNpadJoyHoldType_Vertical);
     }
   }
-  for (const ButtonMapping& mapping : kButtonMappings) {
-    if (held & mapping.npad) {
-      buttons |= mapping.xinput;
+  if (index != 0 && REXCVAR_GET(input_joycon_sideways)) {
+    const uint32_t style = padGetStyleSet(&slot.pad);
+    const uint32_t whole = HidNpadStyleTag_NpadJoyDual | HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadHandheld;
+    if (!(style & whole) && (style & HidNpadStyleTag_NpadJoyLeft)) {
+      held = SidewaysLeftJoyCon(held);
+      left = HidAnalogStickState{-left.y, left.x};
+      right = HidAnalogStickState{};
+    } else if (!(style & whole) && (style & HidNpadStyleTag_NpadJoyRight)) {
+      held = SidewaysRightJoyCon(held);
+      left = HidAnalogStickState{right.y, -right.x};
+      right = HidAnalogStickState{};
+    }
+  }
+  DispatchMenuShortcuts(slot, held);
+  // The game menu's buttons (input_menu_combo). While all of them are held, none reaches the game. While its shoulders and
+  // triggers (two or more of its L, R, ZL, ZR) are all held, its other buttons do not either, nor does the shoulder that
+  // completed the pair, until it is let go (one held before it keeps reaching the game).
+  {
+    constexpr uint64_t kHeldFirst = HidNpadButton_L | HidNpadButton_R | HidNpadButton_ZL | HidNpadButton_ZR;
+    const uint64_t combo = g_game_menu_combo.load(std::memory_order_relaxed);
+    if (combo != 0 && (held & combo) == combo) {
+      held &= ~combo;
+    }
+    const uint64_t first = combo & kHeldFirst;
+    const bool pair = std::popcount(first) >= 2 && (held & first) == first;
+    if (pair) {
+      held &= ~(combo & ~first);
+    }
+    slot.combo_hidden &= held;
+    if (pair) {
+      slot.combo_hidden |= first & ~slot.combo_given;
+    }
+    held &= ~slot.combo_hidden;
+    slot.combo_given = held & first;
+  }
+  X_INPUT_GAMEPAD gamepad{};
+  ButtonTable table;  // a copy: the game menu may rebuild the maps meanwhile
+  {
+    std::lock_guard<std::mutex> lock(g_tables_mutex);
+    table = g_tables[index < g_tables.size() ? index : 0][REXCVAR_GET(input_xbox_layout) ? 1 : 0];
+  }
+  uint16_t buttons = 0;
+  for (int i = 0; i < 16; ++i) {
+    if (held & table.buttons[i]) {
+      buttons |= uint16_t(1u << i);
     }
   }
   gamepad.buttons = buttons;
   // ZL and ZR are digital.
-  gamepad.left_trigger = (held & HidNpadButton_ZL) ? 0xFF : 0;
-  gamepad.right_trigger = (held & HidNpadButton_ZR) ? 0xFF : 0;
+  gamepad.left_trigger = (held & table.left_trigger) ? 0xFF : 0;
+  gamepad.right_trigger = (held & table.right_trigger) ? 0xFF : 0;
   // HID reports up as positive Y, like XInput, so no inversion is needed.
-  const HidAnalogStickState left = padGetStickPos(&slot.pad, 0);
-  const HidAnalogStickState right = padGetStickPos(&slot.pad, 1);
-  gamepad.thumb_lx = ClampStickAxis(left.x);
-  gamepad.thumb_ly = ClampStickAxis(left.y);
+  int16_t left_x = ClampStickAxis(left.x);
+  int16_t left_y = ClampStickAxis(left.y);
+  if (const StickResponse response = LeftStickResponse(); !IsIdentity(response)) {
+    left_x = ShapeStickAxis(left_x, response);
+    left_y = ShapeStickAxis(left_y, response);
+  }
+  gamepad.thumb_lx = left_x;
+  gamepad.thumb_ly = left_y;
   gamepad.thumb_rx = ClampStickAxis(right.x);
   gamepad.thumb_ry = ClampStickAxis(right.y);
+  if (REXCVAR_GET(input_right_stick_throttle)) {  // rex/input/right_stick_throttle_rule.h
+    gamepad.right_trigger = ::rex::input::ThrottleTrigger(gamepad.right_trigger, right.x);
+    gamepad.thumb_rx = static_cast<int16_t>(0);
+    gamepad.thumb_ry = static_cast<int16_t>(0);
+  }
   /*
    * With the debug overlay open, L+R and the right stick move it (debug_overlay.cpp,
    * on the UI thread). While L and R are held, the game sees neither those two
@@ -352,9 +669,8 @@ extern "C" void RexSwitchPerfToggleAb(void);
  * together with the D-pad:
  *
  *   L + R + Up    -> debug overlay (counters, statistics)
- *   L + R + Right -> settings
- *   L + R + Down  -> log console
- *   L + R + Left  -> achievements
+ *   L + R + Right -> the game menu (input_menu_combo; it has the settings and the achievements)
+ *   L + R + Down  -> the new version's card (rex_switch_update_combo, the app's)
  *   L + R + ZL    -> GPU A/B test lap (for measuring, not for playing)
  *   L + R + right stick -> moves the debug overlay if it is open
  *                          (its position is saved; see Poll and debug_overlay.cpp)
@@ -370,15 +686,16 @@ void SwitchInputDriver::DispatchMenuShortcuts(Slot& slot, uint64_t held) {
   constexpr uint64_t kModificador = HidNpadButton_L | HidNpadButton_R;
   static const Atajo kAtajos[] = {
       {HidNpadButton_Up, rex::ui::VirtualKey::kF3},
-      {HidNpadButton_Right, rex::ui::VirtualKey::kF4},
-      {HidNpadButton_Down, rex::ui::VirtualKey::kOem3},
-      {HidNpadButton_Left, rex::ui::VirtualKey::kF7},
   };
 
+  // A shortcut whose buttons are all in input_menu_combo is the game menu's alone.
+  const uint64_t combo_menu = g_game_menu_combo.load(std::memory_order_relaxed);
+  const auto del_menu = [combo_menu](uint64_t botones) { return combo_menu != 0 && (botones & ~combo_menu) == 0; };
   const bool modificador = (held & kModificador) == kModificador;
   for (size_t i = 0; i < std::size(kAtajos); ++i) {
     const uint64_t bit = uint64_t(1) << i;
-    const bool ahora = modificador && (held & kAtajos[i].boton) != 0;
+    const bool ahora =
+        modificador && (held & kAtajos[i].boton) != 0 && !del_menu(kModificador | kAtajos[i].boton);
     const bool antes = (slot.menu_shortcuts & bit) != 0;
     if (ahora && !antes) {
       /*
@@ -415,6 +732,42 @@ void SwitchInputDriver::DispatchMenuShortcuts(Slot& slot, uint64_t held) {
   }
   slot.menu_shortcuts = ab_ahora ? (slot.menu_shortcuts | kBitAb)
                                  : (slot.menu_shortcuts & ~kBitAb);
+
+  // L + R + Down: the app's (the new version's card).
+  if (rex_switch_update_combo) {
+    const uint64_t kBitUpdate = uint64_t(1) << 22;
+    const bool now = modificador && (held & HidNpadButton_Down) != 0 && !del_menu(kModificador | HidNpadButton_Down);
+    const bool before = (slot.menu_shortcuts & kBitUpdate) != 0;
+    if (now && !before && !rex::ui::GameInputBlocked()) {
+      rex_switch_update_combo();
+    }
+    slot.menu_shortcuts = now ? (slot.menu_shortcuts | kBitUpdate) : (slot.menu_shortcuts & ~kBitUpdate);
+  }
+
+  // The game menu (blur-nx, 2026-11-18): the application's F8 bind, on the UI thread as the menus above. The menu closes
+  // itself on + and owns every button meanwhile (rex::ui::GameInputBlocked). One dispatch per 500 ms across all slots: the
+  // same press seen on two pads opened and closed it.
+  const uint64_t kBitGameMenu = uint64_t(1) << 10;
+  const bool game_menu_now = combo_menu != 0 && (held & combo_menu) == combo_menu;
+  const bool game_menu_before = (slot.menu_shortcuts & kBitGameMenu) != 0;
+  static std::atomic<int64_t> game_menu_last_ms{INT64_MIN / 2};
+  const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now().time_since_epoch())
+                             .count();
+  int64_t last_ms = game_menu_last_ms.load(std::memory_order_relaxed);
+  if (game_menu_now && !game_menu_before && now_ms - last_ms >= 500 &&
+      game_menu_last_ms.compare_exchange_strong(last_ms, now_ms, std::memory_order_relaxed)) {
+    auto press = [] {
+      rex::ui::KeyEvent keystroke(nullptr, rex::ui::VirtualKey::kF8, 1, false, false, false, false, false);
+      rex::ui::ProcessKeyEvent(keystroke);
+    };
+    rex::ui::Window* const window = ventana_ui_.load(std::memory_order_acquire);
+    if (!window || !window->app_context().CallInUIThread(press)) {
+      press();
+    }
+    REXLOG_INFO("menu shortcut: the game menu (input_menu_combo)");
+  }
+  slot.menu_shortcuts = game_menu_now ? (slot.menu_shortcuts | kBitGameMenu) : (slot.menu_shortcuts & ~kBitGameMenu);
 }
 
 SwitchInputDriver::Slot* SwitchInputDriver::FindSlot(DeviceId id) {
@@ -669,6 +1022,21 @@ X_RESULT SwitchInputDriver::GetDeviceKeystroke(DeviceId id, uint32_t flags,
     }
   }
   return X_ERROR_EMPTY;
+}
+
+// The button maps built again from input_p1_* ... input_p4_* (set them first).
+void RebuildButtonMaps() { BuildButtonTables(); }
+
+// The game menu's buttons from now on (input_menu_combo's form); false (nothing changed) when the text is not two or more
+// known buttons.
+bool SetGameMenuCombo(const std::string& text) {
+  const uint64_t mask = ParseMenuCombo(text);
+  if (mask == 0) {
+    return false;
+  }
+  g_game_menu_combo.store(mask, std::memory_order_relaxed);
+  REXLOG_INFO("game menu buttons: {}", text);
+  return true;
 }
 
 }  // namespace rex::input::nx
