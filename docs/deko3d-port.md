@@ -161,6 +161,21 @@ B620001712A55EB1, reads POSITION5 and POSITION6, inputs Renut's vertex input loc
 stage input location assignment"): to be fixed in XenosRecomp. Later: every container of the game's files (not only
 those one run captured), and the installer page making the package from the player's files.
 
+## Every shader from the game's files (2026-12-24, first part)
+
+The shaders so far are the ones a console captured while playing, so a scene nobody has reached may hold one that is not
+drawn. `tools/find_shaders.cpp` (run by `tools/deko3d_game_shaders.sh` when `assets/game_root_<region>` is there) takes
+the containers out of the files themselves: by their header, in every file, in the JDLZ blocks inside them, and in the image of
+default.xex. It says which of the shaders known so far it did not find. **Tried here** only on made-up files that hide captured
+containers, plain and packed: all found, byte for byte. Which of the game's files hold them, and how many there are, is still to be
+seen on a real copy.
+
+Then, in this order: the inputs of the vertex shaders that have no place yet (POSITION5 and 6 of B620001712A55EB1: which of the
+rows in `shader_common.h` to give up depends on what all the shaders read); the package in the form that carries the shader table
+itself (version 2 of `deko3d_glsl.bin`, which the engine reads already), so the NRO holds nothing of the game; the installer
+page making it from the player's disc; and the variants compiled at the first start behind a progress screen
+(`s4ep2_prepare_shaders_list`).
+
 ## The default renderer goes (2026-12-21)
 
 The player's decision: the deko3d renderer replaces the default (Vulkan/NVK) renderer entirely; there will not be two.

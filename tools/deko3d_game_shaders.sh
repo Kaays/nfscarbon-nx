@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # The deko3d renderer's game shaders, made on the PC from the game's own shader containers (docs/deko3d-port.md).
 #
-#   bash tools/deko3d_game_shaders.sh <folder of shader containers>
+#   REGION=usa bash tools/deko3d_game_shaders.sh                     every shader in the game's files
+#   REGION=usa bash tools/deko3d_game_shaders.sh <shader_capture>    those, and the ones the console captured
+#   FIND_ONLY=1 REGION=usa bash tools/deko3d_game_shaders.sh         only looks for them, changes nothing else
 #
-# The folder holds {vs,ps}_<xxh3>.bin containers: for now the ones the game captured on the console
-# (sdmc:/switch/nfscarbon-nx/shader_capture/); later every
-# container of the game's files. The chain, as nfsmw-nx's:
+# The shader containers ({vs,ps}_<xxh3>.bin) come out of assets/game_root_<region> and assets/guest_image_<region>.bin
+# (tools/codegen.sh writes it) with tools/find_shaders.cpp, into out/shader_containers_<region>/. A shader the last run
+# had and the files do not is said, and the run stops before it replaces anything: give the folder the console captured
+# (sdmc:/switch/nfscarbon-nx/shader_capture/) then, and its shaders are taken as well. Without the game's files, a folder
+# of captures alone works too. The chain, as nfsmw-nx's:
 #   1. XenosRecomp (app/thirdparty/reblue-XenosRecomp, Renut's form) translates each container: the shader table
 #      (shader_cache.cpp) and one SPIR-V per shader;
 #   2. tools/deko3d_shaders.py: SPIRV-Cross to GLSL, tools/deko3d_glsl.py for uam, and uam as a check that each one
@@ -19,15 +23,45 @@
 # Needs: tools/deko3d_tools.sh run once (DXC, SPIRV-Cross, uam), Clang (XenosRecomp's code needs it), zstd and Python 3.
 set -euo pipefail
 
-if [ $# -ne 1 ] || [ ! -d "$1" ]; then
-  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ ! -d "$1" ]; }; then
+  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
   exit 1
 fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IN="$(cd "$1" && pwd)"
+REGION="${REGION:-usa}"
+CAPTURED="${1:+$(cd "$1" && pwd)}"
+GAME="$ROOT/assets/game_root_$REGION"
+IMAGE="$ROOT/assets/guest_image_$REGION.bin"
+IN="$ROOT/out/shader_containers_$REGION"
 TOOLS="$ROOT/out/deko3d_tools"
 OUT="$ROOT/out/deko3d_game_shaders"
 DXC_BIN="$TOOLS/dxc-bin"
+
+rm -rf "$IN"
+if [ -d "$GAME" ]; then
+  echo "== looking for the shaders in assets/game_root_$REGION"
+  [ -f "$IMAGE" ] || echo "note: no assets/guest_image_$REGION.bin (REGION=$REGION bash tools/codegen.sh writes it): the ones inside default.xex are left out"
+  mkdir -p "$ROOT/out"
+  "${CXX_HOST:-c++}" -O2 -std=c++20 -o "$ROOT/out/find_shaders" "$ROOT/tools/find_shaders.cpp"
+  KNOWN=()
+  [ -d "$OUT/glsl_opt" ] && KNOWN=(--known "$OUT/glsl_opt")
+  INPUTS=("$GAME")
+  [ -f "$IMAGE" ] && INPUTS+=("$IMAGE")
+  found=0
+  "$ROOT/out/find_shaders" "$IN" "${KNOWN[@]}" "${INPUTS[@]}" || found=$?
+  [ -z "${FIND_ONLY:-}" ] || exit 0
+  if [ "$found" -eq 1 ]; then
+    exit 1
+  elif [ "$found" -ne 0 ] && [ -z "$CAPTURED" ]; then
+    echo "Not every shader known so far is in the files: run this again with the folder of the console's captures." >&2
+    exit 1
+  fi
+elif [ -z "$CAPTURED" ] || [ -n "${FIND_ONLY:-}" ]; then
+  echo "No assets/game_root_$REGION (README, step 2; REGION picks the edition)" >&2
+  exit 1
+fi
+mkdir -p "$IN"
+[ -z "$CAPTURED" ] || cp "$CAPTURED"/[vp]s_*.bin "$IN/"
 
 for f in "$DXC_BIN/lib/x64/libdxcompiler.so" "$TOOLS/spirv-cross-build/spirv-cross" "$TOOLS/uam-build/uam"; do
   [ -e "$f" ] || { echo "No $f: run tools/deko3d_tools.sh first" >&2; exit 1; }
