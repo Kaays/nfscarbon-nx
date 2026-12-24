@@ -189,7 +189,13 @@ without them.
   average; for 60 of them a draw waited, 16.6 s in all. The longest frames: 1.6 s at the start, 2.1 s two minutes in, 1.6 s in a
   race, 3.9 s later. The package with the shader table in it worked: 84 shaders, none missing.
 
-Left: the installer page making the package from the player's disc; the other editions' shaders (are they the same ones?).
+- **All nine editions have the same 84 shaders** (the player's run of `FIND_ONLY=1` on the eight others, 2026-12-24): in each, 81
+  in `ZZDATA0.BIN` and 3 in the image, 84 in all, and all 84 of collector_usa's among them. They are compared by the XXH3 of the
+  container, which is also what the renderer looks a shader up by. So one `pipeline_seed.bin` serves every edition, a
+  `deko3d_glsl.bin` made from one works with the others, and what the renderer does for one shader by its hash holds in all.
+  Read from the files: no other edition has been played with this renderer yet.
+
+Left: the installer page making the package from the player's disc.
 
 ## The default renderer goes (2026-12-21)
 
