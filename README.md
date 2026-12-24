@@ -8,10 +8,27 @@
 <p align=center>
   <a href="https://kaays.github.io/nfscarbon-nx/"><img src="https://img.shields.io/badge/INSTALL-kaays.github.io%2Fnfscarbon--nx-f29b1d?style=for-the-badge" alt="Install: kaays.github.io/nfscarbon-nx"></a>
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Kaays/nfscarbon-nx?style=for-the-badge&label=latest" alt="Latest release"></a>
+  <a href="#v200-coming-soon"><img src="https://img.shields.io/badge/v2.0.0-COMING%20SOON-d7263d?style=for-the-badge" alt="v2.0.0: coming soon"></a>
 </p>
 
+<h2 align=center id="v200-coming-soon">🚧 v2.0.0 is coming soon 🚧</h2>
+
+> [!WARNING]
+> **v2.0.0 is not out yet.** The version you can download and install today is **v1.1.0**.
+> This page already describes v2.0.0, which is still being made and tested: what is marked **v2.0.0, coming soon** below is
+> **not in v1.1.0**. For v1.1.0's speed and settings see
+> [its own README](https://github.com/Kaays/nfscarbon-nx/blob/v1.1.0/README.md).
+
+| | v1.1.0: **download now** | v2.0.0: **coming soon** |
+|---|---|---|
+| Renderer | Vulkan (Mesa NVK) | new, on deko3d, the Switch's own graphics API |
+| Race Wars at stock clocks, handheld | 19-28 FPS at 540p | about 30 FPS at 720p |
+| Settings | in the game's Options menu | a menu of its own over the game, in 13 languages |
+| Updates | by hand or from the installer page | also from the console |
+| Editions | all nine | all nine are planned; played on the Collector's Edition (USA) so far |
+
 > [!TIP]
-> **Install in three steps, no RAR and no folders to copy by hand:**
+> **Install v1.1.0 in three steps, no RAR and no folders to copy by hand:**
 > 1. Open **[kaays.github.io/nfscarbon-nx](https://kaays.github.io/nfscarbon-nx/)** in Chrome, Edge or Firefox on a PC.
 > 2. Choose your disc image (`.iso`) or extracted disc folder and press **Full package**: the page finds your
 >    edition and saves a ready `nfscarbon-nx.zip` (program, settings, shader pack and your game, all in place).
@@ -26,24 +43,23 @@ An **unofficial, work-in-progress** native Nintendo Switch port of the Xbox 360 
 
 It is not an emulator. The PowerPC code of the game's `default.xex` is statically recompiled to C++ with
 [ReXGlue](https://github.com/rexglue/rexglue-sdk), compiled for the Switch with devkitA64, and the game is drawn by a
-native renderer on **deko3d**, the Switch's own graphics API.
+native renderer: Vulkan in v1.1.0, **deko3d**, the Switch's own graphics API, from v2.0.0.
 
 > [!IMPORTANT]
-> **Playable, and now at the console's own speed.** The game boots, the menus, career, cutscenes and races all work, with
-> sound and videos. With the new renderer races run at **30 FPS in 720p at the Switch's stock clocks**, with no overclock
-> (see [Performance](#performance)).
+> **Playable.** The game boots, the menus, career, cutscenes and races all work, with sound and videos.
 >
-> **The renderer has changed.** Up to v1.1.0 the game was drawn with Vulkan on Mesa's NVK driver. The renderer in this
-> source tree works one level higher: it takes the game's Direct3D calls themselves and draws them with deko3d. The old
-> renderer and the Mesa driver are gone from the source. It will come out as **v2.0.0**; until then the
-> [releases](../../releases) and the installer page hand out **v1.1.0**, whose speed, settings and build steps are in
-> [its own README](https://github.com/Kaays/nfscarbon-nx/blob/v1.1.0/README.md).
+> **The renderer changes with v2.0.0.** Up to v1.1.0 the game is drawn with Vulkan on Mesa's NVK driver. The new renderer
+> works one level higher: it takes the game's Direct3D calls themselves and draws them with deko3d. The source in this
+> repository is already v2.0.0's, and the old renderer and the Mesa driver are gone from it.
 >
 > Editions: **USA**, **Europe**, **Europe (Nordic)**, **France**, **Italy**, **Germany**, **Spain** and both
-> **Collector's Editions** (see [Edition](#edition)). The new renderer has been played on the Collector's Edition (USA) so
-> far; the others follow before v2.0.0.
+> **Collector's Editions** (see [Edition](#edition)).
 
 ## Performance
+
+> [!WARNING]
+> **v2.0.0, coming soon.** These are measurements of a version still being made, not of the v1.1.0 you can download (its speed
+> is the first column of the first table).
 
 The new renderer at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz), handheld, **1280x720**,
 in Race Wars, the heaviest races of the game. The frame rate is capped at 30
@@ -94,6 +110,8 @@ two minutes:
 - **Sound** is clean in races at stock clocks. A few short gaps are left while a race loads.
 
 ### Known issues
+
+Of v2.0.0, as it is now:
 
 - **The first start compiles the game's shaders on the console**, behind a window that shows how far it is. The results are
   kept on the SD card, so it happens once. What a scene needs beyond that list is still compiled while playing, once.
@@ -150,6 +168,10 @@ list them (`nfscarbon_achievement_names = false` turns it off). To keep several 
 each with its NRO, toml and `game_root/`) and one forwarder each.
 
 ## Build from source
+
+> [!WARNING]
+> **This builds v2.0.0 as it is today: unfinished, and tried on one edition so far.** To build the released version, check out the tag
+> [`v1.1.0`](https://github.com/Kaays/nfscarbon-nx/tree/v1.1.0) and follow the README there.
 
 For working on the port (adding a disc, debugging, what is still open), see [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
@@ -225,7 +247,7 @@ Measured with the same build at stock clocks and 720p (2026-12-23):
 
 The game's threads use every core the process is given. What gives the process core 3 is the launcher
 (the forwarder's NPDM), so this needs a HOME Menu forwarder, not title takeover. The forwarder needs a **39-bit address
-space**. If it was made with three cores, **4-core mode** in the [game menu](#the-game-menu) gives it the fourth from its
+space**. If it was made with three cores, **4-core mode** in the [game menu](#the-game-menu) (v2.0.0, coming soon) gives it the fourth from its
 next start (it writes the forwarder's `main.npdm` in `atmosphere/contents`, and takes it away again when turned off; not
 tried on the console yet). Or make the forwarder with four:
 
@@ -242,6 +264,11 @@ at `sdmc:/atmosphere/contents/<forwarder title id>/exefs/main.npdm`.
 Core 3 is shared with the system (HOME menu, overlays, background services): not tested in long sessions.
 
 ## Settings
+
+> [!WARNING]
+> **v2.0.0, coming soon.** The game menu, the update from the console and several of the settings below are not in v1.1.0, whose
+> settings are in the game's own Options menu and in
+> [its README](https://github.com/Kaays/nfscarbon-nx/blob/v1.1.0/README.md).
 
 ### The game menu
 
