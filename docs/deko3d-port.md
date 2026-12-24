@@ -186,7 +186,7 @@ without them.
   console yet.**
 - **What it is for, measured** (the player, 2026-12-24, cd0eb0e): the first start on an emptied SD card, without a list and so
   without the window (the basic variants were not prepared then): 254 variants compiled in 48 minutes of play, 386 ms each on
-  average; for 60 of them a draw waited, 16.6 s in all. The longest frames: 1.6 s at the start, 2.1 s at the first canyon, 1.6 s in a
+  average; for 60 of them a draw waited, 16.6 s in all. The longest frames: 1.6 s at the start, 2.1 s two minutes in, 1.6 s in a
   race, 3.9 s later. The package with the shader table in it worked: 84 shaders, none missing.
 
 Left: the installer page making the package from the player's disc; the other editions' shaders (are they the same ones?).
