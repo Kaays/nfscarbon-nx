@@ -186,6 +186,8 @@ const char* GameMenuText(int id);
 // The Settings tab's rows as the menu makes them in a language row (game hook included), for a check without the UI.
 std::vector<GameMenuDialog::Setting> GameMenuSettingsRows(int language_row, const std::string& file);
 // The value the menu shows for a row's key now (as the row's choices' raw values are written).
+// Every row's key and the value in use, on one line, for the log (a * setting: the one read at the start).
+std::string GameMenuInUse();
 std::string GameMenuCurrentRaw(const GameMenuDialog::Setting& s);
 
 }  // namespace blur

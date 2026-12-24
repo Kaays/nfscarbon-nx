@@ -114,6 +114,7 @@ class NfsCarbonApp : public rex::ReXApp {
             if (window()) window()->RequestClose();
           });
         }));
+    REXLOG_INFO("[settings] in use: {}", blur::GameMenuInUse());
   }
 
   void OnPostSetup() override {

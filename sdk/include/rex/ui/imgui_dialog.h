@@ -29,7 +29,7 @@ namespace ui {
 void SetGameInputBlocked(bool blocked);
 bool GameInputBlocked();
 // Port 524 (lp3-nx, 2026-11-25): the blocking menu says it was drawn (each OnDraw). The block holds only while that was
-// within ui_menu_input_block_ms (500): a menu left open but not drawn (its UI thread stuck) no longer keeps every pad
+// within ui_menu_input_block_ms (2000): a menu left open but not drawn (its UI thread stuck) no longer keeps every pad
 // from the game unseen. Until a menu has called it once, the block holds as before (a port's own menu that does not
 // call it keeps its controllers). Any thread.
 void NoteGameInputBlockDrawn();

@@ -696,6 +696,16 @@ std::vector<GameMenuDialog::Setting> GameMenuSettingsRows(int language_row, cons
   g_lang = saved;
   return rows;
 }
+std::string GameMenuInUse() {
+  std::string line;
+  std::vector<GameMenuDialog::Setting> rows = MakeSettings("nfscarbon.toml");
+  if (g_picture_rows)
+    g_picture_rows(rows, g_lang);
+  for (const GameMenuDialog::Setting& s : rows)
+    if (!s.key.empty() && s.key[0] != '#')
+      line += (line.empty() ? "" : ", ") + s.key + " = " + CurrentRaw(s);
+  return line;
+}
 std::string GameMenuCurrentRaw(const GameMenuDialog::Setting& s) { return CurrentRaw(s); }
 
 // ---- Fonts ----------------------------------------------------------------------------------------------------------
@@ -878,6 +888,7 @@ void GameMenuDialog::BeginClose() {
   state_ = State::kClosing;
   g_renut_game_menu_open.store(false, std::memory_order_relaxed);
   REXLOG_INFO("game menu: closed");
+  REXLOG_INFO("[settings] in use: {}", GameMenuInUse());
 }
 
 int GameMenuDialog::UiLanguage() const { return LanguageRowNow(); }
@@ -1042,6 +1053,7 @@ void GameMenuDialog::Apply(Setting& s) {
   if (s.restart || s.value < 0)
     return;  // read at start: written for the next one
   const Choice& c = s.choices[size_t(s.value)];
+  REXLOG_INFO("game menu: in use now: {} = {}", s.key, c.raw.empty() ? "default" : c.raw);
   if (s.key == "menu_language") {  // its characters in the atlas, then its texts (OnDraw)
     rex::cvar::SetFlagByName(s.key, c.raw);
     imgui_drawer()->RequestFontRebuild();
@@ -1097,7 +1109,11 @@ void GameMenuDialog::Save() {
   if (edits.empty())
     return;
   const bool ok = UpdateConfigFile(config_path_, edits);
-  REXLOG_INFO("game menu: {} setting(s) written to {}{}", edits.size(), config_path_.string(), ok ? "" : ": FAILED");
+  std::string changed;
+  for (const FileEdit& e : edits)
+    changed += (changed.empty() ? "" : ", ") + e.key + " = " + (e.remove ? "default" : e.toml);
+  REXLOG_INFO("game menu: {} setting(s) written to {}{}: {}", edits.size(), config_path_.string(),
+              ok ? "" : ": FAILED", changed);
   if (g_game_saved)  // the four-core option's file at once, so the next start has the cores it says
     for (const FileEdit& e : edits)
       g_game_saved(e.key, e.toml);
@@ -1513,7 +1529,7 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
     if (pending) {
       const char* tag = Tr(F_NEXT);
       const ImVec2 tsz = TextSize(tag);
-      const float tx = std::min(vx + vs.x + font * 0.6f, p.x + width - tsz.x - pad);
+      const float tx = std::min(vx + vs.x + font * 0.6f, p.x + width - tsz.x - pad - arrow_w);
       dl->AddText(g_text_font, g_text_size, ImVec2(tx, ty + (font - g_text_size) * 0.7f), U32(kPending, 0.85f), tag);
     }
   }

@@ -24,7 +24,7 @@
 #include <cstdint>
 
 // Port 524 (lp3-nx, 2026-11-25, its test 13's lost input): imgui_dialog.h NoteGameInputBlockDrawn.
-REXCVAR_DEFINE_INT32(ui_menu_input_block_ms, 500, "UI",
+REXCVAR_DEFINE_INT32(ui_menu_input_block_ms, 2000, "UI",
                      "A full-screen menu that blocks the game's controllers (the game menu) blocks them only while it "
                      "was drawn in the last this many milliseconds: a menu open but not drawn (its UI thread busy for a "
                      "minute, lp3-nx's test 13) kept every pad from the game, unseen. 0: the block holds while the menu "

@@ -116,7 +116,7 @@ void SettingsRows(std::vector<Row>& rows, int language_row, const std::string&) 
     rows.insert(at == rows.end() ? at : at + 1, std::move(row));
   };
   Row clock = MakeRow(kGpuClock[l], "nfscarbon_switch_gpu_mhz", kGpuClockHelp[l],
-                      {Number("460 MHz", "460"), Number(blur::GameMenuText(blur::C_SYSTEM), "0")}, 0);
+                      {Number("460 MHz", "460"), Number(std::string(blur::GameMenuText(blur::C_SYSTEM)) + " (307 MHz)", "0")}, 0);
   clock.restart = true;
   after("four_core_mode", std::move(clock));
   after("nfscarbon_switch_gpu_mhz", MakeRow(kFlash[l], "nfscarbon_headlight_hold", kFlashHelp[l], OnOff(), 0));
