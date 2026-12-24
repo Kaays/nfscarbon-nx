@@ -59,7 +59,35 @@ in Race Wars, the heaviest races of the game. The frame rate is capped at 30
 > Averages of two sessions of 14 and 5 minutes (2026-12-23) on the Collector's Edition (USA), with four CPU cores
 > ([how](#the-fourth-cpu-core-recommended)) and a [PGO build](#faster-build-with-pgo-recommended). "Race starts" are the
 > moments with over 3,400 draws a frame; the lowest ten seconds of the last session were at 29.1. The v1.1.0 column is the
-> Collector's Edition (Europe), at a lower resolution. Higher clocks have not been measured with the new renderer yet.
+> Collector's Edition (Europe), at a lower resolution.
+
+### With the cap at 60, from stock to the highest clocks
+
+`carbon_gpu_fps_cap = 60`, still 1280x720 in handheld mode. The same crowded race every time (up to 4,000 draws a frame), its first
+two minutes:
+
+| CPU / GPU / RAM (MHz) | Average | First 10 s, the whole pack | Slowest 1 % of frames |
+|---|---|---|---|
+| 1020 / 307 / 1331, the console's own GPU clock | 27 FPS | 28 FPS | 16 FPS |
+| **1020 / 460 / 1331, the port's default** | **34 FPS** | **28 FPS** | 20 FPS |
+| 1326 / 460 / 1331 | 36 FPS | 34 FPS | 20 FPS |
+| 1581 / 691 / 1331 | 40 FPS | 37 FPS | 22 FPS |
+| 1581 / 691 / 1600 | 45 FPS | 38 FPS | 26 FPS |
+| 1785 / 921 / 1600 | 49 FPS | 42 FPS | 28 FPS |
+| 1887 / 921 / 1866 | 53 FPS | 47 FPS | 30 FPS |
+| 1963 / 998 / 1996 | 57 FPS | 50 FPS | 35 FPS |
+| 2397 / 1152 / 2366 | 59 FPS | 56 FPS | 45 FPS |
+
+- **The GPU's clock at stock matters**: at 307 MHz the race is under 30 FPS. The port asks the system for 460 MHz by itself
+  (`nfscarbon_switch_gpu_mhz`); "System" in the menu leaves the clock alone.
+- **The memory clock gives the most** once the CPU and the GPU are raised: 1331 → 1600 MHz alone is 40 → 45 FPS.
+- **Race starts follow the CPU**: 1020 → 1326 MHz alone takes them from 28 to 34 FPS.
+
+> [!NOTE]
+> One race at each step, 30 steps in one session of 81 minutes (2026-12-24), Collector's Edition (USA), four cores, PGO build,
+> FXAA on, motion blur off; 1-2 FPS between two rows can be chance. All 30 steps are in
+> [docs/measurements.md](docs/measurements.md#the-deko3d-renderer-30-clock-steps-with-the-cap-at-60-2026-12-24). Clocks
+> above the Switch's own are at your own risk.
 
 - **Race starts are CPU-bound**: the game's own frame preparation runs on one core and takes 31-33 ms of a 33.3 ms frame
   there. This is what the last dips under 30 are.

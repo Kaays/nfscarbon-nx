@@ -2,10 +2,11 @@
 
 **The way to v2.0.0 (the player, 2026-12-23)**: the race speed is at a playable level. In this order:
 
-1. ~~a little more speed, if there is some to be had~~ done: 30 fps at stock clocks and 720p, 29-30 at crowded starts;
+1. ~~a little more speed, if there is some to be had~~ done: 30 fps at stock clocks and 720p, 29-30 at crowded starts
+   (every clock step up to 2397 / 1152 / 2366 MHz, with the cap at 60: [measurements.md](measurements.md));
 2. ~~the one bug left, a random car's headlight flash~~ solved (docs/deko3d-port.md, "Before the new renderer becomes the
    default");
-3. Most Wanted's menu (11): **in the source since 2026-12-24**, to be tried on the console: L + R + Right opens it, L + R +
+3. Most Wanted's menu (11): **in the source since 2026-12-24** and runs on the console: L + R + Right opens it, L + R +
    Down updates the NRO from the console when there is a new version, and its 4-core mode;
 4. the other editions (8);
 5. v2.0.0, as the big update, with a ready forwarder: an .nsp exported from Sphaira (1.1.4 or later) with 4 CPU cores and a

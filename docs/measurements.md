@@ -409,7 +409,7 @@ three Race Wars events each time. Average fps by draws a frame, from the rendere
 | under 2,900 | 29.3 | 30.0 | 30.0 | 30.0 |
 
 The lowest 10 s of a race in the last run: 29.1. Sound: 5 blocks without data in that run, none while racing. What each step
-changed is in [deko3d-port.md](deko3d-port.md). Other clocks: not measured yet. The README's table is made from this one.
+changed is in [deko3d-port.md](deko3d-port.md). Other clocks: the next section. The README's first table is made from this one.
 
 **Three cores against four** (the same evening, 78cb34c or later: the first build without Mesa; the same clocks and settings).
 Four cores: one race, 2 minutes. Three: two races, 4 minutes.
@@ -425,3 +425,59 @@ Four cores: one race, 2 minutes. Three: two races, 4 minutes.
 | cores 1 and 2 idle at the starts | 0-1 % | 2-3 % (and 10 % of core 3) |
 
 With three cores the mixer waits for the audio server's packet about 600 times in 10 s, 2.4 ms each; with four, 37 at most.
+
+## The deko3d renderer, 30 clock steps with the cap at 60 (2026-12-24)
+
+collector_usa (7760b99), handheld, 1280x720, four cores, PGO, `carbon_gpu_fps_cap = 60`, FXAA, motion blur off, dynamic resolution off,
+the other settings at their defaults. One session of 81 minutes: the same crowded race started 30 times, with one clock raised
+between two races (`nfscarbon_switch_gpu_mhz = 0`, the clocks set with an overclock tool). `rex_perfil.log` read each step's clocks in
+every one of its 10 s samples while racing (one sample in 12 had the next step's in the 1581 / 691.2 / 1600 race).
+
+| CPU / GPU / RAM MHz | average fps | first 10 s | lowest 10 s | 1 % low | frames over 33.3 ms | render thread ms | GPU ms | draws | SoC max |
+|---|---|---|---|---|---|---|---|---|---|
+| 1020 / 307.2 / 1331 | 27.1 | 28.4 | 23.9 | 15.6 | 78 % | 26.3 | 36.5 | 3147 | 38 C |
+| 1020 / 384 / 1331 | 32.3 | 28.4 | 27.4 | 17.0 | 22 % | 23.5 | 30.3 | 2748 | 39 C |
+| 1020 / 460.8 / 1331 | 33.7 | 28.5 | 27.6 | 19.9 | 20 % | 24.9 | 28.0 | 2791 | 40 C |
+| 1122 / 460.8 / 1331 | 34.9 | 30.6 | 29.4 | 19.9 | 12 % | 23.4 | 27.8 | 2770 | 41 C |
+| 1224 / 460.8 / 1331 | 35.6 | 32.6 | 31.5 | 19.1 | 7.5 % | 21.7 | 27.8 | 2737 | 41 C |
+| 1326 / 460.8 / 1331 | 35.8 | 33.9 | 32.6 | 19.7 | 6.1 % | 21.3 | 27.8 | 2844 | 42 C |
+| 1326 / 537.6 / 1331 | 37.5 | 34.8 | 32.9 | 21.5 | 4.2 % | 22.0 | 26.0 | 2794 | 42 C |
+| 1428 / 537.6 / 1331 | 38.1 | 35.1 | 34.2 | 22.3 | 2.7 % | 19.8 | 26.1 | 2700 | 43 C |
+| 1428 / 614.4 / 1331 | 38.6 | 34.9 | 34.0 | 22.5 | 2.4 % | 20.9 | 25.1 | 2875 | 43 C |
+| 1581 / 614.4 / 1331 | 39.3 | 37.2 | 35.5 | 21.7 | 1.6 % | 20.5 | 25.2 | 2827 | 44 C |
+| 1581 / 691.2 / 1331 | 40.4 | 37.2 | 35.4 | 22.3 | 1.2 % | 19.6 | 24.4 | 2736 | 45 C |
+| 1581 / 691.2 / 1600 | 45.5 | 38.4 | 38.0 | 26.1 | 0.5 % | 18.5 | 21.5 | 2692 | 45 C |
+| 1683 / 691.2 / 1600 | 45.6 | 41.4 | 39.4 | 24.9 | 0.6 % | 18.4 | 21.6 | 2783 | 45 C |
+| 1683 / 768 / 1600 | 47.9 | 42.3 | 40.9 | 27.1 | 0.5 % | 17.2 | 20.5 | 2574 | 45 C |
+| 1683 / 844.8 / 1600 | 47.6 | 40.9 | 40.1 | 27.4 | 0.5 % | 17.4 | 20.0 | 2683 | 45 C |
+| 1785 / 844.8 / 1600 | 48.9 | 42.3 | 41.3 | 28.1 | 0.4 % | 17.1 | 20.0 | 2609 | 45 C |
+| 1785 / 921.6 / 1600 | 49.3 | 42.5 | 41.4 | 28.0 | 0.4 % | 17.3 | 19.7 | 2575 | 46 C |
+| 1887 / 921.6 / 1600 | 49.6 | 43.9 | 41.8 | 28.1 | 0.5 % | 16.4 | 19.6 | 2659 | 46 C |
+| 1887 / 921.6 / 1866 | 52.9 | 47.1 | 45.1 | 30.3 | 0.4 % | 16.6 | 18.1 | 2727 | 47 C |
+| 1887 / 998.4 / 1866 | 54.5 | 46.1 | 44.9 | 32.3 | 0.3 % | 15.0 | 17.2 | 2558 | 48 C |
+| 1963.5 / 998.4 / 1866 | 54.6 | 45.9 | 45.0 | 31.5 | 0.3 % | 15.5 | 17.4 | 2602 | 48 C |
+| 1963.5 / 998.4 / 1996 | 56.6 | 50.1 | 48.9 | 35.1 | 0.2 % | 15.0 | 16.7 | 2603 | 48 C |
+| 1963.5 / 1075.2 / 1996 | 55.4 | 47.9 | 47.3 | 34.1 | 0.2 % | 14.9 | 16.3 | 2699 | 49 C |
+| 2091 / 1075.2 / 1996 | 58.0 | 49.9 | 49.9 | 39.3 | 0.1 % | 13.2 | 16.1 | 2488 | 50 C |
+| 2193 / 1075.2 / 1996 | 56.1 | 50.6 | 49.2 | 35.4 | 0.2 % | 14.7 | 16.5 | 2724 | 50 C |
+| 2193 / 1075.2 / 2133 | 57.5 | 51.8 | 51.1 | 36.1 | 0.2 % | 15.1 | 15.9 | 2805 | 51 C |
+| 2193 / 1152 / 2133 | 57.3 | 51.4 | 49.9 | 37.5 | 0.1 % | 14.8 | 15.7 | 2851 | 53 C |
+| 2295 / 1152 / 2133 | 57.6 | 53.7 | 51.7 | 37.4 | 0.1 % | 14.5 | 15.4 | 2759 | 54 C |
+| 2397 / 1152 / 2133 | 57.9 | 54.3 | 53.2 | 38.6 | 0.1 % | 14.4 | 15.6 | 2851 | 56 C |
+| 2397 / 1152 / 2366 | 59.0 | 56.2 | 54.4 | 44.9 | 0.0 % | 13.3 | 14.5 | 2724 | 57 C |
+
+How it was taken: a race runs from its first 2 s report with over 3,300 draws a frame to the one that falls under 1,100, and only
+its first 118 s count, the shortest race's length. Average, first and lowest 10 s come from the renderer's 2 s reports (`hooks in 2 s`,
+swaps); the 1 % low and the frames over 33.3 ms from the frame time bins of the 10 s reports inside that window. The profiler's
+clock runs 18 s short over the session and was scaled to the log's.
+
+- In the first race the game menu was open about 25 s in, where motion blur was turned off.
+- One race a step: 2091 MHz came out above 2193 MHz (58.0 against 56.1) with 9 % fewer draws a frame in that race, so
+  1-2 fps between two rows is within the noise.
+- **RAM alone**: 1331 → 1600 +5.1 fps (GPU 24.4 → 21.5 ms), 1600 → 1866 +3.3, 1866 → 1996 +2.0, 1996 → 2133 +1.4,
+  2133 → 2366 +1.1 (into the cap). At RAM 1331, GPU 460.8 → 691.2 MHz (+50 %) takes only 13 % off the GPU's time: there it waits
+  for the memory. The first renderer's note above (GPU time follows the GPU clock, not the memory's) does not hold for this one.
+- **CPU alone**, 1020 → 1326 at GPU 460.8: +2.1 fps on average, +5.4 in the first 10 s.
+- **GPU alone**, 307.2 → 384 → 460.8 at CPU 1020: 27.1 → 32.3 → 33.7; the first 10 s stay at 28.4, which is the CPU's limit.
+- For the cap at 30: frames over 33.3 ms are 20 % at 1020 / 460.8 / 1331, 6 % at CPU 1326, under 1 % from RAM 1600.
+- The SoC reached 57 C at the most (the last step).
