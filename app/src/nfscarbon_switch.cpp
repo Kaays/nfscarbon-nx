@@ -33,8 +33,14 @@ REXCVAR_DEFINE_BOOL(nfscarbon_switch_saltynx, true, "Carbon",
 REXCVAR_DEFINE_BOOL(nfscarbon_switch_reverse_clocks, false, "Carbon",
                     "Switch: let the clocks follow Reverse-NX when it fakes docked/handheld");
 
+REXCVAR_DEFINE_BOOL(nfscarbon_log_clocks, false, "Carbon",
+                    "Switch: the CPU, GPU and memory clocks in rex_perfil.log with a clock sysmodule (sys-clk, Horizon OC) "
+                    "too. The console's clock service takes few connections: with one too many it takes the console down, so "
+                    "with such a module they are read only when asked for, for a measurement");
+
 extern "C" uint32_t __nx_nv_transfermem_size;  // libnx, weak, 8 MB by default
 extern "C" void RexSwitchPerfResolution(unsigned width, unsigned height);
+extern "C" void RexSwitchPerfRelojesSiempre(int always);
 extern "C" void RexSwitchSaltyNxHabilitar(int enabled);
 extern "C" void RexSwitchRelojesReverseHabilitar(int enabled);
 extern "C" void RexSwitchApmPedirGpuMhz(int mhz);
@@ -51,6 +57,7 @@ void ApplySwitchSystemSettings() {
     __nx_nv_transfermem_size = uint32_t(nvmap_mb) << 20;
     REXLOG_INFO("[switch] nvdrv transfer memory {} MB -> {} MB", before >> 20, nvmap_mb);
   }
+  RexSwitchPerfRelojesSiempre(REXCVAR_GET(nfscarbon_log_clocks) ? 1 : 0);
   RexSwitchSaltyNxHabilitar(REXCVAR_GET(nfscarbon_switch_saltynx) ? 1 : 0);
   RexSwitchRelojesReverseHabilitar(REXCVAR_GET(nfscarbon_switch_reverse_clocks) ? 1 : 0);
   RexSwitchApmPedirGpuMhz(REXCVAR_GET(nfscarbon_switch_gpu_mhz));

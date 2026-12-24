@@ -50,6 +50,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 /* This object is compiled separately (rexglue_switch_startup) and has no fmt: warnings go to stderr. */
 
@@ -397,6 +398,24 @@ void SeguirModo(bool sobremesa_efectivo, bool sobremesa_real) {
   }
 }
 
+/*
+ * nfscarbon-nx (2026-12-24): whether a clock sysmodule (sys-clk, Horizon OC) runs. Such a module keeps sessions of the
+ * console's clock service (pcv) open, and that service has few: with one too many it does not refuse, it aborts
+ * (2011-0102, OutOfSessionMemory) and takes the whole console with it. So with one of these the port asks pcv nothing.
+ */
+bool HayModuloDeRelojes() {
+  static const bool hay = [] {
+    if (R_FAILED(smInitialize())) return false;
+    bool alguno = false;
+    for (const char* nombre : {"sys:clk", "hoc:clk", "hocclk", "sysclk", "clk:sys", "sys:oc"}) {
+      alguno = alguno || HayServicio(nombre);
+    }
+    smExit();
+    return alguno;
+  }();
+  return hay;
+}
+
 void Habilitar(bool habilitado) {
   g_habilitado.store(habilitado ? 1 : 0, std::memory_order_relaxed);
   if (!habilitado && g_aplicado) {
@@ -405,6 +424,8 @@ void Habilitar(bool habilitado) {
 }
 
 }  // namespace rex::ui::switch_sysclk
+
+extern "C" bool RexSwitchHayModuloDeRelojes(void) { return rex::ui::switch_sysclk::HayModuloDeRelojes(); }
 
 extern "C" void RexSwitchRelojesReverseHabilitar(int habilitado) {
   rex::ui::switch_sysclk::Habilitar(habilitado != 0);

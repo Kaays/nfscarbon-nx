@@ -190,6 +190,8 @@ void StopPipelinePrebuild();
 // empty, or was made with other shaders or another list (shaders_ready.txt beside the NRO says for which), every listed
 // pipeline is built at once, whatever shaders the game has made, and the game waits for them in
 // WaitForPreparedPipelines (its thread, in Direct3D_CreateDevice, before its first frame) behind a window that shows this.
+// Before them the generic variant of every shader of the package, listed or not: the one a draw stops the game for when it
+// meets a shader for the first time (0.1 to 1.5 s each on the console), so a start without any list prepares those.
 struct PrepareProgress {
   std::atomic<bool> active{false};
   std::atomic<u32> done{0}, total{0};

@@ -57,6 +57,7 @@ extern "C" {
 extern char _start;  /* a variable in every file: one LTO link refuses a function and a variable of one name */
 /* rexglue log folder, ending in '/' (switch_crash_hooks.c). */
 const char* RexSwitchLogDir(void);
+bool RexSwitchHayModuloDeRelojes(void); /* switch_sysclk.cpp */
 /*
  * From the guest memory core (guest_memory_switch.cpp): how much backing is
  * committed and how much is mapped in total, counting the 360 mirrors.
@@ -86,6 +87,7 @@ void __real_svcSleepThread(s64 nano);
 namespace {
 
 constexpr size_t kMaxThreads = 160;
+std::atomic<bool> g_relojes_siempre{false}; /* the clocks in the report with a clock sysmodule too (nfscarbon-nx) */
 constexpr u64 kSampleIntervalNs = 1000000ULL;  // 1 ms
 constexpr u64 kSegundoNs = 1000000000ULL;      // tick for the console overlays
 
@@ -239,6 +241,8 @@ constexpr size_t kModeCount = sizeof(kModes) / sizeof(kModes[0]);
  */
 std::atomic<bool> g_ab_activas{false};
 std::atomic<u32> g_skip_mask{0};
+
+extern "C" void RexSwitchPerfRelojesSiempre(int siempre) { g_relojes_siempre.store(siempre != 0); }
 
 extern "C" void RexSwitchPerfToggleAb(void) {
   const bool nuevo = !g_ab_activas.load(std::memory_order_relaxed);
@@ -579,30 +583,29 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
   // session ran overclocked and with which CPU limit it was measured: performance tests run without
   // overclock.
   {
-    static bool iniciado = false;
-    static bool hay_clkrst = false;
-    static ClkrstSession sesiones[3]{};
     static u64 mascara_nucleos = 0;
-    if (!iniciado) {
-      iniciado = true;
-      if (R_FAILED(svcGetInfo(&mascara_nucleos, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) {
-        mascara_nucleos = 0;
-      }
-      if (R_SUCCEEDED(clkrstInitialize())) {
-        static const PcvModuleId modulos[3] = {PcvModuleId_CpuBus, PcvModuleId_GPU, PcvModuleId_EMC};
-        hay_clkrst = true;
-        for (unsigned i = 0; i < 3; ++i) {
-          if (R_FAILED(clkrstOpenSession(&sesiones[i], modulos[i], 3))) {
-            hay_clkrst = false;
-          }
-        }
-      }
+    if (!mascara_nucleos && R_FAILED(svcGetInfo(&mascara_nucleos, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) {
+      mascara_nucleos = 0;
     }
+    // nfscarbon-nx (2026-12-24): no session is kept, and with a clock sysmodule none is opened (HayModuloDeRelojes): this
+    // used to hold the service and three sessions all the time, and on a console with Horizon OC the clock service ran out of
+    // them after an hour and took the console down. nfscarbon_log_clocks = true reads them there too, for a measurement.
+    const bool modulo = RexSwitchHayModuloDeRelojes();
+    bool hay_clkrst = false;
     u32 hz[3] = {0, 0, 0};
-    if (hay_clkrst) {
+    if ((!modulo || g_relojes_siempre.load(std::memory_order_relaxed)) && R_SUCCEEDED(clkrstInitialize())) {
+      static const PcvModuleId modulos[3] = {PcvModuleId_CpuBus, PcvModuleId_GPU, PcvModuleId_EMC};
+      hay_clkrst = true;
       for (unsigned i = 0; i < 3; ++i) {
-        clkrstGetClockRate(&sesiones[i], &hz[i]);
+        ClkrstSession sesion{};
+        if (R_FAILED(clkrstOpenSession(&sesion, modulos[i], 3))) {
+          hay_clkrst = false;
+          break;
+        }
+        clkrstGetClockRate(&sesion, &hz[i]);
+        clkrstCloseSession(&sesion);
       }
+      clkrstExit();
     }
     unsigned nucleos = 0;
     for (unsigned i = 0; i < 64; ++i) {
@@ -631,7 +634,7 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
                  "     relojes: CPU %.1f MHz, GPU %.1f MHz, memoria %.1f MHz%s | nucleos del proceso %u "
                  "(mascara 0x%llX) | SoC %.1f C, placa %.1f C%s\n",
                  double(hz[0]) / 1.0e6, double(hz[1]) / 1.0e6, double(hz[2]) / 1.0e6,
-                 hay_clkrst ? "" : " (clkrst no disponible)", nucleos,
+                 hay_clkrst ? "" : modulo ? " (no leidos: hay un modulo de relojes, nfscarbon_log_clocks)" : " (clkrst no disponible)", nucleos,
                  (unsigned long long)mascara_nucleos, double(grados_soc), double(grados_placa),
                  hay_ts ? "" : " (ts no disponible)");
   }

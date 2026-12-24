@@ -275,6 +275,8 @@ your saves and settings stay. `update_check = false` in `nfscarbon.toml` turns t
 | `nfscarbon_lod_bias` | `0.6` | scene detail, 0.3-1.0 (1.0 = the game's own): lower values drop small far objects and switch to simpler models sooner, fewer draws in crowded scenes |
 | `nfscarbon_headlight_hold` | `true` | another car's headlight stays with its car: no flash of light over the road every few seconds |
 | `nfscarbon_switch_gpu_mhz` | `460` | GPU clock asked from the system in handheld mode; `0` leaves the clocks alone (for sys-clk and the like) |
+| `nfscarbon_log_clocks` | `false` | with sys-clk or Horizon OC installed, reads the clocks for `rex_perfil.log` too; the console's clock service takes few connections and takes the console down with one too many, so only for a measurement |
+| `nfscarbon_prepare_shaders` | `true` | the first start compiles the shaders before the game runs; `false` while playing |
 | `nfscarbon_switch_ram_1600` | `true` | leaves the RAM clock alone; `false` holds it at 1331 MHz in handheld mode |
 
 The previous renderer's settings (`carbon_gpu_render_scale`, `carbon_gpu_antialiasing` and the

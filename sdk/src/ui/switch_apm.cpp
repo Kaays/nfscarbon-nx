@@ -60,6 +60,8 @@
 #include <atomic>
 #include <cstdio>
 
+extern "C" bool RexSwitchHayModuloDeRelojes(void);  // switch_sysclk.cpp
+
 namespace {
 
 std::atomic<int> g_pedido{0};
@@ -231,6 +233,25 @@ extern "C" void RexSwitchApmAplicar(void) {
 
   uint32_t config_original = 0;
   const bool hay_original = R_SUCCEEDED(apmGetPerformanceConfiguration(modo, &config_original));
+
+  /*
+   * nfscarbon-nx (2026-12-24): with the memory left alone (nfscarbon_switch_ram_1600) there is nothing to check or watch, and
+   * with a clock sysmodule nothing may be asked of the clock service (RexSwitchHayModuloDeRelojes). The first
+   * configuration of the table the console accepts, the one that keeps the memory at 1331 MHz, and that is all.
+   */
+  const bool modulo = RexSwitchHayModuloDeRelojes();
+  if (modulo || g_permitir_ram_1600.load(std::memory_order_relaxed)) {
+    for (const Candidata& c : kCandidatas) {
+      if (c.mhz == mhz && R_SUCCEEDED(apmSetPerformanceConfiguration(modo, c.config))) {
+        std::fprintf(stderr, "[apm] PUESTA la configuracion 0x%08X (tabla: GPU %d, EMC %d), era 0x%08X; no se vigila%s\n",
+                     c.config, c.mhz, c.emc, hay_original ? config_original : 0u,
+                     modulo ? " (hay un modulo de relojes: el servicio de relojes no se toca)" : "");
+        return;
+      }
+    }
+    std::fprintf(stderr, "[apm] la consola no acepta ninguna configuracion de %d MHz: no se cambia nada\n", mhz);
+    return;
+  }
 
   u32 gpu0 = 0, emc0 = 0;
   if (!LeerRelojes(gpu0, emc0)) {

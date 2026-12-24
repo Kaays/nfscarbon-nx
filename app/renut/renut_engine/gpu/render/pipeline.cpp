@@ -1435,9 +1435,9 @@ std::filesystem::path PrepareMarkerPath() { return banjo::renut_gpu::NextToExecu
 // Whether this start prepares everything: the marker is of other shaders or another release list, or the cache is empty.
 [[gnu::noinline, gnu::cold]] bool PrepareNeeded(uint64_t seed_hash) {
 #if defined(PLUME_DEKO3D)
-  if (!REXCVAR_GET(nfscarbon_prepare_shaders))
+  if (!REXCVAR_GET(nfscarbon_prepare_shaders) || banjo::renut_gpu::deko3d::InstalledShaders().empty())
     return false;
-  g_prepare_id = fmt::format("{} {:016X}", banjo::renut_gpu::deko3d::ShaderSetId(), seed_hash);
+  g_prepare_id = fmt::format("generic1 {} {:016X}", banjo::renut_gpu::deko3d::ShaderSetId(), seed_hash);
   if (banjo::renut_gpu::deko3d::ShaderCacheCount() == 0)
     return true;
   std::ifstream in(PrepareMarkerPath());
@@ -2024,9 +2024,9 @@ void StartPipelinePrebuild() {
   std::vector<std::unique_ptr<Job>> jobs = LoadList();
   uint64_t seed_hash = 0;
   AddSeedJobs(jobs, seed_hash);  // nfscarbon-nx
-  if (jobs.empty())
-    return;
   const bool prepare = PrepareNeeded(seed_hash);
+  if (jobs.empty() && !prepare)
+    return;
   std::lock_guard lock(g_prebuild.mutex);
   g_prebuild.jobs = std::move(jobs);
   if (prepare) {
@@ -2037,12 +2037,17 @@ void StartPipelinePrebuild() {
         g_prebuild.loaded.insert(static_cast<const ShaderCacheEntry *>(job->key.pixel_shader));
     }
     PrepareProgress &progress = PipelinePreparation();
-    progress.total.store(u32(g_prebuild.jobs.size()), std::memory_order_relaxed);
+#if defined(PLUME_DEKO3D)
+    const size_t shaders = banjo::renut_gpu::deko3d::InstalledShaders().size();
+#else
+    const size_t shaders = 0;
+#endif
+    progress.total.store(u32(g_prebuild.jobs.size() + shaders), std::memory_order_relaxed);
     progress.active.store(true, std::memory_order_release);
     g_prepare_all.store(true, std::memory_order_relaxed);
 #if defined(PLUME_DEKO3D)
-    RGPU_INFO("[shader prep] {} pipelines to prepare before the game starts ({} variants in the cache)",
-              g_prebuild.jobs.size(), banjo::renut_gpu::deko3d::ShaderCacheCount());
+    RGPU_INFO("[shader prep] {} shaders and {} listed pipelines to prepare before the game starts ({} variants in the cache)",
+              shaders, g_prebuild.jobs.size(), banjo::renut_gpu::deko3d::ShaderCacheCount());
 #endif
   }
   for (const auto &job : g_prebuild.jobs) {
@@ -2066,8 +2071,24 @@ PrepareProgress &PipelinePreparation() {
   const uint64_t compiled_before = plume::GetDeko3DStats().shaderCompiles.load();
   // The compiler is one thread and the game does not run: the CPU at its loading speed meanwhile, as games load.
   plume::Deko3DLoadingBoost(true);
+  // The generic variants, on this thread (the workers' pipelines take turns with them at the compiler). A vertex shader whose
+  // inputs the pipelines rewrite (Deko3DShaderRawInputs) has no variant without a pipeline: the list has those.
+  u32 generic = 0;
+  for (const uint64_t hash : banjo::renut_gpu::deko3d::InstalledShaders()) {
+    {
+      std::lock_guard lock(g_prebuild.mutex);
+      if (g_prebuild.stop)
+        break;
+    }
+    if (const auto shader = banjo::renut_gpu::deko3d::CreateGameShader(State().device.get(), hash)) {
+      if (!plume::Deko3DShaderRawInputs(shader.get()) &&
+          plume::Deko3DPrepareVariant(State().device.get(), shader.get(), nullptr, 0, nullptr))
+        ++generic;
+    }
+    progress.done.fetch_add(1, std::memory_order_relaxed);
+  }
   u32 last = 0;
-  auto moved = start;
+  auto moved = std::chrono::steady_clock::now();
   const char *why = nullptr;
   {
     std::unique_lock lock(g_prebuild.mutex);
@@ -2098,8 +2119,8 @@ PrepareProgress &PipelinePreparation() {
     std::ofstream out(PrepareMarkerPath(), std::ios::trunc);
     out << g_prepare_id << '\n';
   }
-  RGPU_INFO("[shader prep] {} of {} pipelines ready in {:.1f} s, {} shader variants compiled ({} in the cache now){}{}",
-            progress.done.load(), progress.total.load(),
+  RGPU_INFO("[shader prep] {} of {} ready ({} shaders by themselves) in {:.1f} s, {} variants compiled ({} in the cache now){}{}",
+            progress.done.load(), progress.total.load(), generic,
             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
             plume::GetDeko3DStats().shaderCompiles.load() - compiled_before, banjo::renut_gpu::deko3d::ShaderCacheCount(),
             why ? "; not finished: " : "", why ? why : "");

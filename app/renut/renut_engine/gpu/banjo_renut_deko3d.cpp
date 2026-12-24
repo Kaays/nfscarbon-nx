@@ -1517,6 +1517,17 @@ size_t ShaderCacheCount() {
   std::lock_guard<std::mutex> lock(g_cache.mutex);
   return g_cache.index.size();
 }
+const std::vector<uint64_t> &InstalledShaders() {
+  static const std::vector<uint64_t> hashes = [] {
+    std::vector<uint64_t> out;
+    InstalledPackage &p = OpenInstalled();
+    if (p.ok)
+      for (const PackageEntry &e : p.entries)
+        out.push_back(e.hash);
+    return out;
+  }();
+  return hashes;
+}
 std::string ShaderSetId() {
   InstalledPackage &p = OpenInstalled();
   uint64_t hash = p.ok ? XXH3_64bits(p.data.data(), p.data.size()) : 0;

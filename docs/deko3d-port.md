@@ -178,11 +178,16 @@ without them.
   the installers of the other ports), and the table built into the NRO is gone. The engine's own reader, run on the PC: 79
   shaders, no difference to the table and texts it was made from.
 - **The first start** (`PrepareProgress` in `render/pipeline.h`): with an empty `deko3d_shaders.bin`, or one made with another
-  package or release list (`shaders_ready.txt`), every listed pipeline is built before the game goes on from its
-  Direct3D_CreateDevice, the CPU at the system's loading speed, behind a window (`app/src/menu/prepare_window.cpp`). Before, a new
-  console compiled its variants while playing, at a tenth of a core. The list is the console's own `pipeline_list.bin` and
-  the release's `pipeline_seed.bin`. If nothing finishes for 45 s the game goes on and the rest is compiled as before.
-  `nfscarbon_prepare_shaders = false` turns it off. **Not seen on the console yet.**
+  package or release list (`shaders_ready.txt`), the basic variant of every shader and then every listed pipeline are built
+  before the game goes on from its Direct3D_CreateDevice, the CPU at the system's loading speed, behind a window
+  (`app/src/menu/prepare_window.cpp`). Before, a new console compiled its variants while playing, at a tenth of a core. The list
+  is the console's own `pipeline_list.bin` and the release's `pipeline_seed.bin`. If nothing finishes for 45 s the game goes on
+  and the rest is compiled as before. `nfscarbon_prepare_shaders = false` turns it off. **The window has not been seen on the
+  console yet.**
+- **What it is for, measured** (the player, 2026-12-24, cd0eb0e): the first start on an emptied SD card, without a list and so
+  without the window (the basic variants were not prepared then): 254 variants compiled in 48 minutes of play, 386 ms each on
+  average; for 60 of them a draw waited, 16.6 s in all. The longest frames: 1.6 s at the start, 2.1 s at the first canyon, 1.6 s in a
+  race, 3.9 s later. The package with the shader table in it worked: 84 shaders, none missing.
 
 Left: the installer page making the package from the player's disc; the other editions' shaders (are they the same ones?).
 
