@@ -21,4 +21,8 @@ bool Start(rex::ui::WindowedAppContext& app_context, std::function<rex::ui::ImGu
 void Resize();
 void Stop();
 
+// A version's first start: whether the game's shaders are being compiled before the game runs (the engine's
+// render/pipeline.h, PrepareProgress), and how many of its pipelines are ready.
+bool Preparing(unsigned& done, unsigned& total);
+
 }  // namespace nfscarbon::deko3d_app

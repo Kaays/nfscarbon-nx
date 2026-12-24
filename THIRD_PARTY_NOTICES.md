@@ -63,8 +63,7 @@ The shader chain's PC tools are fetched and built by `tools/deko3d_tools.sh` int
 [DXC](https://github.com/microsoft/DirectXShaderCompiler) as prebuilt by [renderbag/dxc-bin](https://github.com/renderbag/dxc-bin)
 (University of Illinois/NCSA Open Source License, LLVM), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross)
 (Apache-2.0) and uam above. `tools/deko3d_host_shader.py`, `tools/deko3d_glsl.py`, `tools/deko3d_shaders.py`, `tools/deko3d_glsl_opt.py` and
-`tools/deko3d_shader_package.py` come from nfsmw-nx (GPL-3.0); `tools/deko3d_shader_table.py` follows its
-`tools/renut_release_shaders.py`. `tools/xenos_recomp/` builds XenosRecomp (above) with the SDK's
+`tools/deko3d_shader_package.py` come from nfsmw-nx (GPL-3.0). `tools/xenos_recomp/` builds XenosRecomp (above) with the SDK's
 [fmt](https://github.com/fmtlib/fmt) (MIT) and the DXC above.
 
 Carbon's layer for the renderer (`app/src/deko3d/`) is based on nfsmw-nx's `src/nfsmw_motor` (StevensND, GPL-3.0),

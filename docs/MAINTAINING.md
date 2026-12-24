@@ -16,8 +16,12 @@ REGION=<region> bash tools/codegen.sh                     # after a pull that to
 REGION=<region> [PGO=generate|use] bash tools/build.sh <jobs>
 ```
 
-- `tools/deko3d_tools.sh` once, for the shader tools; `tools/deko3d_game_shaders.sh <folder of containers>` makes the game's
-  shaders from the ones the console captured (`shader_capture/`), then build again.
+- `tools/deko3d_tools.sh` once, for the shader tools; `REGION=<region> tools/deko3d_game_shaders.sh` makes the game's shaders
+  (`deko3d_glsl.bin`, beside the NRO) from its files. The NRO holds none of them and is not built again for them. When the
+  package's form or the translator changes so that old packages no longer fit, raise `TAG` in
+  `tools/deko3d_shader_package.py` and `kInstalledTag` in `banjo_renut_deko3d.cpp` together.
+- The first start's list: `pipeline_seed.bin` beside the NRO, a `pipeline_list.bin` from a console that has played a good
+  deal. `tools/package_release.sh` puts `out/pipeline_seed.bin` in the zips when it is there.
 
 - `app/generated` holds one edition at a time; `build.sh` refuses to build another one ("app/generated is for
   'pal2', not 'usa'"). Run codegen for the edition first.

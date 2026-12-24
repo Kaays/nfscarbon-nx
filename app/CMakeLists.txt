@@ -66,6 +66,7 @@ set(NFSCARBON_SOURCES
     src/menu/carbon_update.cpp
     src/menu/carbon_update_toml.cpp
     src/menu/menu_platform.cpp
+    src/menu/prepare_window.cpp
     # achievements/names.toml (names, texts, gamerscore from the XDBF) for store apps such as PortZone.
     src/achievement_names.cpp
     # PGO: profile dump of the instrumented build (empty unless NFSCARBON_PGO=generate).
@@ -211,7 +212,7 @@ if(NFSCARBON_LTO)
         endif()
     endforeach()
     # The deko3d renderer and plume with it, as nfsmw-nx (2026-12-22). Out of it: the file that defines a --wrap
-    # function (the link has to see an ordinary definition) and the game shader table (data only, many MB).
+    # function (the link has to see an ordinary definition).
     option(NFSCARBON_DEKO3D_LTO "The deko3d renderer in the LTO too" ON)
     if(NFSCARBON_DEKO3D_LTO)
         foreach(target nfscarbon_deko3d plume)
@@ -219,9 +220,6 @@ if(NFSCARBON_LTO)
         endforeach()
         set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/plume/plume_deko3d.cpp"
                      TARGET_DIRECTORY plume APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
-        if(EXISTS "${NFSCARBON_GAME_SHADER_TABLE}")
-            set_property(SOURCE "${NFSCARBON_GAME_SHADER_TABLE}" APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
-        endif()
     endif()
     target_link_options(nfscarbon PRIVATE -flto=2 -flto-partition=balanced)
 endif()

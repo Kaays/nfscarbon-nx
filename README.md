@@ -95,11 +95,8 @@ two minutes:
 
 ### Known issues
 
-- **Shaders the renderer does not have yet are not drawn**: the ones it has come from what was played so far
-  ([Build from source](#build-from-source), step 7), and one of those cannot be translated yet. v2.0.0 is to take all of
-  them from the disc.
-- **The first time a scene is drawn, its shaders are compiled on the console** and the game can hesitate for a moment. The
-  results are kept on the SD card, so it happens once.
+- **The first start compiles the game's shaders on the console**, behind a window that shows how far it is. The results are
+  kept on the SD card, so it happens once. What a scene needs beyond that list is still compiled while playing, once.
 
 Gone with the new renderer: the road texture that disappeared for 1-2 seconds. Fixed since v1.1.0: the flash of light over
 the road every few seconds in races (another car's headlight).
@@ -174,7 +171,7 @@ Docker, and the hour-long build of the Mesa driver, are not needed any more.
 | 4. Code generator for your PC → `sdk/out/linux-amd64/rexglue` | `CLANG=clang CLANGXX=clang++ bash tools/build_rexglue_wsl.sh` | ~15 minutes |
 | 5. Translate the game to C++ → `app/generated/` (ignored by git) | `bash tools/codegen.sh` | ~5-7 minutes |
 | 6. Build the NRO → `app/out/switch-usa/nfscarbon.nro` | `bash tools/build.sh 4` | 40-60 minutes |
-| 7. The game's shaders, from your own copy (see below) | `bash tools/deko3d_game_shaders.sh path/to/shader_capture` | a few minutes |
+| 7. The game's shaders, from your own copy (see below) | `bash tools/deko3d_game_shaders.sh` | a few minutes |
 
 Notes:
 
@@ -186,11 +183,10 @@ Notes:
 - **Step 6** with `4` parallel jobs. More jobs need more RAM. Earlier versions took the Mesa folder as the first argument;
   there is no such argument now. The unstripped executable `app/out/switch-usa/nfscarbon` is kept for
   `tools/symbolize_profile.py`.
-- **Step 7**: the game's shaders are game data, so they are not in this repository and have to come from your copy. For now
-  that takes one round on the console: start the NRO of step 6 and play. Shaders that are missing are not drawn, and each
-  one the game asks for is written to `sdmc:/switch/nfscarbon-nx/shader_capture/`. Copy that folder to the PC, run step 7 on
-  it, copy `out/deko3d_game_shaders/sd/deko3d_glsl.bin` next to the NRO on the SD card and run step 6 again (the list of
-  shaders is built into the NRO). For v2.0.0 the installer page is to make them straight from the disc.
+- **Step 7**: the game's shaders are game data, so they are not in this repository nor in the NRO: the script takes them out of
+  `assets/game_root_usa` and the image step 5 left in `assets/`, and makes `out/deko3d_game_shaders/sd/deko3d_glsl.bin`.
+  Copy that file next to the NRO on the SD card; without it nothing of the game is drawn. It changes only when the shader
+  tools do, so not at every build. For v2.0.0 the installer page is to make it.
 - **Editions**: the folders are per edition (`assets/game_root_<region>`, `pgo_<region>/`, `app/out/switch-<region>`).
   `REGION` picks the edition for steps 5 and 6 (`usa` by default, `pal2` for Europe, `pal` for Europe (Nordic), `fr`, `it`, `de`, `es`, `collector_usa`, `collector_pal`). For
   another edition, run step 5 for `usa` once

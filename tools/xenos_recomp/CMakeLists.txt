@@ -31,6 +31,9 @@ target_compile_definitions(libzstd_static PRIVATE ZSTD_DISABLE_ASM)
 set(XENOS_RECOMP_RENUT ON CACHE BOOL "" FORCE)
 set(XENOS_RECOMP_DXIL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${XR}/XenosRecomp" XenosRecomp)
+# POSITION5-9 in the places of BLENDWEIGHT1-3, COLOR2 and NORMAL1 (shader_common.h): vertex shader B620001712A55EB1 reads the
+# first two, and none of Carbon's reads the ones that go. The engine must have the same (app/cmake/deko3d_engine.cmake).
+target_compile_definitions(XenosRecomp PRIVATE RENUT_VERTEX_INPUTS_MORPH)
 # fmt 11 and later: fmt/core.h (which pch.h includes) no longer brings fmt::format; fmt/format.h does.
 target_compile_options(XenosRecomp PRIVATE -include fmt/format.h)
 # Its unions hold anonymous structs inside functions, which Clang takes with -fms-extensions (XenosRecomp's own

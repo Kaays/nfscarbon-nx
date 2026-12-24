@@ -14,11 +14,10 @@
 #      (shader_cache.cpp) and one SPIR-V per shader;
 #   2. tools/deko3d_shaders.py: SPIRV-Cross to GLSL, tools/deko3d_glsl.py for uam, and uam as a check that each one
 #      compiles; tools/deko3d_glsl_opt.py: the GLSL passes for uam;
-#   3. tools/deko3d_shader_package.py: deko3d_glsl.bin (each shader's GLSL compressed alone with a shared dictionary);
-#   4. tools/deko3d_shader_table.py: the table without the SPIR-V, built into the NRO by app/cmake/deko3d_engine.cmake.
-# Output in out/deko3d_game_shaders/: sd/deko3d_glsl.bin (copy it beside the NRO, sdmc:/switch/nfscarbon-nx/) and
-# shader_cache_switch.cpp (the next build takes it). Both are made from the game's data: never commit or
-# distribute them.
+#   3. tools/deko3d_shader_package.py: deko3d_glsl.bin, each shader's GLSL compressed alone with a shared dictionary, and
+#      the shader table.
+# Output in out/deko3d_game_shaders/: sd/deko3d_glsl.bin, to copy beside the NRO (sdmc:/switch/nfscarbon-nx/). The NRO
+# itself holds nothing of it, so it is not built again. Made from the game's data: never commit or distribute it.
 #
 # Needs: tools/deko3d_tools.sh run once (DXC, SPIRV-Cross, uam), Clang (XenosRecomp's code needs it), zstd and Python 3.
 set -euo pipefail
@@ -91,11 +90,9 @@ echo "== GLSL for uam"
 python3 "$ROOT/tools/deko3d_shaders.py" --spirv "$OUT/spirv" --out "$OUT/dk"
 python3 "$ROOT/tools/deko3d_glsl_opt.py" --in "$OUT/dk/glsl" --out "$OUT/glsl_opt" | tail -1
 
-echo "== package and table"
-python3 "$ROOT/tools/deko3d_shader_package.py" --glsl "$OUT/glsl_opt" --out "$OUT/sd"
-rm -f "$OUT/sd/deko3d_glsl_switch.cpp"  # the package goes beside the NRO, not into it
-python3 "$ROOT/tools/deko3d_shader_table.py" "$OUT/shader_cache.cpp" "$OUT/shader_cache_switch.cpp"
+echo "== package"
+python3 "$ROOT/tools/deko3d_shader_package.py" --glsl "$OUT/glsl_opt" --table "$OUT/shader_cache.cpp" --out "$OUT/sd"
 
 echo
-echo "Done. Copy $OUT/sd/deko3d_glsl.bin to sdmc:/switch/nfscarbon-nx/ and run tools/build.sh (the table is built in)."
+echo "Done. Copy $OUT/sd/deko3d_glsl.bin next to the NRO (sdmc:/switch/nfscarbon-nx/)."
 echo "Game data: never commit or distribute what is in $OUT."

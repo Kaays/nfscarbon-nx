@@ -30,6 +30,7 @@
 #include "renut_engine/gpu/backend/video.h"
 #include "renut_engine/gpu/guest/resources.h"
 #include "renut_engine/gpu/render/draw.h"
+#include "renut_engine/gpu/render/pipeline.h"
 #include "renut_engine/gpu/render/surfaces.h"
 #include "renut_engine/gpu/render/texture_layout.h"
 #include "renut_engine/gpu/render/textures.h"
@@ -123,6 +124,9 @@ extern "C" void __imp__sub_826E0328(PPCContext &__restrict ctx, uint8_t *base);
 // known, the SDK's menus present only when the game stops presenting (as nfsmw-nx's dispositivo.cpp).
 extern "C" REX_FUNC(sub_826E0328) {
   const u32 out = ctx.r8.u32;
+  // The first start of a version: the game waits here, before its first frame, until its shaders are compiled
+  // (render/pipeline.h; app/src/menu/prepare_window.cpp shows how far it is).
+  renut::gpu::WaitForPreparedPipelines();
   __imp__sub_826E0328(ctx, base);
   if (!Active() || !out) return;
   if (const auto *p = GuestPtr<const be_u32>(out)) {

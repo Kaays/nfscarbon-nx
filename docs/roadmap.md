@@ -121,8 +121,8 @@ addresses (`tools/find_fingerprints.py`). nfsmw-nx builds one NRO per edition.
 
 ## 9. Shaders ahead of time
 
-**Size: large.** Shaders are translated and compiled at run time (glslang on the Switch CPU), which causes the
-first-race stutter. nfsmw-nx translates them ahead of time into a shader pack made from the user's disc.
+**In the source since 2026-12-24**, but for the installer page ([deko3d-port.md](deko3d-port.md), "Every shader from the game's
+files"): the shaders come out of the player's own files, all of them, and a first start compiles them before the game runs.
 
 ## 10. Random white flash
 

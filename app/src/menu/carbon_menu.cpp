@@ -16,6 +16,7 @@
 
 #include "carbon_menu_text.h"
 #include "carbon_update.h"
+#include "prepare_window.h"
 #include "game_menu.h"
 #include "menu_platform.h"
 
@@ -315,6 +316,7 @@ void Prepare() {
     }
   }
   texts += nfscarbon::update::Texts();
+  texts += PrepareTexts();
   blur::SetGameMenuExtraText(std::move(texts));
   blur::SetGameMenuRows(SettingsRows);
   blur::SetGameMenuPictureRows(PictureRows);

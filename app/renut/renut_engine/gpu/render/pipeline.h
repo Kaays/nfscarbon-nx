@@ -185,6 +185,18 @@ void SyncPipelineListLocked();
 void StartPipelinePrebuild();
 void StopPipelinePrebuild();
 
+// nfscarbon-nx (2026-12-24): the first start of a version. Listed pipelines whose shader variants the DKSH cache lacks are
+// otherwise compiled while the game runs, at a tenth of a core (half an hour of play on generic variants). When the cache is
+// empty, or was made with other shaders or another list (shaders_ready.txt beside the NRO says for which), every listed
+// pipeline is built at once, whatever shaders the game has made, and the game waits for them in
+// WaitForPreparedPipelines (its thread, in Direct3D_CreateDevice, before its first frame) behind a window that shows this.
+struct PrepareProgress {
+  std::atomic<bool> active{false};
+  std::atomic<u32> done{0}, total{0};
+};
+PrepareProgress &PipelinePreparation();
+void WaitForPreparedPipelines();
+
 // The game made a shader object of this cache entry (any thread, any time).
 void PipelineShaderLoaded(const ShaderCacheEntry *entry);
 

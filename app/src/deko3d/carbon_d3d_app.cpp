@@ -9,6 +9,7 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "renut_engine/gpu/overlay/app_integration.h"
+#include "renut_engine/gpu/render/pipeline.h"
 
 namespace nfscarbon::deko3d_app {
 
@@ -22,5 +23,12 @@ bool Start(rex::ui::WindowedAppContext& app_context, std::function<rex::ui::ImGu
 void Resize() { renut::gpu::OnWindowResized(); }
 
 void Stop() { renut::gpu::ShutdownRenderer(); }
+
+bool Preparing(unsigned& done, unsigned& total) {
+  const auto& progress = renut::gpu::PipelinePreparation();
+  done = progress.done.load(std::memory_order_relaxed);
+  total = progress.total.load(std::memory_order_relaxed);
+  return progress.active.load(std::memory_order_acquire);
+}
 
 }  // namespace nfscarbon::deko3d_app

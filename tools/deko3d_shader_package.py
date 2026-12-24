@@ -16,6 +16,11 @@ deko3d_glsl.bin, little endian:
   data: one zstd frame per shader (dictionary compressed)
 The package is game data: the build tree and the NRO only.
 
+--table <XenosRecomp's shader_cache.cpp> (nfscarbon-nx, 2026-12-24): version 2, which carries the shader table as well, so the
+NRO holds nothing of the game (app/renut/renut_engine/gpu/banjo_renut_deko3d.cpp, OpenInstalled). The header's last two words
+are the offset and size of the info: TAG, the numbers of vertex inputs and literals, 24 u32 per shader in the table's order,
+the vertex inputs (8 bytes each) and the literals (20 bytes each).
+
 --only <folder of shader captures>: only those shaders (the distribution build, 2026-10-22: the NRO carries the
 shaders the game makes at runtime, app/out/pc-me/shader_capture, which no installer finds in the game's files;
 banjo-nx-installer makes the rest from the player's files, read by the NRO from deko3d_glsl.bin beside it).
@@ -31,6 +36,36 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+# The translator and GLSL chain this package was made with: kInstalledTag in banjo_renut_deko3d.cpp, raised with it when a
+# change here or there makes packages made before unusable.
+TAG = b'nfscarbon-glsl1\0'
+
+
+def read_table(path):
+    """The entries' numbers after the SPIR-V's, by hash, and the vertex inputs and literals they point into."""
+    text = open(path, encoding='utf-8').read()
+
+    def block(name):
+        m = re.search(name + r'\[\] = \{\n(.*?)\n?\};', text, flags=re.S)
+        if not m:
+            sys.exit(f'deko3d_shader_package: no {name} in {path}')
+        return [[int(v, 0) for v in re.findall(r'0x[0-9A-Fa-f]+|\d+', line)] for line in m.group(1).split('\n') if '{' in line]
+
+    if not re.search(r'g_shaderCacheLayout\s*=\s*7\b', text):
+        sys.exit(f'deko3d_shader_package: {path} is not of layout 7 (shader_cache.h)')
+    entries = {}
+    for v in block('g_shaderCacheEntries'):
+        if len(v) != 29:
+            sys.exit(f'deko3d_shader_package: an entry of {path} has {len(v)} numbers, not 29')
+        entries[v[0]] = v[5:]
+    inputs = [struct.pack('<6BH', *v) for v in block('g_shaderVertexInputs') if len(v) == 7]
+    literals = [struct.pack('<5I', *v) for v in block('g_shaderLiterals') if len(v) == 5]
+    for h, v in entries.items():
+        if v[19] + v[20] > len(inputs) or v[21] + v[22] > len(literals):
+            sys.exit(f'deko3d_shader_package: shader {h:016X} points past the inputs or literals of {path}')
+    return entries, inputs, literals
 
 
 # Port 981 (rr6-nx's sync, 2026-12-19): the .incbin path relative to app/ (the build gives the assembler -I <app>, in
@@ -85,6 +120,7 @@ def main():
     ap.add_argument('--raw', action='store_true',
                     help='no dictionary, each GLSL in a zstd frame of raw blocks (the distribution build: the '
                          "installer's page reads them out of the NRO without a zstd decoder)")
+    ap.add_argument('--table', help="XenosRecomp's shader_cache.cpp: a version 2 package, the shader table in it")
     a = ap.parse_args()
     names = sorted(f for f in os.listdir(a.glsl) if re.fullmatch(r'(vs|ps)_[0-9A-F]{16}\.glsl', f))
     if a.only:
@@ -158,9 +194,28 @@ def main():
     for h, off, csize, size, stage, mask in entries:
         out += struct.pack('<QIIII8I', h, off, csize, size, stage, *mask)
     out += data
+    if a.table:
+        if not dictionary:
+            sys.exit('deko3d_shader_package: --table needs the dictionary (not with --raw)')
+        table, inputs, literals = read_table(a.table)
+        missing = [e[0] for e in entries if e[0] not in table]
+        if missing:
+            sys.exit(f'deko3d_shader_package: shader {missing[0]:016X} is not in {a.table}')
+        info = TAG + struct.pack('<II', len(inputs), len(literals))
+        info += b''.join(struct.pack('<24I', *table[e[0]]) for e in entries) + b''.join(inputs) + b''.join(literals)
+        out += b'\0' * (-len(out) % 8)
+        struct.pack_into('<I', out, 4, 2)
+        struct.pack_into('<II', out, 24, len(out), len(info))
+        out += info
     bin_path = os.path.join(a.out, 'deko3d_glsl.bin')
     open(bin_path + '.tmp', 'wb').write(out)
     os.replace(bin_path + '.tmp', bin_path)
+    raw = sum(e[3] for e in entries)
+    said = (f'deko3d_shader_package: {len(entries)} shaders, {raw >> 20} MB of GLSL -> {len(out) >> 10} KB '
+            f'(dictionary {len(dictionary) >> 10} KB) at {bin_path}')
+    if a.table:  # never built into an NRO
+        print(said + ', version 2 (with the shader table)')
+        return
     incbin = incbin_path(bin_path)
     digest = hashlib.sha256(out).hexdigest()[:16]
     cpp = ('// banjo-nx (deko3d renderer): the game shaders\' uam GLSL (tools/deko3d_shader_package.py), embedded by the\n'
@@ -178,9 +233,7 @@ def main():
     cpp_path = os.path.join(a.out, 'deko3d_glsl_switch.cpp')
     open(cpp_path + '.tmp', 'w', encoding='utf-8').write(cpp)
     os.replace(cpp_path + '.tmp', cpp_path)
-    raw = sum(e[3] for e in entries)
-    print(f'deko3d_shader_package: {len(entries)} shaders, {raw >> 20} MB of GLSL -> {len(out) >> 10} KB '
-          f'(dictionary {len(dictionary) >> 10} KB) at {bin_path}')
+    print(said)
 
 
 if __name__ == '__main__':

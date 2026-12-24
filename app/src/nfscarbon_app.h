@@ -26,6 +26,7 @@
 #include "menu/carbon_menu.h"
 #include "menu/carbon_update.h"
 #include "menu/game_menu.h"
+#include "menu/prepare_window.h"
 #include "nfscarbon_switch.h"
 #include "small_alloc.h"
 
@@ -114,6 +115,8 @@ class NfsCarbonApp : public rex::ReXApp {
             if (window()) window()->RequestClose();
           });
         }));
+    prepare_.reset(nfscarbon::menu::CreatePrepareWindow(
+        drawer, [this] { return game_menu_ ? game_menu_->LanguageRow() : 0; }));
     REXLOG_INFO("[settings] in use: {}", blur::GameMenuInUse());
   }
 
@@ -143,6 +146,7 @@ class NfsCarbonApp : public rex::ReXApp {
 
   void OnShutdown() override {
     update_.reset();  // before the SDK's ImGuiDrawer
+    prepare_.reset();
     game_menu_.reset();
     nfscarbon::deko3d_app::Stop();
   }
@@ -156,6 +160,7 @@ class NfsCarbonApp : public rex::ReXApp {
  private:
   std::unique_ptr<blur::GameMenuDialog> game_menu_;
   std::unique_ptr<rex::ui::ImGuiDialog> update_;
+  std::unique_ptr<rex::ui::ImGuiDialog> prepare_;  // a version's first start
 
   static std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),

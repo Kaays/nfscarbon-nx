@@ -39,6 +39,10 @@ bool BoolSpecMask(uint64_t hash, uint32_t mask[8]);
 // device is made.
 void InstallShaderCache();
 void SaveShaderCache();
+// nfscarbon-nx (2026-12-24): how many variants the cache holds, and what they are made from (the compiler and the installed
+// package), for the first start's preparation (render/pipeline.cpp).
+size_t ShaderCacheCount();
+std::string ShaderSetId();
 
 // S4ep2-XBLA-nx (github.com/FurryLilManChild/S4ep2-XBLA-nx, GPL-3.0, 0.5.0; its ca03ac30 "Shaders prepared before the
 // game"): with s4ep2_prepare_shaders_list naming a file next to the NRO (tools/deko3d_variant_cache.py --export-variants:

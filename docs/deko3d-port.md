@@ -153,28 +153,38 @@ Open: whether Carbon's D3D records command buffers (the device has the field, 0x
 The first boot that ran (menus and a race, by ear) drew nothing of the game: every draw "no host shader". The game's
 shaders come from its own containers, made on the PC by `tools/deko3d_game_shaders.sh <folder of containers>`
 (nfsmw-nx's chain): XenosRecomp (`tools/xenos_recomp/`, Clang) -> SPIR-V -> SPIRV-Cross -> `deko3d_glsl.py` -> uam
-check -> `deko3d_glsl_opt.py` -> `deko3d_glsl.bin` (beside the NRO) and the shader table without SPIR-V
-(`out/deko3d_game_shaders/shader_cache_switch.cpp`, built in by `cmake/deko3d_engine.cmake` when it exists). Game data:
+check -> `deko3d_glsl_opt.py` -> `deko3d_glsl.bin` (beside the NRO; the shader table was built into the NRO then). Game data:
 `out/` only, never committed. Tried here on the 79 containers the console captured in that run: 78 translated, and all
 78 compiled with uam (vs median 2.8 KB of DKSH, ps 5.4 KB, the largest 89.5 KB). The one left, vertex shader
 B620001712A55EB1, reads POSITION5 and POSITION6, inputs Renut's vertex input locations do not place ("partial explicit
-stage input location assignment"): to be fixed in XenosRecomp. Later: every container of the game's files (not only
-those one run captured), and the installer page making the package from the player's files.
+stage input location assignment"); solved with the next section.
 
-## Every shader from the game's files (2026-12-24, first part)
+## Every shader from the game's files (2026-12-24)
 
-The shaders so far are the ones a console captured while playing, so a scene nobody has reached may hold one that is not
-drawn. `tools/find_shaders.cpp` (run by `tools/deko3d_game_shaders.sh` when `assets/game_root_<region>` is there) takes
-the containers out of the files themselves: by their header, in every file, in the JDLZ blocks inside them, and in the image of
-default.xex. It says which of the shaders known so far it did not find. **Tried here** only on made-up files that hide captured
-containers, plain and packed: all found, byte for byte. Which of the game's files hold them, and how many there are, is still to be
-seen on a real copy.
+Until now the shaders were the ones a console captured while playing. `tools/find_shaders.cpp` (run by
+`tools/deko3d_game_shaders.sh`) takes the containers out of the files themselves: by their header, in every file, in the JDLZ blocks
+inside them, and in the image of default.xex.
 
-Then, in this order: the inputs of the vertex shaders that have no place yet (POSITION5 and 6 of B620001712A55EB1: which of the
-rows in `shader_common.h` to give up depends on what all the shaders read); the package in the form that carries the shader table
-itself (version 2 of `deko3d_glsl.bin`, which the engine reads already), so the NRO holds nothing of the game; the installer
-page making it from the player's disc; and the variants compiled at the first start behind a progress screen
-(`s4ep2_prepare_shaders_list`).
+**On collector_usa** (the player's run): 84 shaders, 31 vertex and 53 pixel: 81 in `NFS/ZZDATA0.BIN`, 3 in
+default.xex. The 81 the renderer used are all among them. The game makes 82, all within ten seconds of its start (the
+sessions with an empty table logged 82, and hours of sessions since never another), so nothing waits to be met in some later
+scene. The 48,120 HUFF / COMP / RAWW blocks the tool does not open cannot hold one the game uses: every one of the 82 was found
+without them.
+
+- **B620001712A55EB1** translates: its POSITION5 and 6 take locations 23 and 24, those of BLENDWEIGHT1-3, COLOR2 and NORMAL1, which
+  none of the 78 others reads (`RENUT_VERTEX_INPUTS_MORPH`, for the translator and the engine alike). The other 78 captured
+  shaders come out as the same GLSL, byte for byte, so the consoles' compiled variants stay good.
+- **The NRO holds nothing of the game**: `deko3d_glsl.bin` is version 2, the shader table in it (the form the engine reads from
+  the installers of the other ports), and the table built into the NRO is gone. The engine's own reader, run on the PC: 79
+  shaders, no difference to the table and texts it was made from.
+- **The first start** (`PrepareProgress` in `render/pipeline.h`): with an empty `deko3d_shaders.bin`, or one made with another
+  package or release list (`shaders_ready.txt`), every listed pipeline is built before the game goes on from its
+  Direct3D_CreateDevice, the CPU at the system's loading speed, behind a window (`app/src/menu/prepare_window.cpp`). Before, a new
+  console compiled its variants while playing, at a tenth of a core. The list is the console's own `pipeline_list.bin` and
+  the release's `pipeline_seed.bin`. If nothing finishes for 45 s the game goes on and the rest is compiled as before.
+  `nfscarbon_prepare_shaders = false` turns it off. **Not seen on the console yet.**
+
+Left: the installer page making the package from the player's disc; the other editions' shaders (are they the same ones?).
 
 ## The default renderer goes (2026-12-21)
 

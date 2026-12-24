@@ -20,6 +20,7 @@
 #include <unistd.h>  // ftruncate (LoadCache)
 
 #include <fmt/format.h>
+#include <xxhash.h>  // nfscarbon-nx: ShaderSetId
 #include <rex/cvar.h>
 #include <rex/latched_switch.h>  // port 473
 #include <rex/logging.h>
@@ -361,7 +362,8 @@ const PackageEntry *Find(Package &p, uint64_t hash) {
 // read whole into memory at start, and a shader's GLSL is unpacked from there: no card access while the game runs.
 // The translator and GLSL chain the installer must have run for this NRO: a change to either changes the tag (and the
 // installer's release with it), and a package with another tag is not read.
-constexpr char kInstalledTag[16] = "renut7-bnxglsl1";
+// nfscarbon-nx: its own (tools/deko3d_shader_package.py, TAG): the translator places the vertex inputs differently.
+constexpr char kInstalledTag[16] = "nfscarbon-glsl1";
 
 struct InstalledInfo {
   uint32_t specConstantsMask, vertexFetchMemoryMask, textureFetchMask;
@@ -1508,6 +1510,19 @@ std::string ReportBody(const plume::Deko3DStats &st, uint64_t compiles) {
   if (const uint64_t rechecks = st.compileRecheckHits.load())
     r += fmt::format("; compiles read from the cache, another job's (banjo_deko3d_compile_recheck): {}", rechecks);
   return r;
+}
+
+// nfscarbon-nx (render/pipeline.cpp, the first start's preparation).
+size_t ShaderCacheCount() {
+  std::lock_guard<std::mutex> lock(g_cache.mutex);
+  return g_cache.index.size();
+}
+std::string ShaderSetId() {
+  InstalledPackage &p = OpenInstalled();
+  uint64_t hash = p.ok ? XXH3_64bits(p.data.data(), p.data.size()) : 0;
+  if (p.ok)
+    hash = XXH3_64bits_withSeed(p.entries.data(), p.entries.size() * sizeof(PackageEntry), hash);
+  return fmt::format("{} {:016X}", kCacheTag, hash);
 }
 
 // S4ep2-XBLA-nx (s4ep2_prepare_shaders_list; banjo_renut_deko3d.h).

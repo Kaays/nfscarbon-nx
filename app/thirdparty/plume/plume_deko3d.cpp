@@ -3502,6 +3502,20 @@ namespace plume {
     void Deko3DSetBackgroundThread(bool background) { t_backgroundThread = background; }
     void Deko3DSetDrawVariants(bool draw) { t_drawVariants = draw; }
     void Deko3DSetUrgentVariants(bool urgent) { t_urgentVariants = urgent; }
+    void Deko3DLoadingBoost(bool on) {  // nfscarbon-nx
+        if (on)
+            boostBegin();
+        else
+            boostEnd();
+    }
+
+    void Deko3DClearCompileRest() {  // nfscarbon-nx
+        if (!g_imageDevice)
+            return;
+        std::lock_guard<std::mutex> lock(g_imageDevice->compileMutex);
+        g_imageDevice->compileRestUntilNs = 0;
+    }
+
     void Deko3DHurryCompiles(bool waiting) {
         g_compileHurry.fetch_add(waiting ? 1 : -1, std::memory_order_relaxed);
         if (waiting && g_imageDevice) {
