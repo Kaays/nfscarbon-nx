@@ -233,6 +233,17 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
 - **To read in the log**: "[lsfg] ready", "[lsfg pace]" (frames shown a second, the interval before each), and with
   `renut_lsfg_profile = 10` "[lsfg gpu]" (its cost in ms).
 
+## The other editions (2026-12-25)
+
+- **The shaders and the pipeline list** are the same in all nine (above).
+- **The CPU side**: arguments in registers, r14-r31 as locals and the hot functions together were collector_usa's alone.
+  `tools/carry_speedups.py` takes them to the others from the images codegen writes: 165 `share_registers` marks and 2,236
+  function names, found by their instructions in the order the functions have. tools/codegen.sh runs
+  `tools/args_in_registers` for every edition with `non_volatile_as_local` on, and stops (exit code 3) at a function that needs a
+  mark and has none; `--registers` adds it. Tried on invented images only so far: 2,400 functions, 471 of them twins, none
+  put in a wrong place.
+- **PGO** needs a profile of each edition as it is (names and lines of the generated code differ).
+
 ## Split screen on one console (2026-12-25)
 
 A Switch Lite's own buttons and the first controller were both player 1, so split screen could not be started with them.

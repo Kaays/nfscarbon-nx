@@ -60,7 +60,8 @@ if grep -q '^non_volatile_as_local *= *true' "$OVERRIDES"; then
   fi
   if [ -s "$APP/codegen_registers.txt" ]; then
     echo "$(wc -l < "$APP/codegen_registers.txt") functions need share_registers and do not have it: see app/codegen_registers.txt"
-    exit 1
+    echo "python3 tools/carry_speedups.py --registers $REGION marks them; then run this again"
+    exit 3
   fi
   echo "none"
 fi
@@ -68,8 +69,9 @@ fi
 # tools/build.sh compares the list with the sources, so that a hook added later is not passed over in silence.
 REGION=$REGION "$PY" "$ROOT/tools/direct_calls.py" --list-hooked generated/hooked_functions.txt
 # Arguments and the return value of direct calls in host registers instead of PPCContext (tools/args_in_registers/, from
-# nfsmw-nx). Editions checked for it only; ARGS_IN_REGISTERS=off leaves it out.
-if [ "$REGION" = collector_usa ] && [ "${ARGS_IN_REGISTERS:-on}" != off ]; then
+# nfsmw-nx), for the editions whose functions keep their registers as locals (tools/carry_speedups.py).
+# ARGS_IN_REGISTERS=off leaves it out.
+if grep -q '^non_volatile_as_local *= *true' "$OVERRIDES" && [ "${ARGS_IN_REGISTERS:-on}" != off ]; then
   echo "== arguments in registers"
   CXX_HOST=
   for c in clang++ g++ c++; do command -v "$c" >/dev/null && { CXX_HOST=$c; break; }; done

@@ -27,7 +27,14 @@ for r in $REGIONS; do
     continue
   fi
   echo "== $r: codegen"
-  if ! REGION=$r bash "$ROOT/tools/codegen.sh" > "$log" 2>&1; then
+  # Exit code 3: functions that need share_registers and were not marked yet. They are, and it runs again.
+  for try in 1 2 3; do
+    REGION=$r bash "$ROOT/tools/codegen.sh" > "$log" 2>&1
+    code=$?
+    [ $code -eq 3 ] || break
+    "${PYTHON:-python3}" "$ROOT/tools/carry_speedups.py" --registers "$r" | tee -a "$REPORT"
+  done
+  if [ $code -ne 0 ]; then
     echo "$r: CODEGEN FAILED (see out/regions/$r.log)" | tee -a "$REPORT"
     continue
   fi
