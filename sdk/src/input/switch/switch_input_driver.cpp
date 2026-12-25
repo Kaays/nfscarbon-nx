@@ -76,6 +76,11 @@ REXCVAR_DEFINE_STRING(input_menu_combo, "L+R+RIGHT", "Input",
 REXCVAR_DEFINE_BOOL(input_joycon_sideways, false, "Input",
                     "Single Joy-Cons of players 2 to 4 are held sideways (face buttons, stick and SL/SR turned "
                     "accordingly)");
+REXCVAR_DEFINE_BOOL(input_console_own_player, false, "Input",
+                    "Handheld mode: the console's own buttons (a Switch Lite's, or attached Joy-Cons) are player 1 alone, "
+                    "and the first controller connected is player 2 (the next ones 3 and 4). false: they and the first "
+                    "controller are both player 1")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_BOOL(input_right_stick_throttle, false, "Input",
                     "The right stick pushed right is the right trigger (RT), as far as it is pushed: all the way is the "
                     "whole trigger, halfway half (a 6 % dead zone at the centre); the game then gets no right stick. ZR "
@@ -442,6 +447,7 @@ uint64_t AnalogToKeyfield(const X_INPUT_GAMEPAD& gamepad) {
 struct SwitchInputDriver::Slot {
   HidNpadIdType npad_id = HidNpadIdType_No1;
   PadState pad{};
+  bool own_player = false;  // the pad above is set up for input_console_own_player
   bool connected = false;
   DeviceId id = DeviceId::kInvalid;
 
@@ -535,8 +541,34 @@ X_STATUS SwitchInputDriver::Setup() {
   return X_STATUS_SUCCESS;
 }
 
+namespace {
+constexpr HidNpadIdType kPlayerNpads[] = {HidNpadIdType_No1, HidNpadIdType_No2, HidNpadIdType_No3, HidNpadIdType_No4};
+
+// input_console_own_player, while the console's own buttons are there (handheld mode): they are player 1 and every connected
+// controller moves one player up.
+bool ConsoleOwnPlayer() {
+  return REXCVAR_GET(input_console_own_player) &&
+         (hidGetNpadStyleSet(HidNpadIdType_Handheld) & HidNpadStyleTag_NpadHandheld) != 0;
+}
+}  // namespace
+
 void SwitchInputDriver::Poll(size_t index) {
   Slot& slot = *slots_[index];
+  if (const bool own = ConsoleOwnPlayer(); own != slot.own_player) {
+    slot.own_player = own;
+    slot.npad_id = kPlayerNpads[own && index > 0 ? index - 1 : index];
+    if (index > 0) {
+      padInitialize(&slot.pad, slot.npad_id);
+    } else if (own) {
+      padInitialize(&slot.pad, HidNpadIdType_Handheld);
+    } else {
+      padInitialize(&slot.pad, HidNpadIdType_No1, HidNpadIdType_Handheld);
+    }
+    slot.vibration_count = 0;  // the motors are another controller's
+    REXLOG_INFO("[input] player {}: {}", index + 1,
+                own ? (index ? "the controller the system numbers " + std::to_string(index) : std::string("the console's own buttons"))
+                    : (index ? "controller " + std::to_string(index + 1) : std::string("the console's own buttons and controller 1")));
+  }
   padUpdate(&slot.pad);
 
   const bool connected = padIsConnected(&slot.pad);

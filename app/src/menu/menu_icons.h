@@ -32,6 +32,7 @@ inline MenuIcon IconOfKey(const std::string& key) {
       {"input_vibracion", MenuIcon::kRumble},
       {"input_xbox_layout", MenuIcon::kLayout},
       {"input_joycon_sideways", MenuIcon::kJoyCon},
+      {"input_console_own_player", MenuIcon::kLayout},
       {"input_right_stick_throttle", MenuIcon::kThrottle},
       {"#stick", MenuIcon::kStick},
       {"input_menu_combo", MenuIcon::kKeys},

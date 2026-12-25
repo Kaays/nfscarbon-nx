@@ -414,6 +414,37 @@ inline MenuTexts kCoresTitle = {
     "若借其他遊戲或從相簿啟動，則無法變更：請製作一個轉發程式（forwarder）。",
     "Başka bir oyunun yerine ya da albümden başlatıldığında değiştirilemez: bir forwarder oluşturun.",
 };
+// The console's buttons and a connected controller as two players (input_console_own_player).
+inline MenuTexts kOwnPlayer = {
+    "Console and controller: two players",
+    "Console et manette : deux joueurs",
+    "Konsole und Controller: zwei Spieler",
+    "Console e controller: due giocatori",
+    "Consola y mando: dos jugadores",
+    "Konsola i kontroler: dwóch graczy",
+    "Консоль и контроллер: два игрока",
+    "Consola e comando: dois jogadores",
+    "本体とコントローラーで2人",
+    "본체와 컨트롤러로 2인",
+    "主机与手柄：两名玩家",
+    "主機與控制器：兩名玩家",
+    "Konsol ve kol: iki oyuncu",
+};
+inline MenuTexts kOwnPlayerHelp = {
+    "Handheld mode, for split screen: the console's own buttons are player 1 and the first controller connected is player 2. Off: both are player 1.",
+    "Mode portable, pour l'écran partagé : les boutons de la console sont le joueur 1 et la première manette connectée le joueur 2. Désactivé : les deux sont le joueur 1.",
+    "Handheld-Modus, für den geteilten Bildschirm: Die Tasten der Konsole sind Spieler 1, der erste verbundene Controller Spieler 2. Aus: beide sind Spieler 1.",
+    "Modalità portatile, per lo schermo diviso: i pulsanti della console sono il giocatore 1 e il primo controller collegato il giocatore 2. Disattivato: entrambi sono il giocatore 1.",
+    "Modo portátil, para la pantalla dividida: los botones de la consola son el jugador 1 y el primer mando conectado el jugador 2. Desactivado: ambos son el jugador 1.",
+    "Tryb przenośny, do podzielonego ekranu: przyciski konsoli to gracz 1, a pierwszy podłączony kontroler to gracz 2. Wył.: oba to gracz 1.",
+    "Портативный режим, для разделённого экрана: кнопки консоли — игрок 1, первый подключённый контроллер — игрок 2. Выкл.: оба — игрок 1.",
+    "Modo portátil, para ecrã dividido: os botões da consola são o jogador 1 e o primeiro comando ligado o jogador 2. Desligado: ambos são o jogador 1.",
+    "携帯モードの画面分割用：本体のボタンがプレイヤー1、最初に接続したコントローラーがプレイヤー2になります。オフ：どちらもプレイヤー1。",
+    "휴대 모드의 화면 분할용: 본체 버튼이 플레이어 1, 처음 연결한 컨트롤러가 플레이어 2가 됩니다. 끔: 둘 다 플레이어 1.",
+    "掌机模式下用于分屏：主机自带按键为玩家 1，第一个连接的手柄为玩家 2。关：两者都是玩家 1。",
+    "手提模式下用於分割畫面：主機自帶按鍵為玩家 1，第一個連接的控制器為玩家 2。關：兩者都是玩家 1。",
+    "Taşınabilir modda, bölünmüş ekran için: konsolun kendi tuşları 1. oyuncu, bağlanan ilk kol 2. oyuncu olur. Kapalı: ikisi de 1. oyuncudur.",
+};
 inline MenuTexts kBlur = {
     "Motion Blur",
     "Flou de mouvement",

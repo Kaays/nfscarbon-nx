@@ -279,7 +279,8 @@ Core 3 is shared with the system (HOME menu, overlays, background services): not
 at once, or when the menu closes; those marked `*` wait for the next start. It writes them to `nfscarbon.toml`.
 
 - **Settings**: the menu's language (13, with the console's by default), frame rate cap, 4-core mode, handheld GPU clock,
-  headlight flash fix, rumble, button layout, sideways Joy-Cons, throttle on the right stick, left stick sensitivity, and
+  headlight flash fix, rumble, button layout, sideways Joy-Cons, the console's
+  own buttons and a controller as two players (split screen on a Switch Lite), throttle on the right stick, left stick sensitivity, and
   the menu's own buttons, colour, font and background.
 - **Picture**: resolution in handheld mode (540p to 720p) and on the TV (720p to 1080p), fixed or dynamic, anti-aliasing
   (SMAA or FXAA) for each, motion blur, [frame generation](#frame-generation-experimental-off-by-default), the upscaling method, texture sharpness, scene detail and brightness.

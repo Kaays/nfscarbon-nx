@@ -121,6 +121,8 @@ void SettingsRows(std::vector<Row>& rows, int language_row, const std::string&) 
   clock.restart = true;
   after("four_core_mode", std::move(clock));
   after("nfscarbon_switch_gpu_mhz", MakeRow(kFlash[l], "nfscarbon_headlight_hold", kFlashHelp[l], OnOff(), 0));
+  after("input_joycon_sideways",
+        MakeRow(kOwnPlayer[l], "input_console_own_player", kOwnPlayerHelp[l], OnOff(), 1, false));
   AddStickRows(rows, l);
 }
 
@@ -319,7 +321,7 @@ void Prepare() {
          {&kPicture, &kOriginal, &kStick, &kHigh, &kCustom, &kStickOriginalHelp, &kStickHighHelp, &kStickCustomHelp,
           &kDeadZone, &kAntiDeadZone, &kOuterDeadZone, &kCurve, &kDeadZoneHelp, &kAntiDeadZoneHelp, &kOuterDeadZoneHelp,
           &kCurveHelp, &kLanguageHelp, &kDetail, &kDetailHelp, &kAniso, &kAnisoHelp, &kFlash, &kFlashHelp, &kGpuClock,
-          &kGpuClockHelp, &kCoresNow, &kCoresTitle, &kBlur, &kBlurHelp}) {
+          &kGpuClockHelp, &kCoresNow, &kCoresTitle, &kOwnPlayer, &kOwnPlayerHelp, &kBlur, &kBlurHelp}) {
       texts += (*t)[l];
     }
   }
