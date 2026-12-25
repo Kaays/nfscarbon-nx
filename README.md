@@ -8,64 +8,54 @@
 <p align=center>
   <a href="https://kaays.github.io/nfscarbon-nx/"><img src="https://img.shields.io/badge/INSTALL-kaays.github.io%2Fnfscarbon--nx-f29b1d?style=for-the-badge" alt="Install: kaays.github.io/nfscarbon-nx"></a>
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Kaays/nfscarbon-nx?style=for-the-badge&label=latest" alt="Latest release"></a>
-  <a href="#v200-coming-soon"><img src="https://img.shields.io/badge/v2.0.0-COMING%20SOON-d7263d?style=for-the-badge" alt="v2.0.0: coming soon"></a>
 </p>
 
-<h2 align=center id="v200-coming-soon">🚧 v2.0.0 is coming soon 🚧</h2>
+> [!TIP]
+> **Install it in three steps, no RAR and no folders to copy by hand:**
+> 1. Open **[kaays.github.io/nfscarbon-nx](https://kaays.github.io/nfscarbon-nx/)** in Chrome, Edge or Firefox on a PC.
+> 2. Choose your disc image (`.iso`) or extracted disc folder and press **Full package**: the page finds your
+>    edition, makes the game's shaders from your disc and saves a ready `nfscarbon-nx.zip` with everything in place.
+> 3. Extract the zip into `sdmc:/switch/` on the SD card and start the game from the
+>    [HOME Menu forwarder](#the-fourth-cpu-core-recommended) of the [latest release](../../releases/latest), or `nfscarbon.nro` with
+>    title takeover (hold **R** while starting any game). See [Install](#install-prebuilt-nro).
+>
+> Your game files never leave your computer: everything runs in the browser. If you already have the game on the SD card,
+> **Update only** makes a small zip without the game files.
 
-> [!WARNING]
-> **v2.0.0 is not out yet.** The version you can download and install today is **v1.1.0**.
-> This page already describes v2.0.0, which is still being made and tested: what is marked **v2.0.0, coming soon** below is
-> **not in v1.1.0**. For v1.1.0's speed and settings see
-> [its own README](https://github.com/Kaays/nfscarbon-nx/blob/v1.1.0/README.md).
+**New in v2.0.0** ([release notes](docs/releases/v2.0.0.md)):
 
-| | v1.1.0: **download now** | v2.0.0: **coming soon** |
+| | v1.1.0 | v2.0.0 |
 |---|---|---|
 | Renderer | Vulkan (Mesa NVK) | new, on deko3d, the Switch's own graphics API |
 | Race Wars at stock clocks, handheld | 19-28 FPS at 540p | about 30 FPS at 720p |
-| Settings | in the game's Options menu | a menu of its own over the game, in 13 languages |
+| Settings | in the game's Options menu | a [menu of its own](#the-game-menu) over the game, in 13 languages |
 | Updates | by hand or from the installer page | also from the console |
-| Editions | all nine | all nine are planned; played on the Collector's Edition (USA) so far |
-
-> [!TIP]
-> **Install v1.1.0 in three steps, no RAR and no folders to copy by hand:**
-> 1. Open **[kaays.github.io/nfscarbon-nx](https://kaays.github.io/nfscarbon-nx/)** in Chrome, Edge or Firefox on a PC.
-> 2. Choose your disc image (`.iso`) or extracted disc folder and press **Full package**: the page finds your
->    edition and saves a ready `nfscarbon-nx.zip` (program, settings, shader pack and your game, all in place).
-> 3. Extract the zip into `sdmc:/switch/` on the SD card and start `nfscarbon.nro` with title takeover (hold **R**
->    while starting any game) or a forwarder (see [Install](#install-prebuilt-nro)).
->
-> Your game files never leave your computer: everything runs in the browser. For a new version, **Update only**
-> makes a small zip without the game files.
+| Shaders | a shader pack, the rest compiled while playing | made from your disc, prepared once at the first start |
 
 An **unofficial, work-in-progress** native Nintendo Switch port of the Xbox 360 version of **Need for Speed: Carbon**
 (2006).
 
 It is not an emulator. The PowerPC code of the game's `default.xex` is statically recompiled to C++ with
 [ReXGlue](https://github.com/rexglue/rexglue-sdk), compiled for the Switch with devkitA64, and the game is drawn by a
-native renderer: Vulkan in v1.1.0, **deko3d**, the Switch's own graphics API, from v2.0.0.
+native renderer on **deko3d**, the Switch's own graphics API.
 
 > [!IMPORTANT]
 > **Playable.** The game boots, the menus, career, cutscenes and races all work, with sound and videos.
 >
-> **The renderer changes with v2.0.0.** Up to v1.1.0 the game is drawn with Vulkan on Mesa's NVK driver. The new renderer
-> works one level higher: it takes the game's Direct3D calls themselves and draws them with deko3d. The source in this
-> repository is already v2.0.0's, and the old renderer and the Mesa driver are gone from it.
+> **The renderer is new in v2.0.0.** Up to v1.1.0 the game was drawn with Vulkan on Mesa's NVK driver. The new renderer works
+> one level higher: it takes the game's Direct3D calls themselves and draws them with deko3d. The old renderer and the Mesa
+> driver are gone from this repository.
 >
 > Editions: **USA**, **Europe**, **Europe (Nordic)**, **France**, **Italy**, **Germany**, **Spain** and both
 > **Collector's Editions** (see [Edition](#edition)).
 
 ## Performance
 
-> [!WARNING]
-> **v2.0.0, coming soon.** These are measurements of a version still being made, not of the v1.1.0 you can download (its speed
-> is the first column of the first table).
-
-The new renderer at the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz), handheld, **1280x720**,
+At the Switch's **stock clocks** (CPU 1020 MHz, GPU 460.8 MHz, RAM 1331 MHz), handheld, **1280x720**,
 in Race Wars, the heaviest races of the game. The frame rate is capped at 30
 (`carbon_gpu_fps_cap`), as on the Xbox 360.
 
-| Scene | v1.1.0 (Vulkan), 540p | deko3d renderer, 720p |
+| Scene | v1.1.0 (Vulkan), 540p | v2.0.0 (deko3d), 720p |
 |---|---|---|
 | Race starts, the whole pack on screen | 19 FPS | **29-30 FPS** |
 | The rest of the race | 28 FPS | **30 FPS** |
@@ -114,13 +104,15 @@ two minutes:
 
 ### Known issues
 
-Of v2.0.0, as it is now:
+- **The first start prepares the game's shaders on the console**, about 50 seconds behind a window that shows how far it is. The
+  results are kept on the SD card, so it happens once. In our tests of the nine editions nothing had to be compiled after it.
+- **The busiest moments**, about 4,000 draws a frame, go to 27-28 FPS at stock clocks: the CPU is the limit there.
+- After a split-screen race with the second controller switched off, starting the career in the same run can end in an empty
+  PAUSE screen: start the game again.
+- Video clips made with the capture button can come out choppy on battery ([#4](../../issues/4)).
 
-- **The first start compiles the game's shaders on the console**, behind a window that shows how far it is. The results are
-  kept on the SD card, so it happens once. What a scene needs beyond that list is still compiled while playing, once.
-
-Gone with the new renderer: the road texture that disappeared for 1-2 seconds. Fixed since v1.1.0: the flash of light over
-the road every few seconds in races (another car's headlight).
+Gone since v1.1.0: the road texture that disappeared for 1-2 seconds, and the flash of light over the road every few seconds in
+races (another car's headlight).
 
 ## What you need
 
@@ -130,51 +122,54 @@ the road every few seconds in races (another car's headlight).
 
 ## Install (prebuilt NRO)
 
-> [!NOTE]
-> This installs **v1.1.0**, the latest release, with the previous renderer. v2.0.0 will come the same way.
-
 ### The easy way: the installer page
 
 Open **[kaays.github.io/nfscarbon-nx](https://kaays.github.io/nfscarbon-nx/)** in Chrome, Edge or Firefox on a
 PC, choose your disc image (`.iso`) or extracted disc folder, and press **Full package**. The page names your
-edition, downloads the right build and the shader pack, and saves `nfscarbon-nx.zip` with everything in place
-(`nfscarbon.nro`, `nfscarbon.toml`, `shaders/`, and your game in `game_root/`). Extract it into `sdmc:/switch/` and
-launch it as in step 3 below. Everything runs in your browser: the game files are never uploaded. For a new version,
-**Update only** makes a small zip with the new program, settings and shaders, without the game files.
+edition, downloads the right build, finds the game's shaders on your disc and makes them ready for the Switch (a minute or so), and
+saves `nfscarbon-nx.zip` with everything in place. Extract it into `sdmc:/switch/`:
+
+```text
+sdmc:/switch/nfscarbon-nx/
+  nfscarbon.nro
+  nfscarbon.toml            (settings)
+  pipeline_seed.bin         (which shaders the first start prepares)
+  deko3d_glsl.bin           (the game's shaders, made from your disc)
+  game_root/                (the files of your disc: default.xex, NFS/, Movies/, ...)
+```
+
+Keep these names: the game looks for its files in `game_root`. Everything runs in your browser: the game files are never
+uploaded. For a new version, **Update only** makes a small zip with everything but the game files.
+
+Then start it in one of two ways:
+
+- **From the HOME Menu** (recommended): install `nfscarbon-nx-forwarder.nsp` from the
+  [latest release](../../releases/latest) the way you install other NSP files. It gives the game
+  [four CPU cores](#the-fourth-cpu-core-recommended), and one file serves all nine editions. Delete an older forwarder of this port
+  first.
+- **With title takeover**: hold **R** while starting any installed game, then choose `nfscarbon.nro` in the Homebrew Menu. Three
+  cores only. Album (applet) mode does not give enough memory.
 
 ### By hand (advanced)
 
-Only if you cannot use the installer page: the archives on the Releases page hold the same files.
+The archives on the [Releases](../../releases) page hold `nfscarbon.nro`, `nfscarbon.toml` and `pipeline_seed.bin`, but **not
+`deko3d_glsl.bin`**, without which nothing of the game is drawn: it is made from your disc, by the installer page or on a PC with
+the steps under [Build from source](#build-from-source) (7). Put the four files and `game_root/` together as above; each NRO
+only runs its own disc (see [Edition](#edition) to tell yours).
 
-1. Download the archive for your edition from the [Releases](../../releases) page (USA, Europe, Europe
-   (Nordic), France, Italy, Germany, Spain or a Collector's Edition). Each one holds `nfscarbon.nro`, `nfscarbon.toml` and the shader pack (`shaders/`). Each NRO only runs its own disc (see
-   [Edition](#edition) to tell yours).
-2. Put them on the SD card with the files of your disc:
-
-   ```text
-   sdmc:/switch/nfscarbon-nx/
-     nfscarbon.nro
-     nfscarbon.toml            (settings)
-     shaders/                  (shader pack: pipelines built at the first start)
-     game_root/                (the files of your disc: default.xex, NFS/, MOVIES/, ...)
-   ```
-
-   A `.iso` next to the NRO also works instead of `game_root/`. To extract a disc image on a PC:
-   `python3 tools/fase1_extraer.py path/to/game.iso -o game_root`.
-3. Launch it with **title takeover** (hold **R** while starting any installed game) or with a forwarder that uses a
-   **39-bit address space**. Album (applet) mode does not give enough memory.
+A `.iso` next to the NRO also works instead of `game_root/`. To extract a disc image on a PC:
+`python3 tools/fase1_extraer.py path/to/game.iso -o game_root`.
 
 Any folder works: the game, saves (`nfscarbon/`), logs (`logs/`) and the pipeline cache are all found next to
 the NRO. Achievements are kept in `nfscarbon/achievements/`; at each start the port also writes
 `names.toml` there (names, texts and gamerscore read from your `default.xex`), so store apps such as PortZone can
 list them (`nfscarbon_achievement_names = false` turns it off). To keep several editions, use one folder each (for example `nfscarbon-nx-usa/`, `nfscarbon-nx-pal2/`, `nfscarbon-nx-fr/`,
-each with its NRO, toml and `game_root/`) and one forwarder each.
+each with its own files and `game_root/`) and make a forwarder for each in Sphaira: the release's one starts `nfscarbon-nx/`.
 
 ## Build from source
 
-> [!WARNING]
-> **This builds v2.0.0 as it is today: unfinished, and tried on one edition so far.** To build the released version, check out the tag
-> [`v1.1.0`](https://github.com/Kaays/nfscarbon-nx/tree/v1.1.0) and follow the README there.
+> [!NOTE]
+> `main` can be ahead of the release. The source of the version you can download is its tag, under [Releases](../../releases).
 
 For working on the port (adding a disc, debugging, what is still open), see [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
@@ -252,16 +247,18 @@ Measured with the same build at stock clocks and 720p (2026-12-23):
 | Sound in crowded races | breaks up | clean |
 
 The game's threads use every core the process is given. What gives the process core 3 is the launcher
-(the forwarder's NPDM), so this needs a HOME Menu forwarder, not title takeover. The forwarder needs a **39-bit address
-space**. If it was made with three cores, **4-core mode** in the [game menu](#the-game-menu) (v2.0.0, coming soon) gives it the fourth from its
-next start (it writes the forwarder's `main.npdm` in `atmosphere/contents`, and takes it away again when turned off; not
-tried on the console yet). Or make the forwarder with four:
+(the forwarder's NPDM), so this needs a HOME Menu forwarder, not title takeover.
 
-1. In [Sphaira](https://github.com/ITotalJustice/sphaira), install a forwarder for `nfscarbon.nro`,
-   set its CPU core count to **4** and its address space to **39-bit**. Replace an existing forwarder by deleting it first (the game
-   folder, saves and logs on the SD card stay as they are).
-2. Start the game from that forwarder. `logs/rex/rex_perfil.log` shows `nucleos del proceso 4
-   (mascara 0xF)` when it works.
+**The easy way**: `nfscarbon-nx-forwarder.nsp` from the [latest release](../../releases/latest) has the four cores and the
+**39-bit address space** the game needs, and starts `sdmc:/switch/nfscarbon-nx/nfscarbon.nro`. Delete an existing forwarder of the
+port first (the game folder, saves and logs on the SD card stay as they are).
+
+For a folder with another name, make your own in [Sphaira](https://github.com/ITotalJustice/sphaira): install a forwarder for its
+`nfscarbon.nro`, with the CPU core count at **4** and the address space at **39-bit**. `logs/rex/rex_perfil.log` shows
+`nucleos del proceso 4 (mascara 0xF)` when it works.
+
+A forwarder with three cores can also get the fourth from **4-core mode** in the [game menu](#the-game-menu), from its next start: it
+writes the forwarder's `main.npdm` in `atmosphere/contents`, and takes it away again when turned off (not tried on the console yet).
 
 Other forwarder tools: patch the forwarder's `main.npdm` with `python3 tools/npdm_core3.py main.npdm -o
 main.npdm.core3` (highest allowed core 2 -> 3 in both kernel capability tables, nothing else) and put it
@@ -270,11 +267,6 @@ at `sdmc:/atmosphere/contents/<forwarder title id>/exefs/main.npdm`.
 Core 3 is shared with the system (HOME menu, overlays, background services): not tested in long sessions.
 
 ## Settings
-
-> [!WARNING]
-> **v2.0.0, coming soon.** The game menu, the update from the console and several of the settings below are not in v1.1.0, whose
-> settings are in the game's own Options menu and in
-> [its README](https://github.com/Kaays/nfscarbon-nx/blob/v1.1.0/README.md).
 
 ### The game menu
 
@@ -295,8 +287,7 @@ downloads this edition's file from the [releases](../../releases), checks it, an
 your saves and settings stay. `update_check = false` in `nfscarbon.toml` turns the question to GitHub off.
 
 > [!NOTE]
-> New, and not played with much yet. The resolution and anti-aliasing rows are new to Carbon altogether; the defaults are
-> the game's own picture at 1280x720.
+> The resolution and anti-aliasing rows are new to Carbon altogether; the defaults are the game's own picture at 1280x720.
 
 ### Frame generation (experimental, off by default)
 

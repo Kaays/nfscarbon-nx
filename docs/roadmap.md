@@ -8,8 +8,8 @@
    default");
 3. Most Wanted's menu (11): **in the source since 2026-12-24** and runs on the console: L + R + Right opens it, L + R +
    Down updates the NRO from the console when there is a new version, and its 4-core mode;
-4. the other editions (8);
-5. v2.0.0, as the big update, with a ready forwarder: an .nsp exported from Sphaira (1.1.4 or later) with 4 CPU cores and a
+4. ~~the other editions (8)~~ all nine run on the console (2026-12-25);
+5. **now**: v2.0.0, as the big update, with a ready forwarder: an .nsp exported from Sphaira (1.1.4 or later) with 4 CPU cores and a
    39-bit address space, so nobody has to set these by hand. It holds the NRO's path, not the NRO: one with
    `sdmc:/switch/nfscarbon-nx/nfscarbon.nro` should serve every edition and later versions. Made with the repository's own
    icon, not a personal one.
