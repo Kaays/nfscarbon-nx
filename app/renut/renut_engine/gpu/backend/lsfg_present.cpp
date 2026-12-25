@@ -196,6 +196,10 @@ int BlurFrameCapNow();
 // Port 742 (katamari_keys.cpp renutFrameLimit): the rate LSFG's 25 x2 / 20 x2 hold the game to, 0: none.
 extern std::atomic<int> g_renut_lsfg_hold_fps;
 #endif
+#if defined(NFSCARBON_MOTOR)
+// sdk/src/ui/switch_perf.cpp: a generated frame shown, for Status Monitor's number (as nfsmw-nx counts them).
+extern "C" void RexSwitchPerfGenerated();
+#endif
 
 namespace renut::gpu::lsfg_present {
 namespace {
@@ -1088,6 +1092,10 @@ void PresentWorker() {
         over25 += ms > 25.0;
       }
       (generated ? gens : reals) += 1;
+#if defined(NFSCARBON_MOTOR)
+      if (generated)
+        RexSwitchPerfGenerated();
+#endif
       last = t;
       if (!start)
         start = t;

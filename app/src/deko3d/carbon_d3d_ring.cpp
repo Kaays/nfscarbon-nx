@@ -44,6 +44,7 @@
 #include "renut_engine/perf/frame_stats.h"
 
 REXCVAR_DECLARE(int32_t, carbon_gpu_fps_cap);  // src/guest_gpu.cpp; nfscarbon.toml
+extern std::atomic<int> g_renut_lsfg_hold_fps;  // carbon_d3d_compat.cpp
 
 namespace nfscarbon::switch_port {
 bool Deko3dRendererActive();  // src/nfscarbon_switch.cpp: always true (see there why it is still asked)
@@ -135,7 +136,10 @@ thread_local bool t_present_seen = false;
 // (src/guest_gpu.cpp), so without this the menus ran at 60 at every setting. The wait is counted as the frame
 // limiter's (frame_stats source 3).
 void LimitFrameRate() {
-  const int32_t cap = REXCVAR_GET(carbon_gpu_fps_cap);
+  int32_t cap = REXCVAR_GET(carbon_gpu_fps_cap);
+  // Frame generation's own rate for the real frames (30, 25 or 20), when it runs and the cap is not lower.
+  if (const int hold = g_renut_lsfg_hold_fps.load(std::memory_order_relaxed); hold > 0 && (cap <= 0 || cap > hold))
+    cap = hold;
   static double next = 0.0;  // the game's one drawing thread
   if (cap <= 0) {
     next = 0.0;

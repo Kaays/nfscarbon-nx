@@ -115,5 +115,21 @@ if(COMMAND rexglue_apply_target_settings)
 endif()
 renut_gpu_setup(nfscarbon_deko3d)
 
+# Frame generation at the present (renut_lsfg_mode, off by default): lsfg-deko3d (PalindromicBreadLoaf, GPL-3.0-or-later,
+# its runtime subset) and the generator of the engine, as nfsmw-nx builds them. Its shaders are made on the player's PC from
+# their own Lossless.dll (tools/lsfg_prepare.mjs) and live only on their SD card: never in this tree.
+set(_lsfg_dir "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/lsfg-deko3d")
+add_library(lsfg_deko3d STATIC
+    "${_lsfg_dir}/src/binding.cpp" "${_lsfg_dir}/src/cache_format.cpp" "${_lsfg_dir}/src/cache_load.cpp"
+    "${_lsfg_dir}/src/cache_store.cpp" "${_lsfg_dir}/src/dksh.cpp" "${_lsfg_dir}/src/error.cpp"
+    "${_lsfg_dir}/src/image_graph.cpp" "${_lsfg_dir}/src/layout.cpp" "${_lsfg_dir}/src/pe_resources.cpp"
+    "${_lsfg_dir}/src/schedule.cpp" "${_lsfg_dir}/src/sha256.cpp" "${_lsfg_dir}/src/shader_set.cpp"
+    "${_lsfg_dir}/src/spirv_module.cpp")
+target_include_directories(lsfg_deko3d PUBLIC "${_lsfg_dir}/include")
+target_compile_features(lsfg_deko3d PUBLIC cxx_std_20)
+target_link_libraries(nfscarbon_deko3d PRIVATE lsfg_deko3d)
+target_sources(nfscarbon_deko3d PRIVATE "${NFSCARBON_RENUT_DIR}/renut_engine/gpu/backend/lsfg_present.cpp")
+target_compile_definitions(nfscarbon_deko3d PRIVATE RENUT_LSFG=1)
+
 target_link_libraries(nfscarbon PRIVATE nfscarbon_deko3d)
 message(STATUS "nfscarbon: deko3d renderer at Direct3D level linked in")

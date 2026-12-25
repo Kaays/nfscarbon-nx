@@ -155,5 +155,6 @@ should answer:
 - **the updater**: its download, checks, unpacking and merge of the settings were run on the PC against GitHub's v1.1.0 zip
   and against cut and wrong files; its network and renames on the console were not.
 
-Left out of Most Wanted's menu: frame generation (needs Lossless Scaling's file), MSAA (races draw single-sampled), the
+Frame generation, left out at first, is in since 2026-12-25 ([issue 7](https://github.com/Kaays/nfscarbon-nx/issues/7); docs/deko3d-port.md).
+Left out of Most Wanted's menu: MSAA (races draw single-sampled), the
 music, saves and gamer picture tabs.

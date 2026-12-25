@@ -45,6 +45,8 @@ inline MenuIcon IconOfKey(const std::string& key) {
       {"renut_aa_handheld", MenuIcon::kSmooth},
       {"renut_aa_docked", MenuIcon::kSmooth},
       {"carbon_gpu_motion_blur", MenuIcon::kMotion},
+      {"renut_lsfg_mode", MenuIcon::kGauge},
+      {"renut_lsfg_performance", MenuIcon::kChip},
       {"banjo_renut_upscale_filter", MenuIcon::kUpscale},
       {"renut_mako_sharpness", MenuIcon::kSharp},
       {"renut_anisotropic_filtering", MenuIcon::kTexture},

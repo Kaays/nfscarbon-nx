@@ -103,6 +103,9 @@ uint64_t ThreadTicksOfHandle(uint32_t) { return 0; }
 
 // The frame cap the display sync reads (katamari_keys.cpp in its app): none; the game sets its own pace.
 int BlurFrameCapNow() { return 0; }
+// Frame generation on (lsfg_present.cpp): the real frames a second it wants, 0 none; LimitFrameRate (carbon_d3d_ring.cpp)
+// holds the game to it.
+std::atomic<int> g_renut_lsfg_hold_fps{0};
 
 // -------------------------------------------------------------------------------------------------------------------
 // What the engine's draw and queue read of the base's native D3D runtime (d3d_native_state.cpp, d3d/hooks/state.cpp),

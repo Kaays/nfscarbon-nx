@@ -172,6 +172,14 @@ std::string PictureRows(std::vector<Row>& rows, int language_row) {
   rows.push_back(MakeRow(GameMenuText(blur::T_AA_DOCKED), "renut_aa_docked", GameMenuText(blur::H_AA_DOCKED),
                          smoothing(), 0, false));
   rows.push_back(MakeRow(kBlur[l], "carbon_gpu_motion_blur", kBlurHelp[l], OnOff(), 0, false));
+  // Frame generation (renut_engine/gpu/backend/lsfg_present.cpp), off by default; it needs the player's own shader files.
+  rows.push_back(MakeRow(GameMenuText(blur::T_LSFG), "renut_lsfg_mode", GameMenuText(blur::H_LSFG),
+                         {Number(GameMenuText(blur::C_OFF), "0"), Number("30 x2", "1"), Number("25 x2", "2"),
+                          Number("20 x2", "3")},
+                         0, false));
+  rows.push_back(MakeRow(GameMenuText(blur::T_LSFGQ), "renut_lsfg_performance", GameMenuText(blur::H_LSFGQ),
+                         {Number(GameMenuText(blur::C_LSFG_PERF), "true"), Number(GameMenuText(blur::C_LSFG_QUAL), "false")},
+                         0, false));
   rows.push_back(MakeRow(GameMenuText(blur::T_UPSCALE), "banjo_renut_upscale_filter", GameMenuText(blur::H_UPSCALE),
                          {Number("Nearest", "3"), Number("Bilinear", "0"), Number("FSR Full", "2"),
                           Number("FSR Lite", "5"), Number("MAKO", "6")},

@@ -207,6 +207,23 @@ without them.
 
 Left: the installer page making the package from the player's disc.
 
+## Frame generation (2026-12-25)
+
+Asked for in issue 7. The engine carried it already (blacklight_reswitch's generator over lsfg-deko3d, `backend/lsfg_present.cpp`);
+its library and three ends were missing: `app/thirdparty/lsfg-deko3d`, `RENUT_LSFG` in `cmake/deko3d_engine.cmake`, the rate it asks of
+the game (`g_renut_lsfg_hold_fps`, taken by `LimitFrameRate`), and the menu's two rows. Off by default; off, the present is as before.
+Status Monitor's number counts the generated frames, `rex_perfil.log` the game's own.
+
+- **Built, not run**: it compiles and its symbols are all there; no console has shown a generated frame of Carbon's yet, and
+  the shader files need a player's Lossless.dll.
+- **Is there room?** The generator's authors measured 5.1 ms of GPU a real frame (Beautiful Katamari, handheld 720p, the light
+  network, clocks not said). Carbon at stock clocks, windows of 10 s with over 1,500 draws a frame (the career of 2026-12-25): GPU
+  24.6 ms at 720p without anti-aliasing (8.7 left of 33.3), 27.4 with SMAA, motion blur and 8x anisotropy (5.9 left), 30.3 in
+  the crowded ones over 3,000 draws (3 left), 24.1 at 648 lines without anti-aliasing (9.2 left). So it may fit with
+  anti-aliasing off, and not in the crowds.
+- **To read in the log**: "[lsfg] ready", "[lsfg pace]" (frames shown a second, the interval before each), and with
+  `renut_lsfg_profile = 10` "[lsfg gpu]" (its cost in ms).
+
 ## The default renderer goes (2026-12-21)
 
 The player's decision: the deko3d renderer replaces the default (Vulkan/NVK) renderer entirely; there will not be two.

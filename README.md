@@ -282,7 +282,7 @@ at once, or when the menu closes; those marked `*` wait for the next start. It w
   headlight flash fix, rumble, button layout, sideways Joy-Cons, throttle on the right stick, left stick sensitivity, and
   the menu's own buttons, colour, font and background.
 - **Picture**: resolution in handheld mode (540p to 720p) and on the TV (720p to 1080p), fixed or dynamic, anti-aliasing
-  (SMAA or FXAA) for each, motion blur, the upscaling method, texture sharpness, scene detail and brightness.
+  (SMAA or FXAA) for each, motion blur, [frame generation](#frame-generation-experimental-off-by-default), the upscaling method, texture sharpness, scene detail and brightness.
 - **Achievements**: the game's own list.
 - **P1-P4 Controls**: the Switch button for each Xbox 360 button, for each player.
 
@@ -293,6 +293,26 @@ your saves and settings stay. `update_check = false` in `nfscarbon.toml` turns t
 > [!NOTE]
 > New, and not played with much yet. The resolution and anti-aliasing rows are new to Carbon altogether; the defaults are
 > the game's own picture at 1280x720.
+
+### Frame generation (experimental, off by default)
+
+**Frame generation (LSFG)** in the menu's Picture tab puts a made-up frame between every two real ones: 60 on screen from the
+game's 30. The game itself does not run faster and the controls answer a little later. **Not tried on the console with this game
+yet**; what it leaves of the frame rate at stock clocks is still to be measured.
+
+It uses the shaders of the PC program [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/). No part of
+it is in this repository or in the releases: you need your own copy, and the files made from its `Lossless.dll`. If the SD card
+already has them for another port (`config/lsfg/Cache/Deko3D/`), there is nothing to do. To make them, with
+[Node.js](https://nodejs.org) installed:
+
+```bash
+git clone https://github.com/lemasterxar5/blacklight_reswitch
+node tools/lsfg_prepare.mjs blacklight_reswitch/installer/wasm/lsfgprep-bundle.js "/path/to/Lossless.dll" lsfg
+```
+
+Copy the two folders it makes in `lsfg`, `Performance` and `Quality`, to `sdmc:/config/lsfg/Cache/Deko3D/`. Lossless Scaling 3.3 and
+newer keep their shaders in another form, which may not work here: in Steam, choose the `lsfg-vk` branch under the program's
+Properties > Betas. Without the files the game shows its real frames only.
 
 ### nfscarbon.toml
 

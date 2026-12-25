@@ -101,7 +101,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Frame generation (LSFG)",
         "LSFG quality",
-        "One generated frame between every two real ones (Lossless Scaling's network, see LSFG quality): twice the frames on screen, the game held at 30, 25 or 20 real frames a second (60, 50 or 40 on screen; 25 x2 and 20 x2 pace a little less evenly on the 60 Hz screen). Needs the shader cache made from your own Lossless.dll. Paused while this menu is open. Off: real frames only. Works only with the frame cap at 40 fps or more (or Off).",
+        "One generated frame between every two real ones (Lossless Scaling's network, see LSFG quality): twice the frames on screen, the game held at 30, 25 or 20 real frames a second (60, 50 or 40 on screen; 25 x2 and 20 x2 pace a little less evenly on the 60 Hz screen). Needs the shader cache made from your own Lossless.dll. Paused while this menu is open. Off: real frames only.",
         "The network that makes the generated frames. Performance: the light one, less GPU work. Quality: the full one, a cleaner picture in motion, more GPU work. Changes at once.",
         "Performance",
         "Quality",
@@ -169,7 +169,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Génération d'images (LSFG)",
         "Qualité LSFG",
-        "Une image générée entre chaque paire d'images réelles (le réseau de Lossless Scaling, voir Qualité LSFG) : deux fois plus d'images à l'écran, le jeu tenu à 30, 25 ou 20 images réelles par seconde (60, 50 ou 40 à l'écran ; 25 x2 et 20 x2 un peu moins réguliers sur l'écran à 60 Hz). Nécessite le cache de shaders créé à partir de votre propre Lossless.dll. En pause tant que ce menu est ouvert. Désactivé : images réelles uniquement. Ne fonctionne qu'avec une limite d'images à 40 i/s ou plus (ou désactivée).",
+        "Une image générée entre chaque paire d'images réelles (le réseau de Lossless Scaling, voir Qualité LSFG) : deux fois plus d'images à l'écran, le jeu tenu à 30, 25 ou 20 images réelles par seconde (60, 50 ou 40 à l'écran ; 25 x2 et 20 x2 un peu moins réguliers sur l'écran à 60 Hz). Nécessite le cache de shaders créé à partir de votre propre Lossless.dll. En pause tant que ce menu est ouvert. Désactivé : images réelles uniquement.",
         "Le réseau qui crée les images générées. Performance : le léger, moins de travail GPU. Qualité : le complet, une image plus nette en mouvement, plus de travail GPU. S'applique immédiatement.",
         "Performance",
         "Qualité",
@@ -238,7 +238,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Bildgenerierung (LSFG)",
         "LSFG-Qualität",
-        "Ein generiertes Bild zwischen je zwei echten (das Netz von Lossless Scaling, siehe LSFG-Qualität): doppelt so viele Bilder auf dem Bildschirm, das Spiel bei 30, 25 oder 20 echten Bildern pro Sekunde gehalten (60, 50 oder 40 auf dem Bildschirm; 25 x2 und 20 x2 laufen auf dem 60-Hz-Bildschirm etwas ungleichmäßiger). Benötigt den Shader-Cache aus deiner eigenen Lossless.dll. Pausiert, solange dieses Menü offen ist. Aus: nur echte Bilder. Wirkt nur mit einer Bildratenbegrenzung ab 40 fps (oder Aus).",
+        "Ein generiertes Bild zwischen je zwei echten (das Netz von Lossless Scaling, siehe LSFG-Qualität): doppelt so viele Bilder auf dem Bildschirm, das Spiel bei 30, 25 oder 20 echten Bildern pro Sekunde gehalten (60, 50 oder 40 auf dem Bildschirm; 25 x2 und 20 x2 laufen auf dem 60-Hz-Bildschirm etwas ungleichmäßiger). Benötigt den Shader-Cache aus deiner eigenen Lossless.dll. Pausiert, solange dieses Menü offen ist. Aus: nur echte Bilder.",
         "Das Netz, das die generierten Bilder erzeugt. Leistung: das leichte, weniger GPU-Arbeit. Qualität: das volle, ein saubereres Bild in Bewegung, mehr GPU-Arbeit. Wirkt sofort.",
         "Leistung",
         "Qualität",
@@ -307,7 +307,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Generazione di fotogrammi (LSFG)",
         "Qualità LSFG",
-        "Un fotogramma generato tra ogni coppia di fotogrammi reali (la rete di Lossless Scaling, vedi Qualità LSFG): il doppio dei fotogrammi a schermo, il gioco tenuto a 30, 25 o 20 fotogrammi reali al secondo (60, 50 o 40 a schermo; 25 x2 e 20 x2 un po' meno regolari sullo schermo a 60 Hz). Richiede la cache degli shader creata dal tuo Lossless.dll. In pausa mentre questo menu è aperto. Disattivato: solo fotogrammi reali. Funziona solo con il limite di fotogrammi a 40 fps o più (o disattivato).",
+        "Un fotogramma generato tra ogni coppia di fotogrammi reali (la rete di Lossless Scaling, vedi Qualità LSFG): il doppio dei fotogrammi a schermo, il gioco tenuto a 30, 25 o 20 fotogrammi reali al secondo (60, 50 o 40 a schermo; 25 x2 e 20 x2 un po' meno regolari sullo schermo a 60 Hz). Richiede la cache degli shader creata dal tuo Lossless.dll. In pausa mentre questo menu è aperto. Disattivato: solo fotogrammi reali.",
         "La rete che crea i fotogrammi generati. Prestazioni: quella leggera, meno lavoro della GPU. Qualità: quella completa, un'immagine più pulita in movimento, più lavoro della GPU. Si applica subito.",
         "Prestazioni",
         "Qualità",
@@ -375,7 +375,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Generación de fotogramas (LSFG)",
         "Calidad de LSFG",
-        "Un fotograma generado entre cada dos reales (la red de Lossless Scaling, ver Calidad de LSFG): el doble de fotogramas en pantalla, el juego fijado a 30, 25 o 20 fotogramas reales por segundo (60, 50 o 40 en pantalla; 25 x2 y 20 x2 algo menos regulares en la pantalla de 60 Hz). Necesita la caché de shaders creada con tu propio Lossless.dll. En pausa mientras este menú está abierto. Desactivado: solo fotogramas reales. Solo funciona con el límite de fotogramas en 40 fps o más (o desactivado).",
+        "Un fotograma generado entre cada dos reales (la red de Lossless Scaling, ver Calidad de LSFG): el doble de fotogramas en pantalla, el juego fijado a 30, 25 o 20 fotogramas reales por segundo (60, 50 o 40 en pantalla; 25 x2 y 20 x2 algo menos regulares en la pantalla de 60 Hz). Necesita la caché de shaders creada con tu propio Lossless.dll. En pausa mientras este menú está abierto. Desactivado: solo fotogramas reales.",
         "La red que crea los fotogramas generados. Rendimiento: la ligera, menos trabajo de GPU. Calidad: la completa, una imagen más limpia en movimiento, más trabajo de GPU. Se aplica al momento.",
         "Rendimiento",
         "Calidad",
@@ -442,7 +442,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Generowanie klatek (LSFG)",
         "Jakość LSFG",
-        "Jedna wygenerowana klatka między każdymi dwiema prawdziwymi (sieć Lossless Scaling, zob. Jakość LSFG): dwa razy więcej klatek na ekranie, gra utrzymywana na 30, 25 lub 20 prawdziwych klatkach na sekundę (60, 50 lub 40 na ekranie; 25 x2 i 20 x2 nieco mniej równo na ekranie 60 Hz). Wymaga pamięci podręcznej shaderów utworzonej z twojego własnego pliku Lossless.dll. Wstrzymane, gdy to menu jest otwarte. Wył.: tylko prawdziwe klatki. Działa tylko z limitem klatek 40 kl./s lub więcej (albo wyłączonym).",
+        "Jedna wygenerowana klatka między każdymi dwiema prawdziwymi (sieć Lossless Scaling, zob. Jakość LSFG): dwa razy więcej klatek na ekranie, gra utrzymywana na 30, 25 lub 20 prawdziwych klatkach na sekundę (60, 50 lub 40 na ekranie; 25 x2 i 20 x2 nieco mniej równo na ekranie 60 Hz). Wymaga pamięci podręcznej shaderów utworzonej z twojego własnego pliku Lossless.dll. Wstrzymane, gdy to menu jest otwarte. Wył.: tylko prawdziwe klatki.",
         "Sieć tworząca wygenerowane klatki. Wydajność: lekka, mniej pracy GPU. Jakość: pełna, czystszy obraz w ruchu, więcej pracy GPU. Działa od razu.",
         "Wydajność",
         "Jakość",
@@ -509,7 +509,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Генерация кадров (LSFG)",
         "Качество LSFG",
-        "Один сгенерированный кадр между каждыми двумя настоящими (сеть Lossless Scaling, см. Качество LSFG): вдвое больше кадров на экране, игра держится на 30, 25 или 20 настоящих кадрах в секунду (60, 50 или 40 на экране; 25 x2 и 20 x2 на экране 60 Гц идут чуть менее ровно). Нужен кэш шейдеров, созданный из вашего собственного Lossless.dll. Приостанавливается, пока открыто это меню. Выкл.: только настоящие кадры. Работает только при ограничении кадров от 40 к/с (или выключенном).",
+        "Один сгенерированный кадр между каждыми двумя настоящими (сеть Lossless Scaling, см. Качество LSFG): вдвое больше кадров на экране, игра держится на 30, 25 или 20 настоящих кадрах в секунду (60, 50 или 40 на экране; 25 x2 и 20 x2 на экране 60 Гц идут чуть менее ровно). Нужен кэш шейдеров, созданный из вашего собственного Lossless.dll. Приостанавливается, пока открыто это меню. Выкл.: только настоящие кадры.",
         "Сеть, которая создаёт сгенерированные кадры. Производительность: лёгкая, меньше работы GPU. Качество: полная, более чистая картинка в движении, больше работы GPU. Применяется сразу.",
         "Производительность",
         "Качество",
@@ -577,7 +577,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "Geração de fotogramas (LSFG)",
         "Qualidade LSFG",
-        "Um fotograma gerado entre cada dois reais (a rede do Lossless Scaling, ver Qualidade LSFG): o dobro dos fotogramas no ecrã, o jogo mantido a 30, 25 ou 20 fotogramas reais por segundo (60, 50 ou 40 no ecrã; 25 x2 e 20 x2 um pouco menos regulares no ecrã de 60 Hz). Precisa da cache de shaders criada a partir do seu próprio Lossless.dll. Em pausa enquanto este menu está aberto. Desligado: só fotogramas reais. Só funciona com o limite de fotogramas a 40 fps ou mais (ou desligado).",
+        "Um fotograma gerado entre cada dois reais (a rede do Lossless Scaling, ver Qualidade LSFG): o dobro dos fotogramas no ecrã, o jogo mantido a 30, 25 ou 20 fotogramas reais por segundo (60, 50 ou 40 no ecrã; 25 x2 e 20 x2 um pouco menos regulares no ecrã de 60 Hz). Precisa da cache de shaders criada a partir do seu próprio Lossless.dll. Em pausa enquanto este menu está aberto. Desligado: só fotogramas reais.",
         "A rede que cria os fotogramas gerados. Desempenho: a leve, menos trabalho da GPU. Qualidade: a completa, uma imagem mais limpa em movimento, mais trabalho da GPU. Aplica-se de imediato.",
         "Desempenho",
         "Qualidade",
@@ -637,7 +637,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "フレーム生成（LSFG）",
         "LSFG品質",
-        "実フレーム2枚ごとの間に生成フレームを1枚挟みます（Lossless Scalingのネットワーク。LSFG品質を参照）。画面のフレームは2倍になり、ゲームは毎秒30、25、20の実フレームに保たれます（画面では60、50、40。25 x2と20 x2は60 Hzの画面ではやや不均一）。ご自身のLossless.dllから作ったシェーダーキャッシュが必要です。このメニューを開いている間は一時停止します。オフ：実フレームのみ。フレームレート上限が40fps以上（またはオフ）のときだけ働きます。",
+        "実フレーム2枚ごとの間に生成フレームを1枚挟みます（Lossless Scalingのネットワーク。LSFG品質を参照）。画面のフレームは2倍になり、ゲームは毎秒30、25、20の実フレームに保たれます（画面では60、50、40。25 x2と20 x2は60 Hzの画面ではやや不均一）。ご自身のLossless.dllから作ったシェーダーキャッシュが必要です。このメニューを開いている間は一時停止します。オフ：実フレームのみ。",
         "生成フレームを作るネットワーク。パフォーマンス：軽量でGPU負荷が少ない。品質：フル版で動きの中の映像がよりきれいですが、GPU負荷が増えます。すぐに反映されます。",
         "パフォーマンス",
         "品質",
@@ -697,7 +697,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "프레임 생성 (LSFG)",
         "LSFG 품질",
-        "실제 프레임 두 장 사이마다 생성된 프레임 한 장을 넣습니다(Lossless Scaling의 네트워크, LSFG 품질 참고). 화면의 프레임이 두 배가 되며 게임은 초당 실제 30, 25, 20프레임으로 유지됩니다(화면에서는 60, 50, 40; 25 x2와 20 x2는 60Hz 화면에서 조금 덜 고릅니다). 본인의 Lossless.dll로 만든 셰이더 캐시가 필요합니다. 이 메뉴가 열려 있는 동안은 일시 정지됩니다. 끔: 실제 프레임만. 프레임 제한이 40fps 이상(또는 끔)일 때만 작동합니다.",
+        "실제 프레임 두 장 사이마다 생성된 프레임 한 장을 넣습니다(Lossless Scaling의 네트워크, LSFG 품질 참고). 화면의 프레임이 두 배가 되며 게임은 초당 실제 30, 25, 20프레임으로 유지됩니다(화면에서는 60, 50, 40; 25 x2와 20 x2는 60Hz 화면에서 조금 덜 고릅니다). 본인의 Lossless.dll로 만든 셰이더 캐시가 필요합니다. 이 메뉴가 열려 있는 동안은 일시 정지됩니다. 끔: 실제 프레임만.",
         "생성 프레임을 만드는 네트워크. 성능: 가벼운 버전으로 GPU 작업이 적습니다. 품질: 전체 버전으로 움직임이 더 깨끗하지만 GPU 작업이 늘어납니다. 바로 적용됩니다.",
         "성능",
         "품질",
@@ -754,7 +754,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "帧生成（LSFG）",
         "LSFG 质量",
-        "每两个真实帧之间插入一个生成帧（Lossless Scaling 的网络，见 LSFG 质量）：屏幕上的帧数翻倍，游戏保持在每秒 30、25 或 20 个真实帧（屏幕上 60、50 或 40；在 60 Hz 屏幕上 25 x2 和 20 x2 稍不均匀）。需要用你自己的 Lossless.dll 制作的着色器缓存。此菜单打开时暂停。关：仅真实帧。仅在帧率上限为 40 帧或以上（或关）时生效。",
+        "每两个真实帧之间插入一个生成帧（Lossless Scaling 的网络，见 LSFG 质量）：屏幕上的帧数翻倍，游戏保持在每秒 30、25 或 20 个真实帧（屏幕上 60、50 或 40；在 60 Hz 屏幕上 25 x2 和 20 x2 稍不均匀）。需要用你自己的 Lossless.dll 制作的着色器缓存。此菜单打开时暂停。关：仅真实帧。",
         "生成帧所用的网络。性能：轻量版，GPU 负担更小。质量：完整版，运动画面更干净，GPU 负担更大。立即生效。",
         "性能",
         "质量",
@@ -811,7 +811,7 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // pgr4-nx (2026-12-11): T_LSFG, T_LSFGQ, H_LSFG, H_LSFGQ, C_LSFG_PERF, C_LSFG_QUAL
         "幀生成（LSFG）",
         "LSFG 品質",
-        "每兩個真實幀之間插入一個生成幀（Lossless Scaling 的網路，見 LSFG 品質）：螢幕上的幀數加倍，遊戲維持在每秒 30、25 或 20 個真實幀（螢幕上 60、50 或 40；在 60 Hz 螢幕上 25 x2 和 20 x2 稍不平均）。需要用你自己的 Lossless.dll 製作的著色器快取。此選單開啟時暫停。關：僅真實幀。僅在幀率上限為 40 fps 或以上（或關）時生效。",
+        "每兩個真實幀之間插入一個生成幀（Lossless Scaling 的網路，見 LSFG 品質）：螢幕上的幀數加倍，遊戲維持在每秒 30、25 或 20 個真實幀（螢幕上 60、50 或 40；在 60 Hz 螢幕上 25 x2 和 20 x2 稍不平均）。需要用你自己的 Lossless.dll 製作的著色器快取。此選單開啟時暫停。關：僅真實幀。",
         "產生生成幀所用的網路。效能：輕量版，GPU 負擔較小。品質：完整版，動態畫面更乾淨，GPU 負擔較大。立即生效。",
         "效能",
         "品質",
@@ -872,7 +872,16 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "3B görüntü 720p'nin (taşınabilir) ya da 1080p'nin (TV) altında çizildiğinde ekrana nasıl büyütüleceği. Nearest: en "
         "hafifi, bloklu. Bilinear: hafif ve pürüzsüz. FSR Full: AMD'nin keskinleştirmeli büyütmesi, en neti, en çok GPU "
         "zamanı alan. FSR Lite: aynı büyütmenin keskinleştirmesiz, daha hafif hâli. MAKO: tek geçişte keskin büyütme.",
-        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,  // frame generation: not in this port
+        "Kare üretme (LSFG)",
+        "LSFG kalitesi",
+        "Her iki gerçek karenin arasına bir üretilmiş kare koyar (Lossless Scaling'in ağıyla): ekrandaki kare sayısı iki "
+        "katına çıkar, oyun saniyede 30, 25 ya da 20 gerçek karede tutulur (ekranda 60, 50 ya da 40; 25 x2 ve 20 x2, 60 Hz "
+        "ekranda biraz daha düzensizdir). Kendi Lossless.dll dosyanızdan yapılan shader dosyalarını ister. Bu menü açıkken "
+        "durur. Kapalı: yalnızca gerçek kareler.",
+        "Kareleri üreten ağ. Performans: hafif olanı, GPU'yu daha az yorar. Kalite: tam olanı, harekette daha temiz "
+        "görüntü, GPU'yu daha çok yorar. Hemen değişir.",
+        "Performans",
+        "Kalite",
         "MAKO keskinliği",
         "MAKO'nun büyütülen 3B görüntüyü ne kadar keskinleştireceği, 0.0 (hiç) ile 1.0 arası. Büyütme yöntemi MAKO iken "
         "kullanılır; varsayılan 0.8. Hemen değişir.",

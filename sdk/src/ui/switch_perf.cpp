@@ -162,6 +162,11 @@ Sample g_samples[kMaxSamples];
 size_t g_sample_count = 0;
 
 std::atomic<u64> g_counters[kCounterCount];
+// Frames made by frame generation: in the overlay's number, not in the report's (which counts the game's own).
+std::atomic<u64> g_generated{0};
+u64 Shown() {
+  return g_counters[0].load(std::memory_order_relaxed) + g_generated.load(std::memory_order_relaxed);
+}
 
 /*
  * Wrapped libnx calls (see the file header): how many, how much time inside and, where it makes
@@ -917,7 +922,7 @@ struct TicOverlay {
 
   void Arrancar(u64 ahora) {
     tic = ahora;
-    presentados = g_counters[0].load(std::memory_order_relaxed);
+    presentados = Shown();
     // Publish what is known right away: the resolution is valid from the first instant (g_resolucion
     // starts at 1280x720 and the game corrects it when choosing the video mode), so the overlay's RES
     // row can show up even before the first frame.
@@ -932,7 +937,7 @@ struct TicOverlay {
       return;
     }
     const double segundos = double(ahora - tic) / double(freq);
-    const u64 ahora_presentados = g_counters[0].load(std::memory_order_relaxed);
+    const u64 ahora_presentados = Shown();
     const double fps = segundos > 0.0 ? double(ahora_presentados - presentados) / segundos : 0.0;
     media[pos] = fps;
     pos = (pos + 1) % 10;
@@ -1261,6 +1266,9 @@ void RexSwitchPerfAdd(unsigned id, u64 value) {
     g_counters[id].fetch_add(value, std::memory_order_relaxed);
   }
 }
+
+/* a frame made by frame generation was shown (the engine's lsfg_present.cpp). */
+void RexSwitchPerfGenerated() { g_generated.fetch_add(1, std::memory_order_relaxed); }
 
 /* max counter (23 = audio mix peak in ten-thousandths; the report resets it to 0). */
 void RexSwitchPerfMax(unsigned id, u64 value) {
