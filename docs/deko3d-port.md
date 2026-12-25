@@ -258,8 +258,9 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
 - **The other seven on the console** (2026-12-25, one or two races each, 720p, default settings, empty shader cache): pal2, pal,
   fr, it, de, es and collector_pal all start, make a profile, play their own language's videos (each checked against the
   game's decoder) and race. Preparation 46.2-51.3 s, no compile after it, no error or crash. 7.8-9.5 us a draw; 3,000-3,500
-  draws a frame at 28.9-30 fps. Race Wars (collector_pal, 4,340 draws) 27.9. Not tried: the career further on, subtitles
-  (pal has English, Dutch, Swedish, Danish and Finnish; only English was played).
+  draws a frame at 28.9-30 fps. Race Wars (collector_pal, 4,340 draws) 27.9. Subtitles show in pal with a language other
+  than English (the player's word). Not tried: the career further on. collector_usa built again the same day: 28.9 fps at 4,111
+  draws, no error.
 - fr, it, de and es look for four subtitle files (EA_Bumper_WS, EAHD_Bumper, INTRO19NG, INTRO20COUNTDOWN) that are not found;
   the Italian disc does not have them.
 - **Open, small**: at crowded race starts the sound misses its time for 20-130 ms, in every edition (the log's `hueco` lines
