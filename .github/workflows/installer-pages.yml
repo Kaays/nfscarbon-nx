@@ -1,8 +1,8 @@
 name: Installer page
 
-# Publishes installer/ on GitHub Pages with the release files it hands out. The edition zips (and the shader pack,
-# when there is one) are not stored in the repository: each deployment downloads them from a release of this
-# repository, writes their SHA-256 into release/manifest.json and publishes the page with them.
+# Publishes installer/ on GitHub Pages with the release files it hands out. The edition zips are not stored in the
+# repository: each deployment downloads them from a release of this repository, writes their SHA-256 into
+# release/manifest.json and publishes the page with them (installer/tools/assemble.sh puts it together).
 # Runs when a release is published, and by hand (Actions > Installer page > Run workflow). Not on a push: the page and the
 # release it hands out belong together, so a page made for the next release must not go out with the files of the last one.
 # Settings > Pages > Source must be "GitHub Actions".
@@ -43,16 +43,13 @@ jobs:
           if [ -z "$TAG" ]; then TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName); fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir installer/release --clobber \
-            --pattern 'nfscarbon-nx-*.zip' --pattern 'nfscarbon-shaders.zip'
+            --pattern 'nfscarbon-nx-*.zip'
 
       - name: Write the manifest
         run: node installer/tools/make_manifest.mjs "$TAG"
 
       - name: Assemble the site
-        run: |
-          mkdir _site
-          cp -r installer/index.html installer/app.js installer/worker.js installer/sw.js installer/banner.png \
-            installer/icon-32.png installer/icon-192.png installer/lib installer/release _site/
+        run: bash installer/tools/assemble.sh _site
 
       - uses: actions/configure-pages@v5
 

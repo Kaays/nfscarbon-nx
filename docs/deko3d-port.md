@@ -207,7 +207,12 @@ without them.
 - **The list is about done**: a last hour with Autosculpt, vinyls, split screen, races in the other bosses' districts and every
   setting tried added 16 (475 -> 491), none with a pair of shaders not met before. With the twins 529.
 
-Left: the installer page making the package from the player's disc.
+- **The installer page makes the package too** (2026-12-25, `installer/`, not published yet): the same search
+  (`tools/shader_containers.h`), XenosRecomp, DXC v1.8.2407 and SPIRV-Cross as WebAssembly, and the two Python tools as they are.
+  With the 79 captured containers, against the package the PC chain makes of them: every GLSL, constant and table number the
+  same (`installer/test/chain.mjs`). In Chromium on two slow cores, on a made-up disc (default.xex encrypted and packed, the
+  rest raw and in JDLZ blocks): 41 s for the update package. Its file is 1.4 MB, not compressed; the program unpacks it the same
+  way (checked on the PC with zstd's own code, not on the console). Not tried yet: a real disc.
 
 ## Frame generation (2026-12-25)
 

@@ -156,5 +156,9 @@ frames. With all of them learned (Dec 18 16:06): three Race Wars races, no flash
 
   `"shaders"` is `kShaders` in that file. When a version needs a new `deko3d_glsl.bin`, raise both: consoles then send the
   player to the installer page instead of updating by themselves.
+- The installer page is published with a release, or by hand from the Actions tab; not on a push (`installer/README.md`).
+  Before a release, try it on this computer with the new zips and a real disc. After a change to XenosRecomp, to
+  `tools/shader_containers.h` or to the versions in `tools/deko3d_tools.sh`, build its WebAssembly modules again
+  (`installer/wasm/src/build_wasm.sh`); the two Python tools are taken from `tools/` as they are.
 - To try an update without a release: put GitHub's answer (JSON, with the zip's path on the SD card as
   `browser_download_url`) on the SD card and set `update_url = "/path/to/it.json"` in `nfscarbon.toml`.

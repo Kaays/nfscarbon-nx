@@ -1,5 +1,6 @@
-// Builds the nfscarbon-nx.zip package from the player's own game files: the Switch build of their edition,
-// its settings, the shader pack (when the release has one) and, for a first installation, the game files.
+// Builds the nfscarbon-nx.zip package from the player's own game files: the Switch build of their edition, its settings,
+// the list of its shader variants, the shaders made from those files (lib/game_shaders.js) and, for a first installation, the
+// game files.
 // The structure follows nfsmw-nx-installer by StevensND (GPL-3.0).
 
 import { ZipWriter, zipSize } from './zip.js';
@@ -64,11 +65,12 @@ export async function identifyGame(files, manifest, { executableOnly = false } =
 }
 
 // files: [{ path, size, read(offset, length) }]
-// release: { manifest, archive (the release zip of this edition), shaders (the shader pack zip, or null) }
+// release: { manifest, archive (the release zip of this edition) }
+// makeShaders(files, count) -> Promise<deko3d_glsl.bin>
 // sink: { write(Uint8Array), close() } receiving the zip file
 // onSize(bytes) is called with the exact size of the zip before the first byte is written.
-// update: only the program, its settings and the shaders, for a folder that is already on the SD card.
-export async function createPackage(files, release, sink, log = () => {}, progress = () => {}, onSize = () => {},
+// update: everything but the game files, for a folder that is already on the SD card.
+export async function createPackage(files, release, makeShaders, sink, log = () => {}, progress = () => {}, onSize = () => {},
   { update = false } = {}) {
   const { xexHash, build } = await identifyGame(files, release.manifest);
   if (!build) {
@@ -78,28 +80,28 @@ export async function createPackage(files, release, sink, log = () => {}, progre
   if (update) {
     log(t('logUpdate'));
   }
-  const nro = await extractFromZip(release.archive, 'nfscarbon.nro');
-  const toml = await extractFromZip(release.archive, 'nfscarbon.toml');
-
-  // The shader pack holds its own paths (shaders/...), copied as they are into the game folder.
-  const shaderEntries = release.shaders ? listZip(release.shaders).filter((e) => !e.name.endsWith('/')) : [];
+  // What goes beside the program: its files from the release zip, then the shaders.
+  const program = [];
+  for (const { name } of listZip(release.archive)) {
+    program.push({ name, bytes: await extractFromZip(release.archive, name) });
+  }
+  for (const name of ['nfscarbon.nro', 'nfscarbon.toml']) {
+    if (!program.some((f) => f.name === name)) {
+      throw new Error(`${name} is not in ${build.zip}`);
+    }
+  }
+  program.push({ name: 'deko3d_glsl.bin', bytes: await makeShaders(files, release.manifest.shaders) });
 
   const game = update ? [] : files.filter((f) => isGameFile(f.path))
     .sort((a, b) => a.path.toLowerCase().localeCompare(b.path.toLowerCase()));
   onSize(zipSize([
-    { path: `${ROOT}/nfscarbon.nro`, size: nro.length },
-    { path: `${ROOT}/nfscarbon.toml`, size: toml.length },
-    ...shaderEntries.map((e) => ({ path: `${ROOT}/${e.name}`, size: e.size })),
+    ...program.map((f) => ({ path: `${ROOT}/${f.name}`, size: f.bytes.length })),
     ...game.map((f) => ({ path: `${ROOT}/game_root/${f.path}`, size: f.size })),
   ]));
+  progress(0);
   const zip = new ZipWriter(sink);
-  await zip.addBytes(`${ROOT}/nfscarbon.nro`, nro);
-  await zip.addBytes(`${ROOT}/nfscarbon.toml`, toml);
-  for (const e of shaderEntries) {
-    await zip.addBytes(`${ROOT}/${e.name}`, await extractFromZip(release.shaders, e.name));
-  }
-  if (shaderEntries.length) {
-    log(t('logShaders', { count: shaderEntries.length }));
+  for (const f of program) {
+    await zip.addBytes(`${ROOT}/${f.name}`, f.bytes);
   }
 
   const total = game.reduce((sum, f) => sum + f.size, 0);

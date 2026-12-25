@@ -211,7 +211,7 @@ Notes:
 - **Step 7**: the game's shaders are game data, so they are not in this repository nor in the NRO: the script takes them out of
   `assets/game_root_usa` and the image step 5 left in `assets/`, and makes `out/deko3d_game_shaders/sd/deko3d_glsl.bin`.
   Copy that file next to the NRO on the SD card; without it nothing of the game is drawn. It changes only when the shader
-  tools do, so not at every build. For v2.0.0 the installer page is to make it.
+  tools do, so not at every build. v2.0.0's installer page makes the same file in the browser.
 - **Editions**: the folders are per edition (`assets/game_root_<region>`, `pgo_<region>/`, `app/out/switch-<region>`).
   `REGION` picks the edition for steps 5 and 6 (`usa` by default, `pal2` for Europe, `pal` for Europe (Nordic), `fr`, `it`, `de`, `es`, `collector_usa`, `collector_pal`). For
   another edition, run step 5 for `usa` once
@@ -473,8 +473,8 @@ more than to anything else. Thank you for sharing them. If you like this port, h
 ## Legal
 
 Unofficial fan project, no affiliation with Electronic Arts or Nintendo. "Need for Speed" is a trademark of Electronic
-Arts Inc. The icon and banner in this repository are original artwork. The source tree contains no assets or
-program code from the original game, and nothing generated from it: building translates the game's code on the
+Arts Inc. The icon and the banner show the game's artwork and logo, © Electronic Arts. Apart from them the source tree contains no
+assets or program code from the original game, and nothing generated from it: building translates the game's code on the
 builder's own computer from their own copy. Users must provide their own legally obtained copy of the game. Running
 homebrew requires custom firmware, which violates Nintendo's terms of service and can get a console banned.
 

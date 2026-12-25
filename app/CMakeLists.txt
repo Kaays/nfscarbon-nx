@@ -267,7 +267,7 @@ if(NFSCARBON_FUNCTION_ORDER AND EXISTS "${NFSCARBON_ORDER_FILE}")
         VERBATIM)
 endif()
 
-# Homebrew Menu icon: a 256x256 JPEG (original artwork, no game assets).
+# Homebrew Menu icon: a 256x256 JPEG (the game's artwork, (c) Electronic Arts).
 # Without it the NRO gets libnx's default icon.
 # A personal icon in nfscarbon_icon_local.jpg (ignored by git, tools/make_icon.py) takes precedence.
 set(NFSCARBON_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../tools/switch/icon/nfscarbon_icon_local.jpg")

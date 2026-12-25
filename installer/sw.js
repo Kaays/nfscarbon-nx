@@ -6,19 +6,26 @@
 
 const PAGE_CACHE = 'nfscarbon-nx-page';
 const PROGRAM_CACHE = 'nfscarbon-nx-release';
-// Everything the page needs to make a package except the release files (kept only for the editions that are used).
+// What the page needs to open. The release files are kept only for the editions that are used, and the shader tools (wasm/,
+// pyodide/, py/: about 30 MB) from the first package on, like any other file of the page that is loaded.
 const PAGE_FILES = [
   './',
   'index.html',
   'app.js',
   'worker.js',
+  'shader_worker.js',
+  'shader_common.h',
   'banner.png',
   'icon-32.png',
   'icon-192.png',
+  'lib/game_shaders.js',
+  'lib/glsl.js',
+  'lib/glsl_package.js',
   'lib/i18n.js',
   'lib/installer.js',
   'lib/iso.js',
   'lib/unzip.js',
+  'lib/xex.js',
   'lib/zip.js',
   'release/manifest.json',
 ];

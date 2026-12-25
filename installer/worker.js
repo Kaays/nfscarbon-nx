@@ -1,11 +1,14 @@
 // Builds the package off the main thread and streams the zip to the download service worker.
 // The structure follows nfsmw-nx-installer by StevensND (GPL-3.0).
+import createGameShaders from './wasm/game_shaders.mjs';
+import { makeShaderPackage } from './lib/game_shaders.js';
 import { listIsoFiles } from './lib/iso.js';
 import { chunkSources, createPackage, identifyGame, releasePath, sha256 } from './lib/installer.js';
 import { formatSize, setLanguage, t } from './lib/i18n.js';
 
 const log = (text) => postMessage({ type: 'log', text });
 const progress = (fraction) => postMessage({ type: 'progress', fraction });
+const status = (text) => postMessage({ type: 'status', text });
 
 // Downloads a file, moving the progress bar and reporting the megabytes received.
 async function fetchBytes(url, size = 0) {
@@ -34,7 +37,7 @@ async function fetchBytes(url, size = 0) {
     progress(done / total);
     if (done - shown >= 2 * 1024 * 1024 || done === total) {
       shown = done;
-      postMessage({ type: 'status', text: t('downloaded', { done: formatSize(done), total: formatSize(total) }) });
+      status(t('downloaded', { done: formatSize(done), total: formatSize(total) }));
     }
   }
   return done === total ? bytes : bytes.subarray(0, done);
@@ -122,6 +125,87 @@ async function gameFiles(data) {
       }));
 }
 
+// The shader translation on several workers, one shader at a time each: about half a second a shader on one of them.
+function shaderWorkers() {
+  const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  const queue = [];
+  const workers = [];
+  let failed = null;
+  const next = (worker) => {
+    worker.job = queue.shift() || null;
+    if (worker.job) {
+      worker.postMessage(worker.job.message);
+    }
+  };
+  const fail = (error) => {
+    failed = error;
+    for (const job of [...queue.splice(0), ...workers.map((w) => w.job).filter(Boolean)]) {
+      job.reject(error);
+    }
+  };
+  for (let i = 0; i < count; i++) {
+    const worker = new Worker('./shader_worker.js', { type: 'module' });
+    worker.job = null;
+    worker.onmessage = ({ data }) => {
+      const { job } = worker;
+      if (data.error !== undefined) {
+        job.reject(new Error(data.error));
+      } else {
+        job.resolve(data.glsl);
+      }
+      next(worker);
+    };
+    worker.onerror = (event) => fail(new Error(event.message || 'shader_worker.js'));
+    workers.push(worker);
+  }
+  return {
+    makeGlsl: (name, hlsl) => new Promise((resolve, reject) => {
+      if (failed) {
+        reject(failed);
+        return;
+      }
+      queue.push({ message: { name, hlsl }, resolve, reject });
+      const idle = workers.find((w) => !w.job);
+      if (idle) {
+        next(idle);
+      }
+    }),
+    stop: () => workers.forEach((w) => w.terminate()),
+  };
+}
+
+// deko3d_glsl.bin from the player's files; wanted: how many shaders the game has (editions.json).
+async function makeShaders(files, wanted) {
+  log(t('findingShaders'));
+  const workers = shaderWorkers();
+  try {
+    const response = await fetch('./shader_common.h');
+    if (!response.ok) {
+      throw new Error(t('downloadFailed', { url: 'shader_common.h', status: response.status }));
+    }
+    const bytes = await makeShaderPackage(
+      await createGameShaders({ print: () => {}, printErr: () => {} }),
+      files,
+      { wanted, common: new Uint8Array(await response.arrayBuffer()), makeGlsl: workers.makeGlsl },
+      (count, read) => {
+        status(t('shadersFound', { count, total: wanted, size: formatSize(read) }));
+        progress(count / wanted);
+      },
+      (made, total) => {
+        if (!made) {
+          log(t('makingShaders'));
+        }
+        status(t('shadersMade', { count: made, total }));
+        progress(made / total);
+      },
+    );
+    log(t('shadersReady', { count: wanted, size: formatSize(bytes.length) }));
+    return bytes;
+  } finally {
+    workers.stop();
+  }
+}
+
 self.onmessage = async ({ data }) => {
   setLanguage(data.lang);
   const sink = data.mode === 'blob' ? blobSink() : portSink(data.port);
@@ -135,13 +219,7 @@ self.onmessage = async ({ data }) => {
     }
     log(t('downloadingBuild', { edition: build.edition }));
     const archive = await fetchChecked(build.zip, build.zip_sha256, build.zip_size);
-    let shaders = null;
-    if (manifest.shaders) {
-      log(t('downloadingShaders'));
-      shaders = await fetchChecked(manifest.shaders.file, manifest.shaders.sha256, manifest.shaders.size);
-    }
-    progress(0);
-    const result = await createPackage(files, { manifest, archive, shaders }, sink, log, progress,
+    const result = await createPackage(files, { manifest, archive }, makeShaders, sink, log, progress,
       (size) => postMessage({ type: 'size', size }), { update: Boolean(data.update) });
     postMessage({ type: 'done', result });
   } catch (error) {

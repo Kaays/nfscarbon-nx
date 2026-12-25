@@ -34,9 +34,9 @@ const TEXTS = {
       'nfscarbon.toml goes back to the default settings.',
     step3: '3. Put it on the SD card',
     install:
-      'Extract the zip into <code>sdmc:/switch/</code> (it makes <code>nfscarbon-nx/</code>). Start ' +
-      '<code>nfscarbon.nro</code> with <strong>title takeover</strong> (hold R while starting a game) or a forwarder ' +
-      'with a <strong>39-bit</strong> address space; four CPU cores and an overclock give the best frame rate (see the README).',
+      'Extract the zip into <code>sdmc:/switch/</code> (it makes <code>nfscarbon-nx/</code>; the folders inside keep their ' +
+      'names). Start <code>nfscarbon.nro</code> with <strong>title takeover</strong> (hold R while starting a game) or with ' +
+      'the HOME Menu forwarder of the release. The first start prepares the shaders for about a minute, once.',
     sourceCode: 'Source code and README',
     legal:
       'Need for Speed and Need for Speed: Carbon are trademarks of Electronic Arts Inc. nfscarbon-nx is an unofficial ' +
@@ -45,13 +45,17 @@ const TEXTS = {
       'into the zip saved on your computer. You need your own legally obtained copy of the game.',
     readingFiles: 'Reading the game files…',
     downloadingBuild: 'Downloading the build for {edition}…',
-    downloadingShaders: 'Downloading the shader pack…',
+    findingShaders: 'Looking for the game\'s shaders in your files…',
+    shadersFound: '{count} of {total} shaders found ({size} read)',
+    shadersMissing: 'Only {count} of the game\'s {total} shaders are in these files: the copy is damaged or was changed.',
+    makingShaders: 'Making the shaders for the Switch (about a minute; it depends on the computer)…',
+    shadersMade: '{count} of {total} shaders made',
+    shadersReady: 'Shaders ready: {count} ({size})',
     downloaded: '{done} of {total} downloaded',
     buildMismatch: 'The downloaded file is not the expected version ({file}). Reload the page and try again.',
     downloadFailed: 'Download failed: {url} (HTTP {status})',
     logEdition: 'Edition: {edition}',
     logUpdate: 'Update package: program, settings and shaders only',
-    logShaders: 'Shader pack: {count} files',
     copied: 'Copied: {path}',
     done: 'Package complete.',
     downloadStarted: 'Saving the zip ({size}).',
@@ -94,9 +98,9 @@ const TEXTS = {
       'nfscarbon.toml varsayılan ayarlara döner.',
     step3: '3. SD karta koy',
     install:
-      'Zip\'i <code>sdmc:/switch/</code> içine çıkar (<code>nfscarbon-nx/</code> klasörü oluşur). ' +
-      '<code>nfscarbon.nro</code>\'yu <strong>title takeover</strong> ile (bir oyunu açarken R\'ye basılı tut) ya da ' +
-      '<strong>39-bit</strong> adres alanlı bir forwarder ile başlat; en iyi FPS için dört çekirdek ve overclock (README\'ye bak).',
+      'Zip\'i <code>sdmc:/switch/</code> içine çıkar (<code>nfscarbon-nx/</code> klasörü oluşur; içindeki klasörlerin ' +
+      'adları değişmemeli). <code>nfscarbon.nro</code>\'yu <strong>title takeover</strong> ile (bir oyunu açarken R\'ye ' +
+      'basılı tut) ya da sürümün ana menü kısayoluyla başlat. İlk açılış, bir kereliğine, yaklaşık bir dakika shader hazırlar.',
     sourceCode: 'Kaynak kodu ve README',
     legal:
       'Need for Speed ve Need for Speed: Carbon, Electronic Arts Inc.\'in ticari markalarıdır. nfscarbon-nx resmi olmayan ' +
@@ -105,13 +109,17 @@ const TEXTS = {
       'bilgisayarına kaydedilen zip\'e gider. Oyunun yasal olarak edinilmiş kendi kopyan gerekir.',
     readingFiles: 'Oyun dosyaları okunuyor…',
     downloadingBuild: '{edition} için build indiriliyor…',
-    downloadingShaders: 'Shader paketi indiriliyor…',
+    findingShaders: 'Oyunun shader\'ları dosyalarında aranıyor…',
+    shadersFound: '{total} shader\'ın {count} tanesi bulundu ({size} okundu)',
+    shadersMissing: 'Oyunun {total} shader\'ından sadece {count} tanesi bu dosyalarda var: kopya bozuk ya da değiştirilmiş.',
+    makingShaders: 'Shader\'lar Switch için hazırlanıyor (yaklaşık bir dakika; bilgisayara göre değişir)…',
+    shadersMade: '{total} shader\'ın {count} tanesi hazır',
+    shadersReady: 'Shader\'lar hazır: {count} ({size})',
     downloaded: '{done} / {total} indirildi',
     buildMismatch: 'İndirilen dosya beklenen sürüm değil ({file}). Sayfayı yenileyip tekrar dene.',
     downloadFailed: 'İndirme başarısız: {url} (HTTP {status})',
     logEdition: 'Sürüm: {edition}',
     logUpdate: 'Güncelleme paketi: sadece program, ayarlar ve shader\'lar',
-    logShaders: 'Shader paketi: {count} dosya',
     copied: 'Kopyalandı: {path}',
     done: 'Paket tamamlandı.',
     downloadStarted: 'Zip kaydediliyor ({size}).',
