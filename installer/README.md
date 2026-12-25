@@ -16,7 +16,8 @@ Makes the Nintendo Switch package of nfscarbon-nx from the player's own Xbox 360
 `.github/workflows/installer-pages.yml` publishes this folder on GitHub Pages. The release files are not stored in
 the repository: each deployment downloads them from a release of this repository, writes `release/manifest.json`
 with their SHA-256 (`tools/make_manifest.mjs`) and publishes the page with them. It runs when a release is
-published, when `installer/` changes, and by hand from the Actions tab. Settings > Pages > Source must be
+published, and by hand from the Actions tab; not on a push, so a page made for the next release does not go out with the
+files of the last one. Settings > Pages > Source must be
 "GitHub Actions".
 
 A new edition needs its line in `editions.json` and its zip in the release (`tools/package_release.sh`).

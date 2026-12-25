@@ -3,15 +3,13 @@ name: Installer page
 # Publishes installer/ on GitHub Pages with the release files it hands out. The edition zips (and the shader pack,
 # when there is one) are not stored in the repository: each deployment downloads them from a release of this
 # repository, writes their SHA-256 into release/manifest.json and publishes the page with them.
-# Runs when a release is published, when installer/ changes, and by hand (Actions > Installer page > Run workflow).
+# Runs when a release is published, and by hand (Actions > Installer page > Run workflow). Not on a push: the page and the
+# release it hands out belong together, so a page made for the next release must not go out with the files of the last one.
 # Settings > Pages > Source must be "GitHub Actions".
 
 on:
   release:
     types: [published]
-  push:
-    branches: [main]
-    paths: ['installer/**', '.github/workflows/installer-pages.yml']
   workflow_dispatch:
     inputs:
       tag:
