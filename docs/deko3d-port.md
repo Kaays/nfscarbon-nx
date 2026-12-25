@@ -195,6 +195,16 @@ without them.
   `deko3d_glsl.bin` made from one works with the others, and what the renderer does for one shader by its hash holds in all.
   Read from the files: no other edition has been played with this renderer yet.
 
+- **Played with it** (the player's career to the first boss, 2026-12-24 / 25, collector_usa, Horizon OC installed): the
+  preparation did 396 of 396 in 2.6 s, 23 variants compiled (a console with a cache already; a start from nothing not yet seen). After
+  it no draw waited for a compile in 106 minutes, and the console did not go down (76 minutes in one piece; it had, earlier, with the
+  port's four clock sessions).
+- **The list**: 312 pipelines -> 475. 76 minutes of career at 720p added 4, SMAA, motion blur and 8x anisotropy included; the
+  other 159 came once the resolution was set to 648. 146 of them are pipelines the list had, without bit 31 of `fetch_pad` (constant
+  926: "everything at 1x", `SasrtPlainFetchMask`), which only a 720-line picture has. So a list from 720p alone leaves every other
+  resolution to compile while playing: 83 variants in 12 minutes here, in the background, no draw waiting. **For the
+  release's list**: 29 of its 1x pipelines have no such twin, and 8 of the others no 1x one: add them to the file when it is made.
+
 Left: the installer page making the package from the player's disc.
 
 ## The default renderer goes (2026-12-21)
