@@ -255,6 +255,16 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
   (12.1 without); 3,000-3,470 draws a frame held 29.5-30.0 fps, where the crowded race start had been at 23.6. The slowest
   frames of those starts are still 60-111 ms (1 % low 12.5-19). No compile, no error in a session of four minutes.
 - `tools/all_regions.sh` does all of it for each edition: codegen, the marks, the profile, the build.
+- **The other seven on the console** (2026-12-25, one or two races each, 720p, default settings, empty shader cache): pal2, pal,
+  fr, it, de, es and collector_pal all start, make a profile, play their own language's videos (each checked against the
+  game's decoder) and race. Preparation 46.2-51.3 s, no compile after it, no error or crash. 7.8-9.5 us a draw; 3,000-3,500
+  draws a frame at 28.9-30 fps. Race Wars (collector_pal, 4,340 draws) 27.9. Not tried: the career further on, subtitles
+  (pal has English, Dutch, Swedish, Danish and Finnish; only English was played).
+- fr, it, de and es look for four subtitle files (EA_Bumper_WS, EAHD_Bumper, INTRO19NG, INTRO20COUNTDOWN) that are not found;
+  the Italian disc does not have them.
+- **Open, small**: at crowded race starts the sound misses its time for 20-130 ms, in every edition (the log's `hueco` lines
+  one after another, up to 6): the mixer falls behind the queue of 85 ms. The player did not hear it.
+  `audio_switch_tramas_en_cola = 24` makes the queue 128 ms at the price of later sound (not tried).
 - pal2 and fr first failed to build ("profile data for function N is corrupted"): a function of the source without a pair has
   the address, so the name, of another function of the target, and its record had been copied beside that one's own (GCC wants
   one record of a number in a file). `tools/carry_profile.py` leaves such records out now (made again on the PC and built).
