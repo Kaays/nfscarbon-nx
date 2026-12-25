@@ -69,6 +69,7 @@ def read(path):
 
 
 def write(path, header, summary, records):
+    records = list({data[8:12]: data for data in reversed(records)}.values())[::-1]  # one of each number (the first)
     out = [struct.pack("<4I", *header), struct.pack(f"<{2 + len(summary)}I", SUMMARY, len(summary) * 4, *summary)]
     path.write_bytes(b"".join(out + records) + bytes(4))
 
@@ -179,8 +180,11 @@ def main():
                 came_from[by_file[ident(there)]] += 1
         used += len(records)
         if records:
+            # (Not under a number of this file's own functions: a source function without a pair can have the address, so the
+            # name, of another function here, and GCC stops at a file with two records of one number.)
             nearest = whole_files[max(came_from, key=came_from.get)]
-            records += [data for k, data in nearest.items() if k not in game]
+            taken = {ident(p + n) for n in names for p in ("", "__imp__")}
+            records += [data for k, data in nearest.items() if k not in game and k not in taken]
             write(out_dir / RECOMP.sub(f"nfscarbon_recomp.{number}.cpp.gcda", sample), header, summary, records)
 
     # The port's own files. The hooks' sources are translated for each edition (tools/region_sources.py): in app/src/ for usa,

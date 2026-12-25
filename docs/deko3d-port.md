@@ -255,6 +255,9 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
   (12.1 without); 3,000-3,470 draws a frame held 29.5-30.0 fps, where the crowded race start had been at 23.6. The slowest
   frames of those starts are still 60-111 ms (1 % low 12.5-19). No compile, no error in a session of four minutes.
 - `tools/all_regions.sh` does all of it for each edition: codegen, the marks, the profile, the build.
+- pal2 and fr first failed to build ("profile data for function N is corrupted"): a function of the source without a pair has
+  the address, so the name, of another function of the target, and its record had been copied beside that one's own (GCC wants
+  one record of a number in a file). `tools/carry_profile.py` leaves such records out now (made again on the PC and built).
 
 ## Split screen on one console (2026-12-25)
 
