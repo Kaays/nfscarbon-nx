@@ -2,11 +2,26 @@
 # setjmp found by tools/make_edition_manifest.py (usa 0x8279D060).
 
 cr_as_local = true
-non_volatile_as_local = false
+non_volatile_as_local = true
 xer_as_local = true
 ctr_as_local = true
 
 [functions]
+# Read registers their function set (tools/carry_speedups.py).
+"0x825C8E80" = { share_registers = true }
+"0x825CE6B0" = { share_registers = true }
+"0x828F1C60" = { share_registers = true }
+"0x828F2298" = { share_registers = true }
+"0x82A498A4" = { share_registers = true }
+"0x82A4CAE8" = { share_registers = true }
+"0x82A50824" = { share_registers = true }
+"0x82AE1AE0" = { share_registers = true }
+"0x82AE1E88" = { share_registers = true }
+"0x82AE2148" = { share_registers = true }
+"0x82AE23B0" = { share_registers = true }
+"0x82AE3FA0" = { share_registers = true }
+"0x82B038A8" = { share_registers = true }
+"0x82B03BF0" = { share_registers = true }
 # Bounds set by hand (pal2 0x827CFDA8): a switch table the scanner misses.
 "0x827CFDE8" = { end = 0x827D0340 }
 # setjmp: share_registers so the jmp_buf gets the caller's cr.

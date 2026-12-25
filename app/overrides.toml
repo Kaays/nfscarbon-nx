@@ -38,7 +38,7 @@
 #  tools/carry_speedups.py takes both to the other editions.
 # ----------------------------------------------------------------------------
 cr_as_local = true
-non_volatile_as_local = false
+non_volatile_as_local = true
 xer_as_local = true
 ctr_as_local = true
 
@@ -51,6 +51,21 @@ ctr_as_local = true
 #  can go in [entrypoint.functions] of nfscarbon_manifest.toml instead.
 # ----------------------------------------------------------------------------
 [functions]
+# Read registers their function set (tools/carry_speedups.py).
+"0x825C8DF0" = { share_registers = true }
+"0x825CE620" = { share_registers = true }
+"0x828F2CD0" = { share_registers = true }
+"0x828F3308" = { share_registers = true }
+"0x82A4A914" = { share_registers = true }
+"0x82A4DB58" = { share_registers = true }
+"0x82A51894" = { share_registers = true }
+"0x82AE2AE0" = { share_registers = true }
+"0x82AE2E88" = { share_registers = true }
+"0x82AE3148" = { share_registers = true }
+"0x82AE33B0" = { share_registers = true }
+"0x82AE4FA0" = { share_registers = true }
+"0x82B048A8" = { share_registers = true }
+"0x82B04BF0" = { share_registers = true }
 
 # setjmp: saves every register, including cr1-cr7, into the jmp_buf. With
 # cr_as_local its cr fields are its own (zero) locals; share_registers makes the

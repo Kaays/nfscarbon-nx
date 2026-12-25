@@ -319,7 +319,7 @@ includes = ["overrides_collector_pal.toml"]
 0x82641488 = {}  # it 0x826415B8
 0x826667B8 = {}  # pal2 0x82666980
 0x82666F08 = {}  # pal2 0x826670D0
-0x8266EA64 = {}  # pal2 0x8266EC2C
+0x8266EA64 = { share_registers = true }  # pal2 0x8266EC2C
 0x82686748 = {}  # fr 0x82686918
 0x82686750 = {}  # fr 0x82686920
 0x82686758 = {}  # fr 0x82686928
@@ -345,145 +345,145 @@ includes = ["overrides_collector_pal.toml"]
 0x826867F8 = {}  # fr 0x826869C8
 0x82686800 = {}  # fr 0x826869D0
 0x82686808 = {}  # fr 0x826869D8
-0x826D24B4 = {}  # pal2 0x826D267C
-0x826D24CC = {}  # pal2 0x826D2694
+0x826D24B4 = { share_registers = true }  # pal2 0x826D267C
+0x826D24CC = { share_registers = true }  # pal2 0x826D2694
 0x826D24D8 = {}  # pal2 0x826D26A0
 0x827318B0 = {}  # pal2 0x82731A78
-0x82796214 = {}  # pal2 0x827963E4
-0x827962C4 = {}  # pal2 0x82796494
-0x8279635C = {}  # pal2 0x8279652C
-0x82796414 = {}  # pal2 0x827965E4
-0x82797010 = {}  # pal2 0x827971E0
-0x82797050 = {}  # pal2 0x82797220
-0x82799154 = {}  # pal2 0x82799324
-0x82799164 = {}  # pal2 0x82799334
-0x82799858 = {}  # pal2 0x82799A28
-0x827998A8 = {}  # pal2 0x82799A78
-0x82799CCC = {}  # pal2 0x82799E9C
-0x82799CE8 = {}  # pal2 0x82799EB8
-0x82799E24 = {}  # pal2 0x82799FF4
-0x82799F70 = {}  # pal2 0x8279A140
-0x8279A430 = {}  # pal2 0x8279A600
-0x8279A43C = {}  # pal2 0x8279A60C
-0x8279A538 = {}  # de 0x8279AEA8
-0x8279A684 = {}  # pal2 0x8279A854
-0x8279A770 = {}  # de 0x8279B0E0
-0x8279A8BC = {}  # pal2 0x8279AA8C
-0x8279AAC0 = {}  # pal2 0x8279AC90
-0x8279AB70 = {}  # pal2 0x8279AD40
-0x8279C460 = {}  # pal2 0x8279C630
-0x8279C474 = {}  # pal2 0x8279C644
-0x8279C78C = {}  # pal2 0x8279C95C
-0x8279C7A4 = {}  # pal2 0x8279C974
-0x8279CAA8 = {}  # pal2 0x8279CC78
-0x8279CC00 = {}  # pal2 0x8279CDD0
-0x8279CDB4 = {}  # pal2 0x8279CF84
-0x8279CFB4 = {}  # pal2 0x8279D184
-0x8279FADC = {}  # pal2 0x8279FCAC
-0x8279FB10 = {}  # pal2 0x8279FCE0
-0x827A278C = {}  # pal2 0x827A295C
-0x827A2810 = {}  # pal2 0x827A29E0
-0x827A2998 = {}  # pal2 0x827A2B68
-0x827A29EC = {}  # pal2 0x827A2BBC
-0x827A2A4C = {}  # pal2 0x827A2C1C
-0x827A2A64 = {}  # pal2 0x827A2C34
-0x827A2BA8 = {}  # pal2 0x827A2D78
-0x827A2BB4 = {}  # pal2 0x827A2D84
-0x827A2E08 = {}  # pal2 0x827A2FD8
-0x827A2E54 = {}  # pal2 0x827A3024
-0x827A31A0 = {}  # pal2 0x827A3370
-0x827A32D8 = {}  # pal2 0x827A34A8
-0x827A3BD0 = {}  # pal2 0x827A3DA0
-0x827A3C1C = {}  # pal2 0x827A3DEC
-0x827A3D2C = {}  # pal2 0x827A3EFC
-0x827A3E7C = {}  # pal2 0x827A404C
-0x827A4160 = {}  # pal2 0x827A4330
-0x827A4198 = {}  # pal2 0x827A4368
-0x827A42A4 = {}  # pal2 0x827A4474
+0x82796214 = { share_registers = true }  # pal2 0x827963E4
+0x827962C4 = { share_registers = true }  # pal2 0x82796494
+0x8279635C = { share_registers = true }  # pal2 0x8279652C
+0x82796414 = { share_registers = true }  # pal2 0x827965E4
+0x82797010 = { share_registers = true }  # pal2 0x827971E0
+0x82797050 = { share_registers = true }  # pal2 0x82797220
+0x82799154 = { share_registers = true }  # pal2 0x82799324
+0x82799164 = { share_registers = true }  # pal2 0x82799334
+0x82799858 = { share_registers = true }  # pal2 0x82799A28
+0x827998A8 = { share_registers = true }  # pal2 0x82799A78
+0x82799CCC = { share_registers = true }  # pal2 0x82799E9C
+0x82799CE8 = { share_registers = true }  # pal2 0x82799EB8
+0x82799E24 = { share_registers = true }  # pal2 0x82799FF4
+0x82799F70 = { share_registers = true }  # pal2 0x8279A140
+0x8279A430 = { share_registers = true }  # pal2 0x8279A600
+0x8279A43C = { share_registers = true }  # pal2 0x8279A60C
+0x8279A538 = { share_registers = true }  # de 0x8279AEA8
+0x8279A684 = { share_registers = true }  # pal2 0x8279A854
+0x8279A770 = { share_registers = true }  # de 0x8279B0E0
+0x8279A8BC = { share_registers = true }  # pal2 0x8279AA8C
+0x8279AAC0 = { share_registers = true }  # pal2 0x8279AC90
+0x8279AB70 = { share_registers = true }  # pal2 0x8279AD40
+0x8279C460 = { share_registers = true }  # pal2 0x8279C630
+0x8279C474 = { share_registers = true }  # pal2 0x8279C644
+0x8279C78C = { share_registers = true }  # pal2 0x8279C95C
+0x8279C7A4 = { share_registers = true }  # pal2 0x8279C974
+0x8279CAA8 = { share_registers = true }  # pal2 0x8279CC78
+0x8279CC00 = { share_registers = true }  # pal2 0x8279CDD0
+0x8279CDB4 = { share_registers = true }  # pal2 0x8279CF84
+0x8279CFB4 = { share_registers = true }  # pal2 0x8279D184
+0x8279FADC = { share_registers = true }  # pal2 0x8279FCAC
+0x8279FB10 = { share_registers = true }  # pal2 0x8279FCE0
+0x827A278C = { share_registers = true }  # pal2 0x827A295C
+0x827A2810 = { share_registers = true }  # pal2 0x827A29E0
+0x827A2998 = { share_registers = true }  # pal2 0x827A2B68
+0x827A29EC = { share_registers = true }  # pal2 0x827A2BBC
+0x827A2A4C = { share_registers = true }  # pal2 0x827A2C1C
+0x827A2A64 = { share_registers = true }  # pal2 0x827A2C34
+0x827A2BA8 = { share_registers = true }  # pal2 0x827A2D78
+0x827A2BB4 = { share_registers = true }  # pal2 0x827A2D84
+0x827A2E08 = { share_registers = true }  # pal2 0x827A2FD8
+0x827A2E54 = { share_registers = true }  # pal2 0x827A3024
+0x827A31A0 = { share_registers = true }  # pal2 0x827A3370
+0x827A32D8 = { share_registers = true }  # pal2 0x827A34A8
+0x827A3BD0 = { share_registers = true }  # pal2 0x827A3DA0
+0x827A3C1C = { share_registers = true }  # pal2 0x827A3DEC
+0x827A3D2C = { share_registers = true }  # pal2 0x827A3EFC
+0x827A3E7C = { share_registers = true }  # pal2 0x827A404C
+0x827A4160 = { share_registers = true }  # pal2 0x827A4330
+0x827A4198 = { share_registers = true }  # pal2 0x827A4368
+0x827A42A4 = { share_registers = true }  # pal2 0x827A4474
 0x827A42AC = {}  # pal2 0x827A447C
 0x827A42B8 = {}  # pal2 0x827A4488
-0x827A432C = {}  # pal2 0x827A44FC
+0x827A432C = { share_registers = true }  # pal2 0x827A44FC
 0x827A4334 = {}  # pal2 0x827A4504
 0x827A4340 = {}  # pal2 0x827A4510
-0x827A465C = {}  # pal2 0x827A482C
-0x827A4668 = {}  # pal2 0x827A4838
+0x827A465C = { share_registers = true }  # pal2 0x827A482C
+0x827A4668 = { share_registers = true }  # pal2 0x827A4838
 0x827A4678 = {}  # pal2 0x827A4848
-0x827A8198 = {}  # pal2 0x827A8368
-0x827A81E4 = {}  # pal2 0x827A83B4
-0x827A8500 = {}  # pal2 0x827A86D0
-0x827A850C = {}  # pal2 0x827A86DC
-0x827A88C8 = {}  # pal2 0x827A8A98
-0x827A8914 = {}  # pal2 0x827A8AE4
-0x827A8F2C = {}  # pal2 0x827A90FC
-0x827A8F80 = {}  # pal2 0x827A9150
-0x827A8FB4 = {}  # pal2 0x827A9184
-0x827A8FCC = {}  # pal2 0x827A919C
-0x827A9854 = {}  # pal2 0x827A9A24
-0x827A986C = {}  # pal2 0x827A9A3C
-0x827A99E4 = {}  # pal2 0x827A9BB4
-0x827A9A04 = {}  # pal2 0x827A9BD4
-0x827A9D28 = {}  # pal2 0x827A9EF8
-0x827A9D70 = {}  # pal2 0x827A9F40
-0x827AB1B0 = {}  # pal2 0x827AB380
-0x827AB254 = {}  # pal2 0x827AB424
-0x827AB45C = {}  # pal2 0x827AB62C
-0x827AB4EC = {}  # pal2 0x827AB6BC
-0x827AD0C4 = {}  # pal2 0x827AD294
+0x827A8198 = { share_registers = true }  # pal2 0x827A8368
+0x827A81E4 = { share_registers = true }  # pal2 0x827A83B4
+0x827A8500 = { share_registers = true }  # pal2 0x827A86D0
+0x827A850C = { share_registers = true }  # pal2 0x827A86DC
+0x827A88C8 = { share_registers = true }  # pal2 0x827A8A98
+0x827A8914 = { share_registers = true }  # pal2 0x827A8AE4
+0x827A8F2C = { share_registers = true }  # pal2 0x827A90FC
+0x827A8F80 = { share_registers = true }  # pal2 0x827A9150
+0x827A8FB4 = { share_registers = true }  # pal2 0x827A9184
+0x827A8FCC = { share_registers = true }  # pal2 0x827A919C
+0x827A9854 = { share_registers = true }  # pal2 0x827A9A24
+0x827A986C = { share_registers = true }  # pal2 0x827A9A3C
+0x827A99E4 = { share_registers = true }  # pal2 0x827A9BB4
+0x827A9A04 = { share_registers = true }  # pal2 0x827A9BD4
+0x827A9D28 = { share_registers = true }  # pal2 0x827A9EF8
+0x827A9D70 = { share_registers = true }  # pal2 0x827A9F40
+0x827AB1B0 = { share_registers = true }  # pal2 0x827AB380
+0x827AB254 = { share_registers = true }  # pal2 0x827AB424
+0x827AB45C = { share_registers = true }  # pal2 0x827AB62C
+0x827AB4EC = { share_registers = true }  # pal2 0x827AB6BC
+0x827AD0C4 = { share_registers = true }  # pal2 0x827AD294
 0x827AD0FC = {}  # pal2 0x827AD2CC
-0x827AD378 = {}  # pal2 0x827AD548
-0x827AD3D8 = {}  # pal2 0x827AD5A8
-0x827AD694 = {}  # pal2 0x827AD864
-0x827AD6C8 = {}  # pal2 0x827AD898
-0x827AD7B4 = {}  # pal2 0x827AD984
-0x827AD81C = {}  # pal2 0x827AD9EC
-0x827AD850 = {}  # pal2 0x827ADA20
-0x827AD970 = {}  # pal2 0x827ADB40
-0x827ADA80 = {}  # pal2 0x827ADC50
-0x827ADAE8 = {}  # pal2 0x827ADCB8
-0x827AE510 = {}  # pal2 0x827AE6E0
-0x827AE548 = {}  # pal2 0x827AE718
-0x827AE838 = {}  # pal2 0x827AEA08
-0x827AE874 = {}  # pal2 0x827AEA44
-0x827AED34 = {}  # pal2 0x827AEF04
-0x827AEE94 = {}  # pal2 0x827AF064
-0x827AF404 = {}  # pal2 0x827AF5D4
-0x827AF420 = {}  # pal2 0x827AF5F0
-0x827AF490 = {}  # pal2 0x827AF660
-0x827AF494 = {}  # pal2 0x827AF664
-0x827AF508 = {}  # pal2 0x827AF6D8
-0x827AF514 = {}  # pal2 0x827AF6E4
-0x827B8EE8 = {}  # pal2 0x827B90B8
-0x827B8EEC = {}  # pal2 0x827B90BC
+0x827AD378 = { share_registers = true }  # pal2 0x827AD548
+0x827AD3D8 = { share_registers = true }  # pal2 0x827AD5A8
+0x827AD694 = { share_registers = true }  # pal2 0x827AD864
+0x827AD6C8 = { share_registers = true }  # pal2 0x827AD898
+0x827AD7B4 = { share_registers = true }  # pal2 0x827AD984
+0x827AD81C = { share_registers = true }  # pal2 0x827AD9EC
+0x827AD850 = { share_registers = true }  # pal2 0x827ADA20
+0x827AD970 = { share_registers = true }  # pal2 0x827ADB40
+0x827ADA80 = { share_registers = true }  # pal2 0x827ADC50
+0x827ADAE8 = { share_registers = true }  # pal2 0x827ADCB8
+0x827AE510 = { share_registers = true }  # pal2 0x827AE6E0
+0x827AE548 = { share_registers = true }  # pal2 0x827AE718
+0x827AE838 = { share_registers = true }  # pal2 0x827AEA08
+0x827AE874 = { share_registers = true }  # pal2 0x827AEA44
+0x827AED34 = { share_registers = true }  # pal2 0x827AEF04
+0x827AEE94 = { share_registers = true }  # pal2 0x827AF064
+0x827AF404 = { share_registers = true }  # pal2 0x827AF5D4
+0x827AF420 = { share_registers = true }  # pal2 0x827AF5F0
+0x827AF490 = { share_registers = true }  # pal2 0x827AF660
+0x827AF494 = { share_registers = true }  # pal2 0x827AF664
+0x827AF508 = { share_registers = true }  # pal2 0x827AF6D8
+0x827AF514 = { share_registers = true }  # pal2 0x827AF6E4
+0x827B8EE8 = { share_registers = true }  # pal2 0x827B90B8
+0x827B8EEC = { share_registers = true }  # pal2 0x827B90BC
 0x827B8EFC = {}  # pal2 0x827B90CC
-0x827B9010 = {}  # pal2 0x827B91E0
-0x827B9258 = {}  # pal2 0x827B9428
+0x827B9010 = { share_registers = true }  # pal2 0x827B91E0
+0x827B9258 = { share_registers = true }  # pal2 0x827B9428
 0x827B9268 = {}  # pal2 0x827B9438
-0x827B92C0 = {}  # pal2 0x827B9490
-0x827B92F0 = {}  # pal2 0x827B94C0
+0x827B92C0 = { share_registers = true }  # pal2 0x827B9490
+0x827B92F0 = { share_registers = true }  # pal2 0x827B94C0
 0x827B9300 = {}  # pal2 0x827B94D0
-0x827B93A8 = {}  # pal2 0x827B9578
-0x827B9550 = {}  # pal2 0x827B9720
+0x827B93A8 = { share_registers = true }  # pal2 0x827B9578
+0x827B9550 = { share_registers = true }  # pal2 0x827B9720
 0x827B9560 = {}  # pal2 0x827B9730
-0x827B98B8 = {}  # pal2 0x827B9A88
-0x827B98E0 = {}  # pal2 0x827B9AB0
+0x827B98B8 = { share_registers = true }  # pal2 0x827B9A88
+0x827B98E0 = { share_registers = true }  # pal2 0x827B9AB0
 0x827B98F0 = {}  # pal2 0x827B9AC0
-0x827B9B74 = {}  # pal2 0x827B9D44
-0x827B9F18 = {}  # pal2 0x827BA0E8
+0x827B9B74 = { share_registers = true }  # pal2 0x827B9D44
+0x827B9F18 = { share_registers = true }  # pal2 0x827BA0E8
 0x827B9F28 = {}  # pal2 0x827BA0F8
-0x827BA284 = {}  # pal2 0x827BA454
-0x827BA534 = {}  # pal2 0x827BA704
+0x827BA284 = { share_registers = true }  # pal2 0x827BA454
+0x827BA534 = { share_registers = true }  # pal2 0x827BA704
 0x827BA544 = {}  # pal2 0x827BA714
-0x827BA608 = {}  # pal2 0x827BA7D8
-0x827BA60C = {}  # pal2 0x827BA7DC
+0x827BA608 = { share_registers = true }  # pal2 0x827BA7D8
+0x827BA60C = { share_registers = true }  # pal2 0x827BA7DC
 0x827BA61C = {}  # pal2 0x827BA7EC
-0x827BA6FC = {}  # pal2 0x827BA8CC
-0x827BA738 = {}  # pal2 0x827BA908
+0x827BA6FC = { share_registers = true }  # pal2 0x827BA8CC
+0x827BA738 = { share_registers = true }  # pal2 0x827BA908
 0x827BA748 = {}  # pal2 0x827BA918
-0x827BA7BC = {}  # pal2 0x827BA98C
-0x827BA9FC = {}  # pal2 0x827BABCC
+0x827BA7BC = { share_registers = true }  # pal2 0x827BA98C
+0x827BA9FC = { share_registers = true }  # pal2 0x827BABCC
 0x827BAA0C = {}  # pal2 0x827BABDC
-0x827BAD28 = {}  # pal2 0x827BAEF8
-0x827BAE44 = {}  # pal2 0x827BB014
+0x827BAD28 = { share_registers = true }  # pal2 0x827BAEF8
+0x827BAE44 = { share_registers = true }  # pal2 0x827BB014
 0x827BAE54 = {}  # pal2 0x827BB024
 0x827BB6F0 = {}  # pal2 0x827BB8C0
 0x827C32F0 = {}  # pal2 0x827C34C0
@@ -508,48 +508,48 @@ includes = ["overrides_collector_pal.toml"]
 0x827C7C18 = {}  # fr 0x827C7DE8
 0x827C7C20 = {}  # fr 0x827C7DF0
 0x827CD448 = {}  # pal2 0x827CD618
-0x827D9630 = {}  # pal2 0x827D9800
+0x827D9630 = { share_registers = true }  # pal2 0x827D9800
 0x827D964C = {}  # pal2 0x827D981C
-0x827D97B8 = {}  # pal2 0x827D9988
+0x827D97B8 = { share_registers = true }  # pal2 0x827D9988
 0x827D97C4 = {}  # pal2 0x827D9994
-0x82923C8C = {}  # pal2 0x82923E5C
-0x82923CA4 = {}  # pal2 0x82923E74
+0x82923C8C = { share_registers = true }  # pal2 0x82923E5C
+0x82923CA4 = { share_registers = true }  # pal2 0x82923E74
 0x82923CB0 = {}  # pal2 0x82923E80
-0x8294347C = {}  # pal2 0x8294364C
+0x8294347C = { share_registers = true }  # pal2 0x8294364C
 0x82943610 = {}  # pal2 0x829437E0
 0x8294361C = {}  # pal2 0x829437EC
-0x82943CC4 = {}  # pal2 0x82943E94
-0x82943CE8 = {}  # pal2 0x82943EB8
-0x82943DAC = {}  # pal2 0x82943F7C
+0x82943CC4 = { share_registers = true }  # pal2 0x82943E94
+0x82943CE8 = { share_registers = true }  # pal2 0x82943EB8
+0x82943DAC = { share_registers = true }  # pal2 0x82943F7C
 0x82943DBC = {}  # pal2 0x82943F8C
 0x82943DC0 = {}  # pal2 0x82943F90
-0x829458C8 = {}  # pal2 0x82945A98
-0x829458E8 = {}  # pal2 0x82945AB8
+0x829458C8 = { share_registers = true }  # pal2 0x82945A98
+0x829458E8 = { share_registers = true }  # pal2 0x82945AB8
 0x829458F8 = {}  # pal2 0x82945AC8
-0x82945EA8 = {}  # pal2 0x82946078
-0x82946664 = {}  # pal2 0x82946834
-0x829467DC = {}  # pal2 0x829469AC
-0x82946800 = {}  # pal2 0x829469D0
-0x82946FF0 = {}  # pal2 0x829471C0
+0x82945EA8 = { share_registers = true }  # pal2 0x82946078
+0x82946664 = { share_registers = true }  # pal2 0x82946834
+0x829467DC = { share_registers = true }  # pal2 0x829469AC
+0x82946800 = { share_registers = true }  # pal2 0x829469D0
+0x82946FF0 = { share_registers = true }  # pal2 0x829471C0
 0x82947000 = {}  # pal2 0x829471D0
 0x82947020 = {}  # pal2 0x829471F0
-0x82947158 = {}  # pal2 0x82947328
-0x82947324 = {}  # pal2 0x829474F4
-0x8294741C = {}  # pal2 0x829475EC
-0x82947448 = {}  # pal2 0x82947618
-0x829475C8 = {}  # pal2 0x82947798
+0x82947158 = { share_registers = true }  # pal2 0x82947328
+0x82947324 = { share_registers = true }  # pal2 0x829474F4
+0x8294741C = { share_registers = true }  # pal2 0x829475EC
+0x82947448 = { share_registers = true }  # pal2 0x82947618
+0x829475C8 = { share_registers = true }  # pal2 0x82947798
 0x829475D8 = {}  # pal2 0x829477A8
 0x829475E4 = {}  # pal2 0x829477B4
-0x8294776C = {}  # pal2 0x8294793C
-0x82947794 = {}  # pal2 0x82947964
-0x82947CC8 = {}  # pal2 0x82947E98
-0x82947CE8 = {}  # pal2 0x82947EB8
+0x8294776C = { share_registers = true }  # pal2 0x8294793C
+0x82947794 = { share_registers = true }  # pal2 0x82947964
+0x82947CC8 = { share_registers = true }  # pal2 0x82947E98
+0x82947CE8 = { share_registers = true }  # pal2 0x82947EB8
 0x82947CF8 = {}  # pal2 0x82947EC8
-0x82947E60 = {}  # pal2 0x82948030
+0x82947E60 = { share_registers = true }  # pal2 0x82948030
 0x82947E70 = {}  # pal2 0x82948040
 0x82947E7C = {}  # pal2 0x8294804C
-0x8294BC28 = {}  # pal2 0x8294BDF8
-0x8294BC4C = {}  # pal2 0x8294BE1C
+0x8294BC28 = { share_registers = true }  # pal2 0x8294BDF8
+0x8294BC4C = { share_registers = true }  # pal2 0x8294BE1C
 0x8294BC58 = {}  # pal2 0x8294BE28
 0x82957290 = {}  # fr 0x82957460
 0x82957298 = {}  # pal2 0x82957468
@@ -623,7 +623,7 @@ includes = ["overrides_collector_pal.toml"]
 0x82A45740 = {}  # pal2 0x82A45910
 0x82A46058 = {}  # fr 0x82A46228
 0x82A46060 = {}  # fr 0x82A46230
-0x82A496EC = {}  # pal2 0x82A498BC
+0x82A496EC = { share_registers = true }  # pal2 0x82A498BC
 0x82A49704 = {}  # pal2 0x82A498D4
 0x82A57248 = {}  # fr 0x82A57418
 0x82A57250 = {}  # pal2 0x82A57420

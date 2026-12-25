@@ -2,11 +2,26 @@
 # setjmp found by tools/make_edition_manifest.py (pal2 0x8279BFB0).
 
 cr_as_local = true
-non_volatile_as_local = false
+non_volatile_as_local = true
 xer_as_local = true
 ctr_as_local = true
 
 [functions]
+# Read registers their function set (tools/carry_speedups.py).
+"0x825C8D10" = { share_registers = true }
+"0x825CE540" = { share_registers = true }
+"0x828F1A50" = { share_registers = true }
+"0x828F2088" = { share_registers = true }
+"0x82A49694" = { share_registers = true }
+"0x82A4C8D8" = { share_registers = true }
+"0x82A50614" = { share_registers = true }
+"0x82AE18E0" = { share_registers = true }
+"0x82AE1C88" = { share_registers = true }
+"0x82AE1F48" = { share_registers = true }
+"0x82AE21B0" = { share_registers = true }
+"0x82AE3DA0" = { share_registers = true }
+"0x82B036A8" = { share_registers = true }
+"0x82B039F0" = { share_registers = true }
 # setjmp: share_registers so the jmp_buf gets the caller's cr.
 "0x8279BDE0" = { share_registers = true }
 

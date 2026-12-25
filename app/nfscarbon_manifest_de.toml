@@ -321,7 +321,7 @@ includes = ["overrides_de.toml"]
 0x82641B88 = {}  # it 0x826415B8
 0x82666FB0 = {}  # usa 0x82667A38
 0x82667700 = {}  # usa 0x82668188
-0x8266F2B4 = {}  # usa 0x8266FCE4
+0x8266F2B4 = { share_registers = true }  # usa 0x8266FCE4
 0x826870B0 = {}  # fr 0x82686918
 0x826870B8 = {}  # fr 0x82686920
 0x826870C0 = {}  # fr 0x82686928
@@ -347,144 +347,144 @@ includes = ["overrides_de.toml"]
 0x82687160 = {}  # fr 0x826869C8
 0x82687168 = {}  # fr 0x826869D0
 0x82687170 = {}  # fr 0x826869D8
-0x826D2E1C = {}  # usa 0x826D3734
-0x826D2E34 = {}  # usa 0x826D374C
+0x826D2E1C = { share_registers = true }  # usa 0x826D3734
+0x826D2E34 = { share_registers = true }  # usa 0x826D374C
 0x826D2E40 = {}  # usa 0x826D3758
 0x82732218 = {}  # usa 0x82732B28
-0x82796B84 = {}  # usa 0x82797494
-0x82796C34 = {}  # usa 0x82797544
-0x82796CCC = {}  # usa 0x827975DC
-0x82796D84 = {}  # usa 0x82797694
-0x82797980 = {}  # usa 0x82798290
-0x827979C0 = {}  # usa 0x827982D0
-0x82799AC4 = {}  # usa 0x8279A3D4
-0x82799AD4 = {}  # usa 0x8279A3E4
-0x8279A1C8 = {}  # usa 0x8279AAD8
-0x8279A218 = {}  # usa 0x8279AB28
-0x8279A63C = {}  # usa 0x8279AF4C
-0x8279A658 = {}  # usa 0x8279AF68
-0x8279A8E0 = {}  # usa 0x8279B1F0
-0x8279ADA0 = {}  # usa 0x8279B6B0
-0x8279ADAC = {}  # usa 0x8279B6BC
-0x8279AEA8 = {}  # usa 0x8279B7B8
-0x8279AFF4 = {}  # usa 0x8279B904
-0x8279B0E0 = {}  # pal2 0x8279A940
-0x8279B22C = {}  # usa 0x8279BB3C
-0x8279B430 = {}  # usa 0x8279BD40
-0x8279B4E0 = {}  # usa 0x8279BDF0
-0x8279CDD0 = {}  # usa 0x8279D6E0
-0x8279CDE4 = {}  # usa 0x8279D6F4
-0x8279D0FC = {}  # usa 0x8279DA0C
-0x8279D114 = {}  # usa 0x8279DA24
-0x8279D418 = {}  # usa 0x8279DD28
-0x8279D570 = {}  # usa 0x8279DE80
-0x8279D724 = {}  # usa 0x8279E034
-0x8279D924 = {}  # usa 0x8279E234
-0x827A044C = {}  # usa 0x827A0D5C
-0x827A0480 = {}  # usa 0x827A0D90
-0x827A30FC = {}  # usa 0x827A3A0C
-0x827A3180 = {}  # usa 0x827A3A90
-0x827A3308 = {}  # usa 0x827A3C18
-0x827A335C = {}  # usa 0x827A3C6C
-0x827A33BC = {}  # usa 0x827A3CCC
-0x827A33D4 = {}  # usa 0x827A3CE4
-0x827A3518 = {}  # usa 0x827A3E28
-0x827A3524 = {}  # usa 0x827A3E34
-0x827A3778 = {}  # usa 0x827A4088
-0x827A37C4 = {}  # usa 0x827A40D4
-0x827A3B10 = {}  # usa 0x827A4420
-0x827A3C48 = {}  # usa 0x827A4558
-0x827A4540 = {}  # usa 0x827A4E50
-0x827A458C = {}  # usa 0x827A4E9C
-0x827A469C = {}  # usa 0x827A4FAC
-0x827A47EC = {}  # usa 0x827A50FC
-0x827A4AD0 = {}  # usa 0x827A53E0
-0x827A4B08 = {}  # usa 0x827A5418
-0x827A4C14 = {}  # usa 0x827A5524
+0x82796B84 = { share_registers = true }  # usa 0x82797494
+0x82796C34 = { share_registers = true }  # usa 0x82797544
+0x82796CCC = { share_registers = true }  # usa 0x827975DC
+0x82796D84 = { share_registers = true }  # usa 0x82797694
+0x82797980 = { share_registers = true }  # usa 0x82798290
+0x827979C0 = { share_registers = true }  # usa 0x827982D0
+0x82799AC4 = { share_registers = true }  # usa 0x8279A3D4
+0x82799AD4 = { share_registers = true }  # usa 0x8279A3E4
+0x8279A1C8 = { share_registers = true }  # usa 0x8279AAD8
+0x8279A218 = { share_registers = true }  # usa 0x8279AB28
+0x8279A63C = { share_registers = true }  # usa 0x8279AF4C
+0x8279A658 = { share_registers = true }  # usa 0x8279AF68
+0x8279A8E0 = { share_registers = true }  # usa 0x8279B1F0
+0x8279ADA0 = { share_registers = true }  # usa 0x8279B6B0
+0x8279ADAC = { share_registers = true }  # usa 0x8279B6BC
+0x8279AEA8 = { share_registers = true }  # usa 0x8279B7B8
+0x8279AFF4 = { share_registers = true }  # usa 0x8279B904
+0x8279B0E0 = { share_registers = true }  # pal2 0x8279A940
+0x8279B22C = { share_registers = true }  # usa 0x8279BB3C
+0x8279B430 = { share_registers = true }  # usa 0x8279BD40
+0x8279B4E0 = { share_registers = true }  # usa 0x8279BDF0
+0x8279CDD0 = { share_registers = true }  # usa 0x8279D6E0
+0x8279CDE4 = { share_registers = true }  # usa 0x8279D6F4
+0x8279D0FC = { share_registers = true }  # usa 0x8279DA0C
+0x8279D114 = { share_registers = true }  # usa 0x8279DA24
+0x8279D418 = { share_registers = true }  # usa 0x8279DD28
+0x8279D570 = { share_registers = true }  # usa 0x8279DE80
+0x8279D724 = { share_registers = true }  # usa 0x8279E034
+0x8279D924 = { share_registers = true }  # usa 0x8279E234
+0x827A044C = { share_registers = true }  # usa 0x827A0D5C
+0x827A0480 = { share_registers = true }  # usa 0x827A0D90
+0x827A30FC = { share_registers = true }  # usa 0x827A3A0C
+0x827A3180 = { share_registers = true }  # usa 0x827A3A90
+0x827A3308 = { share_registers = true }  # usa 0x827A3C18
+0x827A335C = { share_registers = true }  # usa 0x827A3C6C
+0x827A33BC = { share_registers = true }  # usa 0x827A3CCC
+0x827A33D4 = { share_registers = true }  # usa 0x827A3CE4
+0x827A3518 = { share_registers = true }  # usa 0x827A3E28
+0x827A3524 = { share_registers = true }  # usa 0x827A3E34
+0x827A3778 = { share_registers = true }  # usa 0x827A4088
+0x827A37C4 = { share_registers = true }  # usa 0x827A40D4
+0x827A3B10 = { share_registers = true }  # usa 0x827A4420
+0x827A3C48 = { share_registers = true }  # usa 0x827A4558
+0x827A4540 = { share_registers = true }  # usa 0x827A4E50
+0x827A458C = { share_registers = true }  # usa 0x827A4E9C
+0x827A469C = { share_registers = true }  # usa 0x827A4FAC
+0x827A47EC = { share_registers = true }  # usa 0x827A50FC
+0x827A4AD0 = { share_registers = true }  # usa 0x827A53E0
+0x827A4B08 = { share_registers = true }  # usa 0x827A5418
+0x827A4C14 = { share_registers = true }  # usa 0x827A5524
 0x827A4C1C = {}  # usa 0x827A552C
 0x827A4C28 = {}  # usa 0x827A5538
-0x827A4C9C = {}  # usa 0x827A55AC
+0x827A4C9C = { share_registers = true }  # usa 0x827A55AC
 0x827A4CA4 = {}  # usa 0x827A55B4
 0x827A4CB0 = {}  # usa 0x827A55C0
-0x827A4FCC = {}  # usa 0x827A58DC
-0x827A4FD8 = {}  # usa 0x827A58E8
+0x827A4FCC = { share_registers = true }  # usa 0x827A58DC
+0x827A4FD8 = { share_registers = true }  # usa 0x827A58E8
 0x827A4FE8 = {}  # usa 0x827A58F8
-0x827A8B08 = {}  # usa 0x827A9418
-0x827A8B54 = {}  # usa 0x827A9464
-0x827A8E70 = {}  # usa 0x827A9780
-0x827A8E7C = {}  # usa 0x827A978C
-0x827A9238 = {}  # usa 0x827A9B48
-0x827A9284 = {}  # usa 0x827A9B94
-0x827A989C = {}  # usa 0x827AA1AC
-0x827A98F0 = {}  # usa 0x827AA200
-0x827A9924 = {}  # usa 0x827AA234
-0x827A993C = {}  # usa 0x827AA24C
-0x827AA1C4 = {}  # usa 0x827AAAD4
-0x827AA1DC = {}  # usa 0x827AAAEC
-0x827AA354 = {}  # usa 0x827AAC64
-0x827AA374 = {}  # usa 0x827AAC84
-0x827AA698 = {}  # usa 0x827AAFA8
-0x827AA6E0 = {}  # usa 0x827AAFF0
-0x827ABB20 = {}  # usa 0x827AC430
-0x827ABBC4 = {}  # usa 0x827AC4D4
-0x827ABDCC = {}  # usa 0x827AC6DC
-0x827ABE5C = {}  # usa 0x827AC76C
-0x827ADA34 = {}  # usa 0x827AE344
+0x827A8B08 = { share_registers = true }  # usa 0x827A9418
+0x827A8B54 = { share_registers = true }  # usa 0x827A9464
+0x827A8E70 = { share_registers = true }  # usa 0x827A9780
+0x827A8E7C = { share_registers = true }  # usa 0x827A978C
+0x827A9238 = { share_registers = true }  # usa 0x827A9B48
+0x827A9284 = { share_registers = true }  # usa 0x827A9B94
+0x827A989C = { share_registers = true }  # usa 0x827AA1AC
+0x827A98F0 = { share_registers = true }  # usa 0x827AA200
+0x827A9924 = { share_registers = true }  # usa 0x827AA234
+0x827A993C = { share_registers = true }  # usa 0x827AA24C
+0x827AA1C4 = { share_registers = true }  # usa 0x827AAAD4
+0x827AA1DC = { share_registers = true }  # usa 0x827AAAEC
+0x827AA354 = { share_registers = true }  # usa 0x827AAC64
+0x827AA374 = { share_registers = true }  # usa 0x827AAC84
+0x827AA698 = { share_registers = true }  # usa 0x827AAFA8
+0x827AA6E0 = { share_registers = true }  # usa 0x827AAFF0
+0x827ABB20 = { share_registers = true }  # usa 0x827AC430
+0x827ABBC4 = { share_registers = true }  # usa 0x827AC4D4
+0x827ABDCC = { share_registers = true }  # usa 0x827AC6DC
+0x827ABE5C = { share_registers = true }  # usa 0x827AC76C
+0x827ADA34 = { share_registers = true }  # usa 0x827AE344
 0x827ADA6C = {}  # usa 0x827AE37C
-0x827ADCE8 = {}  # usa 0x827AE5F8
-0x827ADD48 = {}  # usa 0x827AE658
-0x827AE004 = {}  # usa 0x827AE914
-0x827AE038 = {}  # usa 0x827AE948
-0x827AE124 = {}  # usa 0x827AEA34
-0x827AE18C = {}  # usa 0x827AEA9C
-0x827AE1C0 = {}  # usa 0x827AEAD0
-0x827AE2E0 = {}  # usa 0x827AEBF0
-0x827AE3F0 = {}  # usa 0x827AED00
-0x827AE458 = {}  # usa 0x827AED68
-0x827AEE80 = {}  # usa 0x827AF790
-0x827AEEB8 = {}  # usa 0x827AF7C8
-0x827AF1A8 = {}  # usa 0x827AFAB8
-0x827AF1E4 = {}  # usa 0x827AFAF4
-0x827AF6A4 = {}  # usa 0x827AFFB4
-0x827AF804 = {}  # usa 0x827B0114
-0x827AFD74 = {}  # usa 0x827B0684
-0x827AFD90 = {}  # usa 0x827B06A0
-0x827AFE00 = {}  # usa 0x827B0710
-0x827AFE04 = {}  # usa 0x827B0714
-0x827AFE78 = {}  # usa 0x827B0788
-0x827AFE84 = {}  # usa 0x827B0794
-0x827B9858 = {}  # usa 0x827BA168
-0x827B985C = {}  # usa 0x827BA16C
+0x827ADCE8 = { share_registers = true }  # usa 0x827AE5F8
+0x827ADD48 = { share_registers = true }  # usa 0x827AE658
+0x827AE004 = { share_registers = true }  # usa 0x827AE914
+0x827AE038 = { share_registers = true }  # usa 0x827AE948
+0x827AE124 = { share_registers = true }  # usa 0x827AEA34
+0x827AE18C = { share_registers = true }  # usa 0x827AEA9C
+0x827AE1C0 = { share_registers = true }  # usa 0x827AEAD0
+0x827AE2E0 = { share_registers = true }  # usa 0x827AEBF0
+0x827AE3F0 = { share_registers = true }  # usa 0x827AED00
+0x827AE458 = { share_registers = true }  # usa 0x827AED68
+0x827AEE80 = { share_registers = true }  # usa 0x827AF790
+0x827AEEB8 = { share_registers = true }  # usa 0x827AF7C8
+0x827AF1A8 = { share_registers = true }  # usa 0x827AFAB8
+0x827AF1E4 = { share_registers = true }  # usa 0x827AFAF4
+0x827AF6A4 = { share_registers = true }  # usa 0x827AFFB4
+0x827AF804 = { share_registers = true }  # usa 0x827B0114
+0x827AFD74 = { share_registers = true }  # usa 0x827B0684
+0x827AFD90 = { share_registers = true }  # usa 0x827B06A0
+0x827AFE00 = { share_registers = true }  # usa 0x827B0710
+0x827AFE04 = { share_registers = true }  # usa 0x827B0714
+0x827AFE78 = { share_registers = true }  # usa 0x827B0788
+0x827AFE84 = { share_registers = true }  # usa 0x827B0794
+0x827B9858 = { share_registers = true }  # usa 0x827BA168
+0x827B985C = { share_registers = true }  # usa 0x827BA16C
 0x827B986C = {}  # usa 0x827BA17C
-0x827B9980 = {}  # usa 0x827BA290
-0x827B9BC8 = {}  # usa 0x827BA4D8
+0x827B9980 = { share_registers = true }  # usa 0x827BA290
+0x827B9BC8 = { share_registers = true }  # usa 0x827BA4D8
 0x827B9BD8 = {}  # usa 0x827BA4E8
-0x827B9C30 = {}  # usa 0x827BA540
-0x827B9C60 = {}  # usa 0x827BA570
+0x827B9C30 = { share_registers = true }  # usa 0x827BA540
+0x827B9C60 = { share_registers = true }  # usa 0x827BA570
 0x827B9C70 = {}  # usa 0x827BA580
-0x827B9D18 = {}  # usa 0x827BA628
-0x827B9EC0 = {}  # usa 0x827BA7D0
+0x827B9D18 = { share_registers = true }  # usa 0x827BA628
+0x827B9EC0 = { share_registers = true }  # usa 0x827BA7D0
 0x827B9ED0 = {}  # usa 0x827BA7E0
-0x827BA228 = {}  # usa 0x827BAB38
-0x827BA250 = {}  # usa 0x827BAB60
+0x827BA228 = { share_registers = true }  # usa 0x827BAB38
+0x827BA250 = { share_registers = true }  # usa 0x827BAB60
 0x827BA260 = {}  # usa 0x827BAB70
-0x827BA4E4 = {}  # usa 0x827BADF4
-0x827BA888 = {}  # usa 0x827BB198
+0x827BA4E4 = { share_registers = true }  # usa 0x827BADF4
+0x827BA888 = { share_registers = true }  # usa 0x827BB198
 0x827BA898 = {}  # usa 0x827BB1A8
-0x827BABF4 = {}  # usa 0x827BB504
-0x827BAEA4 = {}  # usa 0x827BB7B4
+0x827BABF4 = { share_registers = true }  # usa 0x827BB504
+0x827BAEA4 = { share_registers = true }  # usa 0x827BB7B4
 0x827BAEB4 = {}  # usa 0x827BB7C4
-0x827BAF78 = {}  # usa 0x827BB888
-0x827BAF7C = {}  # usa 0x827BB88C
+0x827BAF78 = { share_registers = true }  # usa 0x827BB888
+0x827BAF7C = { share_registers = true }  # usa 0x827BB88C
 0x827BAF8C = {}  # usa 0x827BB89C
-0x827BB06C = {}  # usa 0x827BB97C
-0x827BB0A8 = {}  # usa 0x827BB9B8
+0x827BB06C = { share_registers = true }  # usa 0x827BB97C
+0x827BB0A8 = { share_registers = true }  # usa 0x827BB9B8
 0x827BB0B8 = {}  # usa 0x827BB9C8
-0x827BB12C = {}  # usa 0x827BBA3C
-0x827BB36C = {}  # usa 0x827BBC7C
+0x827BB12C = { share_registers = true }  # usa 0x827BBA3C
+0x827BB36C = { share_registers = true }  # usa 0x827BBC7C
 0x827BB37C = {}  # usa 0x827BBC8C
-0x827BB698 = {}  # usa 0x827BBFA8
-0x827BB7B4 = {}  # usa 0x827BC0C4
+0x827BB698 = { share_registers = true }  # usa 0x827BBFA8
+0x827BB7B4 = { share_registers = true }  # usa 0x827BC0C4
 0x827BB7C4 = {}  # usa 0x827BC0D4
 0x827BC060 = {}  # usa 0x827BC970
 0x827C3C60 = {}  # usa 0x827C4570
@@ -508,48 +508,48 @@ includes = ["overrides_de.toml"]
 0x827C8588 = {}  # fr 0x827C7DE8
 0x827C8590 = {}  # fr 0x827C7DF0
 0x827CDDB8 = {}  # usa 0x827CE6C8
-0x827D9FA0 = {}  # usa 0x827DA8B0
+0x827D9FA0 = { share_registers = true }  # usa 0x827DA8B0
 0x827D9FBC = {}  # usa 0x827DA8CC
-0x827DA128 = {}  # usa 0x827DAA38
+0x827DA128 = { share_registers = true }  # usa 0x827DAA38
 0x827DA134 = {}  # usa 0x827DAA44
-0x829245FC = {}  # usa 0x82924F0C
-0x82924614 = {}  # usa 0x82924F24
+0x829245FC = { share_registers = true }  # usa 0x82924F0C
+0x82924614 = { share_registers = true }  # usa 0x82924F24
 0x82924620 = {}  # usa 0x82924F30
-0x82943DEC = {}  # usa 0x829446FC
+0x82943DEC = { share_registers = true }  # usa 0x829446FC
 0x82943F80 = {}  # usa 0x82944890
 0x82943F8C = {}  # usa 0x8294489C
-0x82944634 = {}  # usa 0x82944F44
-0x82944658 = {}  # usa 0x82944F68
-0x8294471C = {}  # usa 0x8294502C
+0x82944634 = { share_registers = true }  # usa 0x82944F44
+0x82944658 = { share_registers = true }  # usa 0x82944F68
+0x8294471C = { share_registers = true }  # usa 0x8294502C
 0x8294472C = {}  # usa 0x8294503C
 0x82944730 = {}  # usa 0x82945040
-0x82946238 = {}  # usa 0x82946B48
-0x82946258 = {}  # usa 0x82946B68
+0x82946238 = { share_registers = true }  # usa 0x82946B48
+0x82946258 = { share_registers = true }  # usa 0x82946B68
 0x82946268 = {}  # usa 0x82946B78
-0x82946818 = {}  # usa 0x82947128
-0x82946FD4 = {}  # usa 0x829478E4
-0x8294714C = {}  # usa 0x82947A5C
-0x82947170 = {}  # usa 0x82947A80
-0x82947960 = {}  # usa 0x82948270
+0x82946818 = { share_registers = true }  # usa 0x82947128
+0x82946FD4 = { share_registers = true }  # usa 0x829478E4
+0x8294714C = { share_registers = true }  # usa 0x82947A5C
+0x82947170 = { share_registers = true }  # usa 0x82947A80
+0x82947960 = { share_registers = true }  # usa 0x82948270
 0x82947970 = {}  # usa 0x82948280
 0x82947990 = {}  # usa 0x829482A0
-0x82947AC8 = {}  # usa 0x829483D8
-0x82947C94 = {}  # usa 0x829485A4
-0x82947D8C = {}  # usa 0x8294869C
-0x82947DB8 = {}  # usa 0x829486C8
-0x82947F38 = {}  # usa 0x82948848
+0x82947AC8 = { share_registers = true }  # usa 0x829483D8
+0x82947C94 = { share_registers = true }  # usa 0x829485A4
+0x82947D8C = { share_registers = true }  # usa 0x8294869C
+0x82947DB8 = { share_registers = true }  # usa 0x829486C8
+0x82947F38 = { share_registers = true }  # usa 0x82948848
 0x82947F48 = {}  # usa 0x82948858
 0x82947F54 = {}  # usa 0x82948864
-0x829480DC = {}  # usa 0x829489EC
-0x82948104 = {}  # usa 0x82948A14
-0x82948638 = {}  # usa 0x82948F48
-0x82948658 = {}  # usa 0x82948F68
+0x829480DC = { share_registers = true }  # usa 0x829489EC
+0x82948104 = { share_registers = true }  # usa 0x82948A14
+0x82948638 = { share_registers = true }  # usa 0x82948F48
+0x82948658 = { share_registers = true }  # usa 0x82948F68
 0x82948668 = {}  # usa 0x82948F78
-0x829487D0 = {}  # usa 0x829490E0
+0x829487D0 = { share_registers = true }  # usa 0x829490E0
 0x829487E0 = {}  # usa 0x829490F0
 0x829487EC = {}  # usa 0x829490FC
-0x8294C598 = {}  # usa 0x8294CEA8
-0x8294C5BC = {}  # usa 0x8294CECC
+0x8294C598 = { share_registers = true }  # usa 0x8294CEA8
+0x8294C5BC = { share_registers = true }  # usa 0x8294CECC
 0x8294C5C8 = {}  # usa 0x8294CED8
 0x82957C00 = {}  # fr 0x82957460
 0x82957C08 = {}  # usa 0x82958518
@@ -624,7 +624,7 @@ includes = ["overrides_de.toml"]
 0x82A460B0 = {}  # usa 0x82A469C0
 0x82A469C8 = {}  # fr 0x82A46228
 0x82A469D0 = {}  # fr 0x82A46230
-0x82A4A05C = {}  # usa 0x82A4A96C
+0x82A4A05C = { share_registers = true }  # usa 0x82A4A96C
 0x82A4A074 = {}  # usa 0x82A4A984
 0x82A57BB8 = {}  # fr 0x82A57418
 0x82A57BC0 = {}  # usa 0x82A584D0
