@@ -250,7 +250,11 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
   writes the counts under the other names and files. The renderer's files are the same sources and are copied. Tried on the PC:
   three real generated files with their addresses moved and put into other files, all 1,369 functions with an invented profile
   got their own counts and none was refused; 72,000 functions of an invented image, none paired wrongly. The hooks' functions
-  that only their own file sees are left without a profile. Not tried on the console yet.
+  that only their own file sees are left without a profile. On the real images: 72,182 of USA's 72,222 functions paired.
+- **USA with the carried profile on the console** (2026-12-25, 720p, default settings): 8.1-9.1 us a draw in the heavy stretches
+  (12.1 without); 3,000-3,470 draws a frame held 29.5-30.0 fps, where the crowded race start had been at 23.6. The slowest
+  frames of those starts are still 60-111 ms (1 % low 12.5-19). No compile, no error in a session of four minutes.
+- `tools/all_regions.sh` does all of it for each edition: codegen, the marks, the profile, the build.
 
 ## Split screen on one console (2026-12-25)
 
