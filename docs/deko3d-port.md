@@ -238,8 +238,9 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
 A Switch Lite's own buttons and the first controller were both player 1, so split screen could not be started with them.
 `input_console_own_player` (menu, off) makes them players 1 and 2. The player raced so at 30 fps, 1,000-1,500 draws a frame.
 **Open**: after it, starting the career in the same run ended in the game's bare PAUSE screen (no menu on it); a restart cured
-it, and the career started with the setting still on, so it is what split screen left behind, perhaps the second controller being
-gone. The log now says when a player's controller comes and goes.
+it, and the career started with the setting still on. The player had switched the second controller off in between, so the game
+is most likely waiting for it (not tried: switching it on again at that screen). The log now says when a player's controller
+comes and goes.
 
 ## The default renderer goes (2026-12-21)
 
