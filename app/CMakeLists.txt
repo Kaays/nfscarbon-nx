@@ -179,6 +179,11 @@ elseif(NFSCARBON_PGO STREQUAL "use")
                               "-fprofile-prefix-path=${CMAKE_BINARY_DIR}"
                               -fprofile-partial-training -fno-profile-values -fprofile-correction
                               -Wno-missing-profile -Wno-error=coverage-mismatch)
+    # A profile made from another edition's (tools/carry_profile.py): the lines differ in every function, and GCC says so
+    # for each of them. The flow is compared all the same.
+    if(EXISTS "${NFSCARBON_PGO_DIR}/CARRIED")
+        list(APPEND NFSCARBON_PGO_OPTIONS -Wno-coverage-mismatch)
+    endif()
     target_link_options(nfscarbon PRIVATE -fprofile-use -fprofile-partial-training -fprofile-correction)
 elseif(NOT NFSCARBON_PGO STREQUAL "")
     message(FATAL_ERROR "NFSCARBON_PGO must be empty, generate or use (it is '${NFSCARBON_PGO}')")

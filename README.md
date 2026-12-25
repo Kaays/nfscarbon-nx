@@ -232,6 +232,9 @@ not in the repository (it is only valid for the exact sources it was taken from)
    (`~/nfscarbon-nx/pgo_usa/*.gcda`).
 4. `PGO=use bash tools/build.sh 4` builds the final NRO with the profile.
 
+One edition's profile can serve another: after that edition's `tools/codegen.sh`, `python3 tools/carry_profile.py <region>` makes
+`pgo_<region>/` out of `pgo_collector_usa/` (`--from` names another source).
+
 Later builds keep the PGO mode of the build folder; `PGO=off` goes back to a plain build. After larger source
 changes, take a new profile.
 

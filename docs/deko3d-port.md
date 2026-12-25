@@ -240,9 +240,17 @@ Status Monitor's number counts the generated frames, `rex_perfil.log` the game's
   `tools/carry_speedups.py` takes them to the others from the images codegen writes: 165 `share_registers` marks and 2,236
   function names, found by their instructions in the order the functions have. tools/codegen.sh runs
   `tools/args_in_registers` for every edition with `non_volatile_as_local` on, and stops (exit code 3) at a function that needs a
-  mark and has none; `--registers` adds it. Tried on invented images only so far: 2,400 functions, 471 of them twins, none
-  put in a wrong place.
-- **PGO** needs a profile of each edition as it is (names and lines of the generated code differ).
+  mark and has none; `--registers` adds it. On the real images: 165 of 165 marks in all eight, 2,236 (usa) or 2,221 of the
+  2,236 names; USA's codegen found no function without its mark.
+- **USA on the console** (2026-12-25, from an empty folder, PGO off): the preparation window came, 613 of 613 pipelines in
+  46.2 s, and not one compile after it, also at 540 and 612 lines. No errors. About 30 fps; a crowded race start of about 3,400
+  draws at 23.6, the render thread at 12.1 us a draw (collector_usa with PGO: about 8.9).
+- **PGO**: `tools/carry_profile.py` makes an edition's profile out of collector_usa's. GCC finds a function's counts by a
+  CRC of its name and takes them when the checksum of its flow is the same; the tool pairs the functions of the two images and
+  writes the counts under the other names and files. The renderer's files are the same sources and are copied. Tried on the PC:
+  three real generated files with their addresses moved and put into other files, all 1,369 functions with an invented profile
+  got their own counts and none was refused; 72,000 functions of an invented image, none paired wrongly. The hooks' functions
+  that only their own file sees are left without a profile. Not tried on the console yet.
 
 ## Split screen on one console (2026-12-25)
 
