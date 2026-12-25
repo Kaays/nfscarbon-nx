@@ -298,8 +298,9 @@ your saves and settings stay. `update_check = false` in `nfscarbon.toml` turns t
 ### Frame generation (experimental, off by default)
 
 **Frame generation (LSFG)** in the menu's Picture tab puts a made-up frame between every two real ones: 60 on screen from the
-game's 30. The game itself does not run faster and the controls answer a little later. **Not tried on the console with this game
-yet**; what it leaves of the frame rate at stock clocks is still to be measured.
+game's 30. The game itself does not run faster and the controls answer a little later. On the console at stock clocks it
+holds 60 shown (57-60 in crowded races) with the Performance quality, 52-60 with Quality. **It does not suit this game well**:
+the names, times and other thin things over a moving picture come out doubled in the made-up frames.
 
 It uses the shaders of the PC program [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/). No part of
 it is in this repository or in the releases: you need your own copy, and the files made from its `Lossless.dll`. If the SD card

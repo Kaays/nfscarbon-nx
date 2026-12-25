@@ -28,6 +28,7 @@
 
 #include <atomic>
 #include <cstring>
+#include <mutex>
 
 #include <cstdio>
 
@@ -743,6 +744,9 @@ void Actualizar(double fps_segundo, double fps_media, uint32_t ancho, uint32_t a
  * presents.
  */
 void Latir(uint32_t ancho, uint32_t alto) {
+  // The render thread's (a real frame) and frame generation's present thread's (a generated one).
+  static std::mutex both;
+  std::lock_guard<std::mutex> lock(both);
   BloqueFps* bloque = g_fps.load(std::memory_order_acquire);
   // If the magic is gone, the pointer is not valid. It is dropped and the profiler thread's one-second
   // tick recovers it: this runs on the ring thread on every frame, so no IPC and no searching here.

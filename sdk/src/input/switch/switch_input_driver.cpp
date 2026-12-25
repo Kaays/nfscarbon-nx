@@ -574,6 +574,7 @@ void SwitchInputDriver::Poll(size_t index) {
   const bool connected = padIsConnected(&slot.pad);
   if (connected != slot.connected) {
     slot.connected = connected;
+    REXLOG_INFO("[input] player {}: {}", index + 1, connected ? "connected" : "nothing connected any more");
     if (connected) {
       slot.id = DeviceId((uint64_t(++connection_counter_) << 32) | (kDeviceIdTag << 8) | index);
       slot.state = {};

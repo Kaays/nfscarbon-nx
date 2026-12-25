@@ -203,7 +203,9 @@ without them.
   other 159 came once the resolution was set to 648. 146 of them are pipelines the list had, without bit 31 of `fetch_pad` (constant
   926: "everything at 1x", `SasrtPlainFetchMask`), which only a 720-line picture has. So a list from 720p alone leaves every other
   resolution to compile while playing: 83 variants in 12 minutes here, in the background, no draw waiting. **For the
-  release's list**: 29 of its 1x pipelines have no such twin, and 8 of the others no 1x one: add them to the file when it is made.
+  release's list**: 29 of its 1x pipelines have no such twin, and 8 of the others no 1x one: `tools/pipeline_seed.py` adds them.
+- **The list is about done**: a last hour with Autosculpt, vinyls, split screen, races in the other bosses' districts and every
+  setting tried added 16 (475 -> 491), none with a pair of shaders not met before. With the twins 529.
 
 Left: the installer page making the package from the player's disc.
 
@@ -214,15 +216,30 @@ its library and three ends were missing: `app/thirdparty/lsfg-deko3d`, `RENUT_LS
 the game (`g_renut_lsfg_hold_fps`, taken by `LimitFrameRate`), and the menu's two rows. Off by default; off, the present is as before.
 Status Monitor's number counts the generated frames, `rex_perfil.log` the game's own.
 
-- **Built, not run**: it compiles and its symbols are all there; no console has shown a generated frame of Carbon's yet, and
-  the shader files need a player's Lossless.dll.
-- **Is there room?** The generator's authors measured 5.1 ms of GPU a real frame (Beautiful Katamari, handheld 720p, the light
-  network, clocks not said). Carbon at stock clocks, windows of 10 s with over 1,500 draws a frame (the career of 2026-12-25): GPU
+- **On the console** (the player, 2026-12-25, stock clocks, 30 x2, 720p): 60.0 shown from 30.0 real, the images 18 and 15.4 ms
+  apart. Its GPU a real frame: Performance 4.2 ms for the chain and 0.9-1.2 for the two copies, Quality 7.2 and 1.2. In crowded
+  races (2,300-2,900 draws, GPU at 97-99 %) 28-30 real and 57-60 shown with Performance, 26-29 and 52-59 with Quality.
+- **What it spoils**: the race's panel at the top right (names, times, places) and the target marks are drawn over a moving
+  picture and come out doubled in the generated frames; the player finds it not a good match for Carbon and keeps it as an
+  experiment. The way out would be to generate from the picture before the HUD (the engine knows where that is, `banjo_renut_smaa_after_ps`)
+  and lay the HUD over both frames: a pass and a copy more, not begun.
+- Status Monitor showed 30 all the same: it works its number out of the times between frames, which only the real ones wrote.
+  Corrected after that session.
+- **The room there was**, worked out before: the generator's authors measured 5.1 ms of GPU a real frame (Beautiful Katamari,
+  handheld 720p, the light network). Carbon at stock clocks, windows of 10 s with over 1,500 draws a frame (the career of 2026-12-25): GPU
   24.6 ms at 720p without anti-aliasing (8.7 left of 33.3), 27.4 with SMAA, motion blur and 8x anisotropy (5.9 left), 30.3 in
   the crowded ones over 3,000 draws (3 left), 24.1 at 648 lines without anti-aliasing (9.2 left). So it may fit with
   anti-aliasing off, and not in the crowds.
 - **To read in the log**: "[lsfg] ready", "[lsfg pace]" (frames shown a second, the interval before each), and with
   `renut_lsfg_profile = 10` "[lsfg gpu]" (its cost in ms).
+
+## Split screen on one console (2026-12-25)
+
+A Switch Lite's own buttons and the first controller were both player 1, so split screen could not be started with them.
+`input_console_own_player` (menu, off) makes them players 1 and 2. The player raced so at 30 fps, 1,000-1,500 draws a frame.
+**Open**: after it, starting the career in the same run ended in the game's bare PAUSE screen (no menu on it); a restart cured
+it, and the career started with the setting still on, so it is what split screen left behind, perhaps the second controller being
+gone. The log now says when a player's controller comes and goes.
 
 ## The default renderer goes (2026-12-21)
 

@@ -1267,8 +1267,13 @@ void RexSwitchPerfAdd(unsigned id, u64 value) {
   }
 }
 
-/* a frame made by frame generation was shown (the engine's lsfg_present.cpp). */
-void RexSwitchPerfGenerated() { g_generated.fetch_add(1, std::memory_order_relaxed); }
+/* a frame made by frame generation was shown (the engine's lsfg_present.cpp). Its time counts for the overlay too, which
+ * works its number out of the last ten times between frames. */
+void RexSwitchPerfGenerated() {
+  g_generated.fetch_add(1, std::memory_order_relaxed);
+  const uint32_t res = g_resolucion.load(std::memory_order_relaxed);
+  rex::ui::switch_saltynx::Latir(res >> 16, res & 0xFFFF);
+}
 
 /* max counter (23 = audio mix peak in ten-thousandths; the report resets it to 0). */
 void RexSwitchPerfMax(unsigned id, u64 value) {
