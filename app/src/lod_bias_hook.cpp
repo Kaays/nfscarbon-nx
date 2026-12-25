@@ -18,7 +18,7 @@
 
 #include "../generated/default/nfscarbon_pch.h"
 
-REXCVAR_DEFINE_DOUBLE(nfscarbon_lod_bias, 1.0, "Carbon",
+REXCVAR_DEFINE_DOUBLE(nfscarbon_lod_bias, 0.6, "Carbon",
                       "Scale of the projected object size the game's visibility/LOD test sees "
                       "(1.0 = game default; 0.8 = objects drop out or switch to a lower LOD sooner, "
                       "fewer draws)")

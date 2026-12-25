@@ -24,7 +24,7 @@
 #include <rex/system/xvideo.h>
 
 // Both keep the names they had with the first renderer, so an older nfscarbon.toml goes on working.
-REXCVAR_DEFINE_INT32(carbon_gpu_fps_cap, 0, "CarbonGPU",
+REXCVAR_DEFINE_INT32(carbon_gpu_fps_cap, 30, "CarbonGPU",
                      "Frame rate cap applied when the game presents (0 = none); held by src/deko3d/carbon_d3d_ring.cpp")
     .range(0, 240);
 

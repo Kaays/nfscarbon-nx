@@ -26,7 +26,7 @@ REXCVAR_DEFINE_INT32(nfscarbon_switch_gpu_mhz, 460, "Carbon",
                      "Switch: GPU MHz asked from the system in handheld mode (0 = leave it, 384, 460). "
                      "460.8 MHz is an official Horizon profile, not an overclock")
     .range(0, 1000);
-REXCVAR_DEFINE_BOOL(nfscarbon_switch_ram_1600, false, "Carbon",
+REXCVAR_DEFINE_BOOL(nfscarbon_switch_ram_1600, true, "Carbon",
                     "Switch: allow the 1600 MHz memory profile in handheld mode");
 REXCVAR_DEFINE_BOOL(nfscarbon_switch_saltynx, true, "Carbon",
                     "Switch: publish FPS and resolution for the console overlays (SaltyNX)");
