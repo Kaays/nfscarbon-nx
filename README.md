@@ -76,6 +76,9 @@ in Race Wars, the heaviest races of the game. The frame rate is capped at 30
 > ([how](#the-fourth-cpu-core-recommended)) and a [PGO build](#faster-build-with-pgo-recommended). "Race starts" are the
 > moments with over 3,400 draws a frame; the lowest ten seconds of the last session were at 29.1. The v1.1.0 column is the
 > Collector's Edition (Europe), at a lower resolution.
+>
+> In 106 minutes of career at the same clocks (2026-12-25) the average was 29.9 FPS. The lowest: one minute with 3,500 to
+> 4,100 draws a frame at **27-28 FPS**, held back by the CPU (it was at 648 lines, so the resolution does not help there).
 
 ### With the cap at 60, from stock to the highest clocks
 
