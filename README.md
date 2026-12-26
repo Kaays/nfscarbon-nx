@@ -109,7 +109,6 @@ two minutes:
 - **The busiest moments**, about 4,000 draws a frame, go to 27-28 FPS at stock clocks: the CPU is the limit there.
 - After a split-screen race with the second controller switched off, starting the career in the same run can end in an empty
   PAUSE screen: start the game again.
-- Video clips made with the capture button can come out choppy on battery ([#4](../../issues/4)).
 
 Gone since v1.1.0: the road texture that disappeared for 1-2 seconds, and the flash of light over the road every few seconds in
 races (another car's headlight).
