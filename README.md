@@ -104,8 +104,6 @@ two minutes:
 
 ### Known issues
 
-- **The first start prepares the game's shaders on the console**, about 50 seconds behind a window that shows how far it is. The
-  results are kept on the SD card, so it happens once. In our tests of the nine editions nothing had to be compiled after it.
 - **The busiest moments**, about 4,000 draws a frame, go to 27-28 FPS at stock clocks: the CPU is the limit there.
 - After a split-screen race with the second controller switched off, starting the career in the same run can end in an empty
   PAUSE screen: start the game again.
@@ -148,6 +146,10 @@ Then start it in one of two ways:
   first.
 - **With title takeover**: hold **R** while starting any installed game, then choose `nfscarbon.nro` in the Homebrew Menu. Three
   cores only. Album (applet) mode does not give enough memory.
+
+> [!NOTE]
+> The first start takes about 50 seconds longer: the game prepares its shaders once, behind a progress window, so that it does
+> not have to compile them while you play. This is normal; just let it finish.
 
 ### By hand (advanced)
 
