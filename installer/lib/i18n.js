@@ -38,6 +38,23 @@ const TEXTS = {
       'names). Start <code>nfscarbon.nro</code> with <strong>title takeover</strong> (hold R while starting a game) or with ' +
       'the HOME Menu forwarder of the release. The first start prepares the shaders for about a minute, once.',
     sourceCode: 'Source code and README',
+    step4: '4. Optional: frame generation',
+    lsfgHelp:
+      'Shows up to 60 frames a second from the game\'s 30, with <strong>Lossless Scaling</strong> (a paid program on Steam). Choose ' +
+      'the <code>Lossless.dll</code> in its folder: its shaders are made here, and the file is not uploaded.',
+    lsfgChoose: 'Choose Lossless.dll',
+    lsfgExtract: 'Extract <code>nfscarbon-nx-lsfg.zip</code> into <code>sdmc:/switch/</code> too, and merge the folders if you are asked.',
+    lsfgTurnOn:
+      'In the game press <strong>L + R + D-pad right</strong> and, under Picture, set <strong>Frame generation (LSFG)</strong> to ' +
+      '<strong>30 x2</strong>.',
+    lsfgHint:
+      'Experimental: the game itself does not run faster, the controls answer a little later, and thin text over a moving ' +
+      'picture comes out doubled. Needs v2.0.0 or newer.',
+    lsfgMaking: 'Making the shaders… ({step} of 2)',
+    lsfgDone: 'nfscarbon-nx-lsfg.zip is ready.',
+    lsfgNotDll: '{name} is not a Lossless.dll.',
+    lsfgVersion: 'This version of {name} is not supported. Update Lossless Scaling on Steam and choose the file again.',
+    lsfgFailed: 'The shaders could not be made from {name}: {message}',
     legal:
       'Need for Speed and Need for Speed: Carbon are trademarks of Electronic Arts Inc. nfscarbon-nx is an unofficial ' +
       'fan project, not affiliated with Electronic Arts, Nintendo or Microsoft. This site does not host or distribute ' +
@@ -102,6 +119,23 @@ const TEXTS = {
       'adları değişmemeli). <code>nfscarbon.nro</code>\'yu <strong>title takeover</strong> ile (bir oyunu açarken R\'ye ' +
       'basılı tut) ya da sürümün ana menü kısayoluyla başlat. İlk açılış, bir kereliğine, yaklaşık bir dakika shader hazırlar.',
     sourceCode: 'Kaynak kodu ve README',
+    step4: '4. İsteğe bağlı: kare üretme',
+    lsfgHelp:
+      '<strong>Lossless Scaling</strong> ile (Steam\'de ücretli bir program) oyunun 30 karesinden ekranda saniyede 60 kareye kadar ' +
+      'gösterir. Programın klasöründeki <code>Lossless.dll</code> dosyasını seç: shader\'ları burada hazırlanır, dosya hiçbir yere yüklenmez.',
+    lsfgChoose: 'Lossless.dll seç',
+    lsfgExtract: '<code>nfscarbon-nx-lsfg.zip</code> dosyasını da <code>sdmc:/switch/</code> içine çıkar, sorulursa klasörleri birleştir.',
+    lsfgTurnOn:
+      'Oyunda <strong>L + R + sağ yön tuşu</strong>na bas ve Görüntü sekmesinde <strong>Kare üretme (LSFG)</strong> ayarını ' +
+      '<strong>30 x2</strong> yap.',
+    lsfgHint:
+      'Deneysel: oyunun kendisi hızlanmaz, kontroller biraz daha geç tepki verir ve hareketli görüntünün üstündeki ince yazılar ' +
+      'çift görünür. v2.0.0 ya da daha yenisi gerekir.',
+    lsfgMaking: 'Shader\'lar hazırlanıyor… ({step} / 2)',
+    lsfgDone: 'nfscarbon-nx-lsfg.zip hazır.',
+    lsfgNotDll: '{name} bir Lossless.dll değil.',
+    lsfgVersion: 'Bu {name} sürümü desteklenmiyor. Lossless Scaling\'i Steam\'den güncelleyip dosyayı yeniden seç.',
+    lsfgFailed: '{name} dosyasından shader\'lar hazırlanamadı: {message}',
     legal:
       'Need for Speed ve Need for Speed: Carbon, Electronic Arts Inc.\'in ticari markalarıdır. nfscarbon-nx resmi olmayan ' +
       'bir hayran projesidir; Electronic Arts, Nintendo ya da Microsoft ile bağlantısı yoktur. Bu site disk kalıbı ya da ' +

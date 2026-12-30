@@ -2,6 +2,8 @@
 // The download path (service worker, hidden frame, MessagePort) follows nfsmw-nx-installer by StevensND (GPL-3.0).
 import { listIsoFiles } from './lib/iso.js';
 import { identifyGame, releasePath } from './lib/installer.js';
+import { prepareLsfg } from './lib/lsfg.js';
+import { ZipWriter } from './lib/zip.js';
 import { LANGUAGES, formatSize, getLanguage, preferredLanguage, setLanguage, t } from './lib/i18n.js';
 
 const chosen = document.getElementById('chosen');
@@ -78,6 +80,54 @@ function renderDetected() {
   detected.className = `detected ${state}`;
 }
 
+// Step 4: the shaders of the optional frame generation, made here from the player's Lossless.dll (lib/lsfg.js) and saved in a
+// zip of their own. After nfsmw-nx-installer's step 4.
+const dllInput = document.getElementById('dll');
+const lsfgState = document.getElementById('lsfg-state');
+let lsfgView = null;
+function renderLsfg(view = lsfgView) {
+  lsfgView = view;
+  lsfgState.hidden = !view;
+  lsfgState.textContent = view ? t(view.key, view) : '';
+  lsfgState.className = `detected ${view?.state || ''}`;
+  document.getElementById('lsfg-choose').classList.toggle('off', dllInput.disabled);
+}
+dllInput.addEventListener('change', async () => {
+  const file = dllInput.files[0];
+  if (!file || dllInput.disabled) {
+    return;
+  }
+  dllInput.disabled = true;
+  renderLsfg({ key: 'lsfgMaking', step: 1 });
+  let view;
+  try {
+    const shaders = await prepareLsfg(file, (mode) => renderLsfg({ key: 'lsfgMaking', step: mode === 'performance' ? 1 : 2 }));
+    const parts = [];
+    const zip = new ZipWriter({ write: async (bytes) => { parts.push(bytes); }, close: async () => {} });
+    for (const shader of shaders) {
+      await zip.addBytes(`nfscarbon-nx/${shader.path}`, shader.data);
+    }
+    await zip.finish();
+    const url = URL.createObjectURL(new Blob(parts, { type: 'application/zip' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'nfscarbon-nx-lsfg.zip';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    view = { key: 'lsfgDone', state: 'good' };
+  } catch (error) {
+    const key = error.message === 'notDll' ? 'lsfgNotDll'
+      : /^lossless_version|shader_set_unknown/.test(error.message) ? 'lsfgVersion' : 'lsfgFailed';
+    view = { key, state: 'bad', name: file.name, message: error.message };
+  }
+  // the same file can be chosen again
+  dllInput.value = '';
+  dllInput.disabled = false;
+  renderLsfg(view);
+});
+
 function applyLanguage(code) {
   setLanguage(code);
   document.documentElement.lang = getLanguage();
@@ -94,6 +144,7 @@ function applyLanguage(code) {
   otherWay.textContent = t('otherWay');
   renderChosen();
   renderDetected();
+  renderLsfg();
 }
 
 for (const { code, name } of LANGUAGES) {

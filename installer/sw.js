@@ -24,6 +24,8 @@ const PAGE_FILES = [
   'lib/i18n.js',
   'lib/installer.js',
   'lib/iso.js',
+  'lib/lsfg.js',
+  'lib/lsfg_dxbc.js',
   'lib/unzip.js',
   'lib/xex.js',
   'lib/zip.js',

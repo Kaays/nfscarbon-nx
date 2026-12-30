@@ -9,6 +9,7 @@
 | [libmspack](https://www.cabextract.org.uk/libmspack/) by Stuart Caie (LZX), unmodified; `wasm/src/build_wasm.sh` rebuilds the module with another version | `wasm/game_shaders.*` | LGPL-2.1 |
 | [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) v1.8.2407, unmodified, with SPIRV-Tools and SPIRV-Headers | `wasm/dxc_web.*` | University of Illinois/NCSA (LLVM); Apache-2.0; MIT |
 | [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) by The Khronos Group and contributors, unmodified | `wasm/spirv_cross.*` | Apache-2.0 |
+| LSFG shader preparer of [blacklight_reswitch](https://github.com/lemasterxar5/blacklight_reswitch) and [celosia-nx](https://github.com/lemasterxar5/celosia-nx) by lemasterxar5, as in nfsmw-nx-installer, with StevensND's reader for Lossless Scaling 3.3.0 and later: [lsfg-deko3d](https://github.com/PalindromicBreadLoaf), SPIRV-Cross and devkitPro [uam](https://github.com/devkitPro/uam) 1.1.0. It reads the player's own `Lossless.dll` in the browser; that file and its shaders are not in this repository | `lib/lsfg.js`, `lib/lsfg_dxbc.js`, `wasm/lsfgprep-bundle.js` | GPL-3.0 (lsfg-deko3d: GPL-3.0-or-later; SPIRV-Cross: Apache-2.0; uam: zlib; Mesa: MIT) |
 | [Pyodide](https://github.com/pyodide/pyodide) 0.27.7 (CPython 3.12 and its standard library), added when the page is published | `pyodide/` | MPL-2.0; PSF-2.0 |
 | Runtime of [Emscripten](https://emscripten.org) | `wasm/*.mjs`, `wasm/*.wasm` | MIT |
 

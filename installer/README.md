@@ -26,6 +26,12 @@ the PC. The WebAssembly modules are in the repository; `wasm/src/build_wasm.sh` 
 (`game_shaders`) after a change to XenosRecomp or to the search. A change that makes older packages unusable also raises the tag
 (`docs/MAINTAINING.md`).
 
+## Frame generation
+
+Step 4 is separate from the package: `lib/lsfg.js` makes the shaders of the optional frame generation from the player's own
+`Lossless.dll` and saves them as `nfscarbon-nx-lsfg.zip` (`nfscarbon-nx/lsfg/Cache/{Performance,Quality}/`). Lossless Scaling 3.3.0 and
+later only have the Direct3D form of them, which `lib/lsfg_dxbc.js` translates first.
+
 ## Deployment
 
 `.github/workflows/installer-pages.yml` publishes this folder on GitHub Pages. The release files are not stored in

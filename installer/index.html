@@ -35,6 +35,8 @@
   .detected.good { color: var(--good); }
   .detected.bad { color: var(--bad); }
   .choice { flex: 1 1 260px; }
+  label.button.off { opacity: .4; pointer-events: none; }
+  ol { margin: 10px 0 0; padding-left: 1.3em; }
   progress { width: 100%; margin-top: 12px; accent-color: var(--accent); }
   #log { margin-top: 10px; max-height: 220px; overflow: auto; font: 12px/1.45 ui-monospace, Consolas, monospace; color: var(--dim);
          background: #0f1216; border-radius: 7px; padding: 8px 10px; }
@@ -86,6 +88,18 @@
     <h2 data-i18n="step3"></h2>
     <p data-i18n-html="install"></p>
     <a href="https://github.com/Kaays/nfscarbon-nx" target="_blank" rel="noopener" data-i18n="sourceCode"></a>
+  </section>
+
+  <section>
+    <h2 data-i18n="step4"></h2>
+    <p data-i18n-html="lsfgHelp"></p>
+    <label class="button secondary" id="lsfg-choose"><input type="file" id="dll" accept=".dll"><span data-i18n="lsfgChoose"></span></label>
+    <div id="lsfg-state" class="detected" role="status" hidden></div>
+    <ol>
+      <li data-i18n-html="lsfgExtract"></li>
+      <li data-i18n-html="lsfgTurnOn"></li>
+    </ol>
+    <p class="hint" data-i18n-html="lsfgHint"></p>
   </section>
 
   <footer data-i18n="legal"></footer>
