@@ -298,18 +298,24 @@ holds 60 shown (57-60 in crowded races) with the Performance quality, 52-60 with
 the names, times and other thin things over a moving picture come out doubled in the made-up frames.
 
 It uses the shaders of the PC program [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/). No part of
-it is in this repository or in the releases: you need your own copy, and the files made from its `Lossless.dll`. If the SD card
-already has them for another port (`config/lsfg/Cache/Deko3D/`), there is nothing to do. To make them, with
-[Node.js](https://nodejs.org) installed:
+it is in this repository or in the releases: you need your own copy, and the files made from its `Lossless.dll`.
 
-```bash
-git clone https://github.com/lemasterxar5/blacklight_reswitch
-node tools/lsfg_prepare.mjs blacklight_reswitch/installer/wasm/lsfgprep-bundle.js "/path/to/Lossless.dll" lsfg
-```
+1. In step 4 of the [installer page](https://kaays.github.io/nfscarbon-nx/), choose the `Lossless.dll` in the program's folder. It
+   makes the files in the browser; Lossless Scaling 3.3 and newer work too.
+2. Extract `nfscarbon-nx-lsfg.zip` into `sdmc:/switch/`. The `lsfg` folder ends up beside the NRO:
 
-Copy the two folders it makes in `lsfg`, `Performance` and `Quality`, to `sdmc:/config/lsfg/Cache/Deko3D/`. Lossless Scaling 3.3 and
-newer keep their shaders in another form, which may not work here: in Steam, choose the `lsfg-vk` branch under the program's
-Properties > Betas. Without the files the game shows its real frames only.
+   ```text
+   sdmc:/switch/nfscarbon-nx/
+     nfscarbon.nro
+     lsfg/Cache/
+       Performance/
+       Quality/
+   ```
+
+3. In the game, **L + R + D-pad right**, Picture, **Frame generation (LSFG)**: **30 x2**.
+
+`sdmc:/config/lsfg/Cache/Deko3D/` works as well: other ports use the same files there, and the game looks in it first. If it already
+has them, there is nothing to do; if they are old ones, delete them to use the new. Without the files the game shows its real frames only.
 
 ### nfscarbon.toml
 
